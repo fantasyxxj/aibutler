@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+  <defs><marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6B7280"/></marker></defs>
+  <rect width="900" height="560" fill="#FAFAF7"/>
+  <text x="450" y="36" text-anchor="middle" font-size="20" font-weight="600" fill="#1F2937">图3  开发治理的闭环：门、驳回、命题、召回</text>
+  <g font-size="13.5" fill="#1F2937">
+    <g transform="translate(40,80)"><rect width="250" height="130" rx="10" fill="#FCF3E3" stroke="#C98A1B" stroke-width="1.6"/><text x="125" y="28" text-anchor="middle" font-size="15" font-weight="600" fill="#6B4A0E">AI 代理 · 分阶段产出</text><text x="16" y="56">每段产物单独可审</text><text x="16" y="80">规则自检后再提交</text><text x="16" y="104">证据逐项收集</text></g>
+    <g transform="translate(325,80)"><rect width="250" height="130" rx="10" fill="#E8F1FB" stroke="#4A7FC1" stroke-width="1.6"/><text x="125" y="28" text-anchor="middle" font-size="15" font-weight="600" fill="#1E3A5F">评审 · 另一视角</text><text x="16" y="56">机器层、证据层可由代理核</text><text x="16" y="80">判断层由人裁决</text><text x="16" y="104">结论必须附证据</text></g>
+    <g transform="translate(610,80)"><rect width="250" height="130" rx="10" fill="#E8F1FB" stroke="#4A7FC1" stroke-width="1.6"/><text x="125" y="28" text-anchor="middle" font-size="15" font-weight="600" fill="#1E3A5F">阶段门 · 人放行</text><text x="16" y="56">明确说「开始」才进下一段</text><text x="16" y="80">答问、点头、「记下」不算</text><text x="16" y="104">核不上退回上一段</text></g>
+    <g transform="translate(250,300)"><rect width="400" height="150" rx="10" fill="#EAF6EE" stroke="#3E9B5F" stroke-width="1.8"/><text x="200" y="30" text-anchor="middle" font-size="15" font-weight="600" fill="#1F5133">驳回理由 = 带作用域的命题</text><text x="20" y="60">作用域：哪张表、哪个指标、哪类变更</text><text x="20" y="84">内容：为什么不能这样做，正确做法是什么</text><text x="20" y="108">依据：谁裁决、何时、证据在哪</text><text x="20" y="132">取代：新裁决出现时标记旧命题失效</text></g>
+  </g>
+  <g stroke="#6B7280" stroke-width="1.5" fill="none"><line x1="290" y1="145" x2="322" y2="145" marker-end="url(#g)"/><line x1="575" y1="145" x2="607" y2="145" marker-end="url(#g)"/><path d="M450,212 L450,297" marker-end="url(#g)"/><path d="M248,375 L165,375 L165,214" marker-end="url(#g)"/></g>
+  <text x="462" y="262" font-size="12.5" fill="#374151">驳回时当场写入</text>
+  <text x="60" y="300" font-size="12.5" fill="#374151">召回：下一次</text><text x="60" y="318" font-size="12.5" fill="#374151">同表、同类变更</text>
+  <g font-size="12.5" fill="#7A2617"><rect x="250" y="470" width="400" height="56" rx="8" fill="#FCEDEA" stroke="#C0503A"/><text x="450" y="494" text-anchor="middle">能写成模式的命题 → 升级为机器规则，从人工评审退出</text><text x="450" y="514" text-anchor="middle">规范由真实的错误一条条长出来，在动手那一刻被想起</text></g>
+  <line x1="450" y1="450" x2="450" y2="468" stroke="#C0503A" stroke-width="1.5" marker-end="url(#g)"/>
+</svg>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="520" viewBox="0 0 900 520" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+  <rect width="900" height="520" fill="#FAFAF7"/>
+  <text x="450" y="36" text-anchor="middle" font-size="20" font-weight="600" fill="#1F2937">图2  评审条目按判定方式分三层</text>
+  <g font-size="13.5" fill="#1F2937">
+    <g transform="translate(60,70)"><rect width="780" height="120" rx="10" fill="#E8F1FB" stroke="#4A7FC1" stroke-width="1.6"/>
+      <text x="20" y="32" font-size="16" font-weight="600" fill="#1E3A5F">机器可判定 · 写成规则，提交时 / 执行前自动拦</text>
+      <text x="20" y="62">命名、分区字段、字段注释；禁止无分区条件扫描、笛卡尔积、写入不列字段</text>
+      <text x="20" y="86">建表分区 = 写入分区；调度依赖 = SQL 实际读的表</text>
+      <text x="560" y="108" font-size="12.5" fill="#4A7FC1">不进人工评审</text></g>
+    <g transform="translate(60,210)"><rect width="780" height="120" rx="10" fill="#FCF3E3" stroke="#C98A1B" stroke-width="1.6"/>
+      <text x="20" y="32" font-size="16" font-weight="600" fill="#6B4A0E">需要证据 · 评审只核证据是否存在、环境与版本是否对</text>
+      <text x="20" y="62">执行计划；隔离环境分区行数与环比；判重键唯一性查询结果</text>
+      <text x="20" y="86">对账差异分类账；血缘查询得出的下游清单；目标侧快照提交时刻</text>
+      <text x="560" y="108" font-size="12.5" fill="#C98A1B">每项填证据指针，不打勾</text></g>
+    <g transform="translate(60,350)"><rect width="780" height="120" rx="10" fill="#EAF6EE" stroke="#3E9B5F" stroke-width="1.6"/>
+      <text x="20" y="32" font-size="16" font-weight="600" fill="#1F5133">需要人判断 · 评审人的时间花在这里</text>
+      <text x="20" y="62">口径是否合理；粒度选择是否恰当；命名是否表意</text>
+      <text x="20" y="86">回退方案是否可行；这次发布是否只变了一类东西</text>
+      <text x="560" y="108" font-size="12.5" fill="#3E9B5F">AI 可给意见，不作裁决</text></g>
+  </g>
+  <text x="450" y="500" text-anchor="middle" font-size="12.5" fill="#374151">一条规则能写成模式，就从下层升到上层：人工评审的条目只减不增</text>
+</svg>
