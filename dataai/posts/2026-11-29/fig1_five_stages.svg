@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="480" viewBox="0 0 1000 480" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+  <defs><marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6B7280"/></marker></defs>
+  <rect width="1000" height="480" fill="#FAFAF7"/>
+  <text x="500" y="36" text-anchor="middle" font-size="20" font-weight="600" fill="#1F2937">图1  数据开发五个阶段：产物、出口标准与 AI 的角色</text>
+  <g font-size="12.5" fill="#6B7280"><text x="22" y="122">产物</text><text x="22" y="262">出口</text><text x="22" y="280">标准</text><text x="22" y="350">AI</text><text x="22" y="368">做什么</text></g>
+  <g font-size="13" fill="#1F2937">
+    <g transform="translate(70,60)"><rect width="168" height="350" rx="10" fill="#E8F1FB" stroke="#4A7FC1" stroke-width="1.6"/><text x="84" y="28" text-anchor="middle" font-size="16" font-weight="600" fill="#1E3A5F">① 需求</text>
+      <text x="12" y="62">业务问题</text><text x="12" y="82">口径五要素</text><text x="12" y="102">粒度、时效、使用方</text><text x="12" y="122">验收样例</text>
+      <line x1="10" y1="150" x2="158" y2="150" stroke="#B7CBE6"/><text x="12" y="180">要素无空项</text><text x="12" y="200">同名指标已比对</text><text x="12" y="220">有可复核的具体数</text>
+      <line x1="10" y1="240" x2="158" y2="240" stroke="#B7CBE6"/><text x="12" y="270">口语起草成说明</text><text x="12" y="290">召回同名口径</text><text x="12" y="310">列出冲突与问题</text></g>
+    <g transform="translate(254,60)"><rect width="168" height="350" rx="10" fill="#E8F1FB" stroke="#4A7FC1" stroke-width="1.6"/><text x="84" y="28" text-anchor="middle" font-size="16" font-weight="600" fill="#1E3A5F">② 设计</text>
+      <text x="12" y="62">分层、粒度、判重键</text><text x="12" y="82">上游就绪判定</text><text x="12" y="102">增量 / 覆盖、幂等</text><text x="12" y="122">回补与回退、下游</text>
+      <line x1="10" y1="150" x2="158" y2="150" stroke="#B7CBE6"/><text x="12" y="180">每个决定写依据</text><text x="12" y="200">影响清单来自血缘</text><text x="12" y="220">回退方式可执行</text>
+      <line x1="10" y1="240" x2="158" y2="240" stroke="#B7CBE6"/><text x="12" y="270">召回粒度、事故</text><text x="12" y="290">沿血缘列影响面</text><text x="12" y="310">起草回补方案</text></g>
+    <g transform="translate(438,60)"><rect width="168" height="350" rx="10" fill="#FCF3E3" stroke="#C98A1B" stroke-width="1.6"/><text x="84" y="28" text-anchor="middle" font-size="16" font-weight="600" fill="#6B4A0E">③ 开发</text>
+      <text x="12" y="62">建表语句</text><text x="12" y="82">加工 SQL</text><text x="12" y="102">调度声明</text><text x="12" y="122">三者彼此一致</text>
+      <line x1="10" y1="150" x2="158" y2="150" stroke="#E8CF9F"/><text x="12" y="180">规则自检全过</text><text x="12" y="200">分区、依赖一致</text><text x="12" y="220">无禁止项</text>
+      <line x1="10" y1="240" x2="158" y2="240" stroke="#E8CF9F"/><text x="12" y="270">生成三件套</text><text x="12" y="290">按规则自检</text><text x="12" y="310">按口径反校验</text></g>
+    <g transform="translate(622,60)"><rect width="168" height="350" rx="10" fill="#FCF3E3" stroke="#C98A1B" stroke-width="1.6"/><text x="84" y="28" text-anchor="middle" font-size="16" font-weight="600" fill="#6B4A0E">④ 测试</text>
+      <text x="12" y="62">执行计划</text><text x="12" y="82">隔离环境产出</text><text x="12" y="102">对账结果</text><text x="12" y="122">测试数据差异说明</text>
+      <line x1="10" y1="150" x2="158" y2="150" stroke="#E8CF9F"/><text x="12" y="180">每步都出计划</text><text x="12" y="200">判重键唯一</text><text x="12" y="220">差异全部有分类</text>
+      <line x1="10" y1="240" x2="158" y2="240" stroke="#E8CF9F"/><text x="12" y="270">推导对账规则</text><text x="12" y="290">构造反例验规则</text><text x="12" y="310">跑三层验证</text></g>
+    <g transform="translate(806,60)"><rect width="168" height="350" rx="10" fill="#EAF6EE" stroke="#3E9B5F" stroke-width="1.6"/><text x="84" y="28" text-anchor="middle" font-size="16" font-weight="600" fill="#1F5133">⑤ 发布</text>
+      <text x="12" y="62">写 → 审 → 发布</text><text x="12" y="82">新旧并存可切回</text><text x="12" y="102">结构变更分步走</text><text x="12" y="122">一次只变一类</text>
+      <line x1="10" y1="150" x2="158" y2="150" stroke="#B5DCC2"/><text x="12" y="180">清单逐项附证据</text><text x="12" y="200">目标侧回读通过</text><text x="12" y="220">回退已演练</text>
+      <line x1="10" y1="240" x2="158" y2="240" stroke="#B5DCC2"/><text x="12" y="270">逐项收集证据</text><text x="12" y="290">核不上如实标出</text><text x="12" y="310">不用推断补齐</text></g>
+  </g>
+  <g stroke="#6B7280" stroke-width="1.5"><line x1="239" y1="235" x2="252" y2="235" marker-end="url(#g)"/><line x1="423" y1="235" x2="436" y2="235" marker-end="url(#g)"/><line x1="607" y1="235" x2="620" y2="235" marker-end="url(#g)"/><line x1="791" y1="235" x2="804" y2="235" marker-end="url(#g)"/></g>
+  <g font-size="12.5" fill="#7A2617"><rect x="70" y="422" width="904" height="34" rx="8" fill="#FCEDEA" stroke="#C0503A"/><text x="522" y="444" text-anchor="middle">阶段之间是门：① ② 只读不动手；负责人明确放行才进入 ③；出口标准核不上就退回上一段</text></g>
+</svg>

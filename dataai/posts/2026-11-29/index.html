@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大数据智能化开发和管理（十五）：开发治理——从需求到发布，每一步该留下什么 · 数据与AI</title>
+<link rel="icon" type="image/png" href="../../../assets/logo.png">
+<style>:root{color-scheme:dark;--bg:#0b1022;--card:#161f3d;--line:#26305a;--ink:#e6ebff;--ink2:#c3cbef;--mute:#8c97c2;--r:#7c8cff;--m:#38d3e8;--c:#f5b84b;--p:#f472b6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.85 -apple-system,"PingFang SC","Segoe UI","Microsoft YaHei",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+.wrap{max-width:760px;margin:0 auto;padding:0 24px}
+h1{font-size:30px;line-height:1.35;margin:56px 0 10px}
+.sub{color:var(--mute);font-size:14px;margin-bottom:34px}
+.grad{background:linear-gradient(90deg,var(--c),var(--p));-webkit-background-clip:text;background-clip:text;color:transparent}
+article p{margin:0 0 1.1em;color:var(--ink2)}
+article b{color:var(--ink)}
+article h2{font-size:22px;line-height:1.4;margin:2em 0 .7em}
+article h3{font-size:18px;line-height:1.4;margin:1.6em 0 .6em}
+article h4{font-size:16px;margin:1.4em 0 .5em}
+article ul,article ol{margin:0 0 1.1em 1.4em;color:var(--ink2)}
+article li{margin:.3em 0}
+article blockquote{margin:0 0 1.2em;padding:10px 16px;border-left:3px solid var(--r);background:var(--card);border-radius:0 8px 8px 0;color:var(--ink2)}
+article hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+article figure{margin:1.4em 0}
+article figure img{border-radius:12px;border:1px solid var(--line);background:#fff}
+article figcaption{color:var(--mute);font-size:13.5px;text-align:center;margin-top:8px}
+article .tbl{overflow-x:auto;margin:0 0 1.2em}
+article table{border-collapse:collapse;font-size:14.5px;min-width:100%}
+article th,article td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;color:var(--ink2)}
+article th{background:var(--card);color:var(--ink);white-space:nowrap}
+article td:first-child{white-space:nowrap}
+code{font:14px ui-monospace,Menlo,monospace;background:var(--card);padding:1px 6px;border-radius:5px}
+.cover{border-radius:14px;overflow:hidden;border:1px solid var(--line);margin:0 0 28px}
+audio{width:100%;margin:0 0 30px}
+.list a{display:block;padding:22px 0;border-bottom:1px solid var(--line)}
+.list+footer{border-top:0}
+.list a:hover h2{color:var(--m)}
+.list h2{font-size:20px;margin-bottom:4px}
+.list p{color:var(--mute);font-size:14.5px}
+.back{display:inline-block;margin:40px 0 70px;color:var(--m)}
+footer{color:var(--mute);font-size:13px;padding:30px 0 60px;border-top:1px solid var(--line);margin-top:40px}</style>
+</head>
+<body>
+<nav></nav><script src="../../../assets/nav.js"></script>
+<main class="wrap">
+<h1>大数据智能化开发和管理（十五）：开发治理——从需求到发布，每一步该留下什么</h1>
+<div class="sub">2026-11-29 · 一次数据变更从需求到发布的五个阶段各该留下什么产物，评审条目怎样分成机器规则、附证据和人工判断三层，发布怎样可证明、可回退，以及让 AI 代理写 ETL 时这套流程为什么更重要 · 狂人</div>
+
+
+<article>
+<blockquote>第一篇画平台全景时说过，典型架构图里常常缺一层：需求、设计、开发、测试、发布这套研发流程怎么被管住。前面十四篇讲的指标口径、粒度、血缘、就绪、回补、核查，都是「知识」；这些知识在什么时候写下、由谁写、改动时怎样同步，是开发治理的问题。第十篇讲的是 AI 代理每个<b>动作</b>的护栏，这一篇讲每次<b>变更</b>的治理：一张表、一段 SQL、一条调度从提出到上线，每个阶段该留下什么产物，评审用什么硬标准，发布怎样做到可证明、可回退，以及让 AI 代理写 ETL 时，这套流程为什么更重要。</blockquote>
+<h2>一、数据开发为什么要单独谈治理</h2>
+<h3>1.1 数据变更的四个特点</h3>
+<p>软件工程的研发流程已经很成熟，数据开发照搬过来却常常不够用。原因在于数据变更有四个特点。</p>
+<p><b>第一，错误不报错。</b> 应用代码写错，多半会抛异常、页面打不开；SQL 写错，作业照样成功，只是数错了：关联条件少一个键、过滤条件多一个状态、窗口差一天，产出的表行数正常、字段齐全，直到有人拿它和别的报表对上才发现。静默错误是数据开发最大的风险来源。</p>
+<p><b>第二，代码、数据、口径三者一起变。</b> Sculley 等人在讨论机器学习系统的技术债时指出，这类系统的风险不只在代码里，还在数据依赖、配置和反馈回路里，而传统的代码层面的抽象边界在这里大多失效[1]。数据管道同样如此：同一段 SQL，上游一换口径，产出的含义就变了，代码一行没动。</p>
+<p><b>第三，影响沿血缘扩散。</b> 一张中间表改了，下游几十张表、几份报表跟着变。第五篇讲过，改加工要看下游；不先列出影响面就上线，等于把评审推给了下游的使用者。</p>
+<p><b>第四，历史要回补。</b> 应用发布新版本，旧请求不会重放；数据口径一改，往往要把历史分区按新口径重算，而重算本身又受第十一篇讲的累积语义和幂等约束。</p>
+<p>DataOps 宣言的十八条原则里有几条正是针对这些特点：「分析即代码」，「让结果可复现，所以一切都要版本化：数据、软硬件配置、每个工具的代码和配置」，「提供易于创建、隔离、安全、可丢弃、并与生产一致的环境」[2]。Google SRE 对发布工程的要求与此相呼应：构建要密闭、可重复，同一版本的源码在任何时候构建出相同的产物，每次发布都能追溯到确切的代码和配置[18]。它们说的都是同一件事：数据变更也要走工程化的流程，而且流程的检查点要覆盖数据本身，不能只覆盖代码。</p>
+<h3>1.2 治理的对象是变更</h3>
+<p>开发治理容易被理解成「多几道审批」。它真正管的是变更：每一次变更都要能回答五个问题——改了什么，为什么改，影响谁，怎么证明改对了，出了问题怎么退。流程的每个阶段负责回答其中一部分，并把答案留成可以复查的产物。</p>
+<p>治理也不等于放慢。DORA 的研究把软件交付表现分成吞吐和不稳定两组指标：吞吐看变更前置时间、部署频率和失败部署的恢复时间，不稳定看变更失败率和返工部署率[3]。它的长期结论是：两组指标并不此消彼长，表现好的团队往往两者都好。治理要压低的是失败率和恢复时间，手段是把检查前移、让每一步可证明，而不是增加等待。</p>
+<h3>1.3 最难的是决定造什么</h3>
+<p>Brooks 在《没有银弹》里把软件的复杂度分成偶然复杂度和本质复杂度：前者是工具和环境带来的，可以被技术消除；后者来自问题本身，无法消除[4]。他还有一句常被引用的话：构建软件最难的部分，是精确地决定要造什么。</p>
+<p>数据开发里，这个本质复杂度集中在口径上。「渠道付费率」的分子是付费用户还是付费订单，分母是新增还是活跃，窗口是自然日还是注册后七天，去重对象是设备还是账号——第四篇说过，这些要素决定了数字是什么。需求阶段没把它们写清楚，后面每个阶段做得再好，交付的也是一个精确计算出来的错误答案。</p>
+<h2>二、五个阶段，每段该留下什么</h2>
+<p>Fagan 在 1970 年代提出的软件检查方法有一个朴素而有力的思想：每个活动都有事先规定的入口标准和出口标准，检查就是核对这一段的产物是否满足出口标准；缺陷在越早的阶段发现，修复代价越小，与维护阶段相比可差十倍到百倍[5]。后来的「测试左移」把同一思想推广为：验证活动尽量提前到开发周期的早期[20]。数据开发同样可以按这个思想切成五段，每段规定产物和出口标准。</p>
+<figure><img src="./fig1_five_stages.svg" alt="图1 数据开发的五个阶段：每段规定产物与出口标准，AI 负责起草与自检，人负责放行" loading="lazy"><figcaption>图1 数据开发的五个阶段：每段规定产物与出口标准，AI 负责起草与自检，人负责放行</figcaption></figure>
+<h3>2.1 需求：把口语变成口径</h3>
+<p>需求阶段的产物是一份需求说明，至少包括：要回答的业务问题、指标的口径要素（对象、度量、过滤、窗口、去重）、产出粒度、时效（数据什么时候必须就绪）、使用方，以及<b>验收样例</b>。</p>
+<p>验收样例最容易被省略，却最有用：请提需求的人给出两三个具体的数——「某渠道某天的付费率，按你的理解应该大约是多少，用什么办法核过」。样例把口语里的歧义逼到明处：提需求的人心里的分母是什么，看他怎么算这几个数就知道了。</p>
+<p>出口标准：口径要素无空项；与已有同名指标比对过，同名不同义的已标注或改名；至少有一个可复核的验收样例。</p>
+<h3>2.2 设计：把口径落到模型和编排上</h3>
+<p>设计阶段回答「怎么算」。产物是一份设计说明，包括：落在哪一层、表的粒度与判重键（第八篇）、上游依赖和就绪判定（第九篇）、增量还是整分区覆盖、是否幂等、历史怎么回补（第十一篇）、受影响的下游清单（第五篇），以及回退方式。</p>
+<p>Parnas 和 Clements 有一篇著名的论文，标题就是《理性的设计过程：如何以及为何要假装》[6]。他们承认真实的设计从来不是自上而下一步到位的，但主张设计文档要<b>按照理性过程的样子写出来</b>：先写需求，再写决策和理由，因为文档的读者是后来的维护者，他们需要的是每个决定的依据，不是探索的经过。数据设计说明也应如此：写清楚「为什么是这个粒度、为什么选整分区覆盖」，比写清楚「我们试过哪些方案」重要得多。</p>
+<p>出口标准：粒度与判重键已声明；每个上游都有就绪判定；回补方式与回退方式已写明；下游影响清单来自血缘查询，而不是凭记忆列的。</p>
+<h3>2.3 开发：产物是声明，不只是代码</h3>
+<p>开发阶段的产物是建表语句、加工 SQL 和调度声明三件套，三者必须一致：建表语句里的分区与加工 SQL 的写入分区一致，调度声明里的依赖与 SQL 实际读的表一致。</p>
+<p>这一阶段能做的检查大多可以写成规则：命名规范、分区字段、字段注释、禁止无分区条件的全表扫描、禁止笛卡尔积、写入语句必须显式列名。能写成规则的就不该留给评审人逐条看，第三节会展开。</p>
+<h3>2.4 测试：三层证明</h3>
+<p>数据开发的测试可以分三层，一层比一层贵，也一层比一层接近真相。</p>
+<ul><li><b>能编译、能出计划</b>：在目标引擎上解析并生成执行计划，确认语法、表与字段存在、参数渲染正确。这一层便宜，应当对每个步骤都做。</li><li><b>在隔离环境里跑通</b>：在与生产结构一致的隔离环境中用小样本或单个分区跑一遍，确认产出行数合理、判重键唯一、关键字段无异常空值。dbt 一类工具把唯一性、非空、取值范围、引用完整性这些断言写成声明式测试[7]，就是这一层的典型做法。</li><li><b>对账</b>：与旧版本、与源头、与验收样例比对。第十二篇的四层核查（总数、逐字段、勾稽、溯源）在这里派上用场：新表上线前，先用核查规则证明它和预期一致。</li></ul>
+<p>测试环境有一个常被忽视的问题：它和生产在<b>数据</b>上的差异。结构可以复制，数据分布、数据量、脏数据的种类往往复制不了。测试说明里要写明本次测试用的是什么数据、和生产差在哪里，否则「测试通过」的含义无从判断。</p>
+<h3>2.5 发布：写、审、发布</h3>
+<p>发布阶段要解决的问题是：新逻辑产出的数据在被使用之前，先被证明是对的。</p>
+<p>数据工程里有一个成熟的模式叫写-审-发布（Write-Audit-Publish）：新数据先写到使用方看不到的位置（分支、影子表或临时分区），审核通过后再原子地切换为可见[8]。它和应用发布里的蓝绿部署是同一个思想：新旧两套并存，切换是一步可逆的动作[9]。规模较大的变更还可以借鉴金丝雀发布：先让一小部分流量或一小部分分区走新逻辑，观察一段时间再全量[10]。</p>
+<p>表结构改造另有一套做法：并行变更，也叫扩展-迁移-收缩。先增加新列或新表（扩展），让读写逐步迁到新结构（迁移），确认没有读者再用旧结构后再删除（收缩）[11]。它把一次不可逆的结构变更拆成几步各自可逆的变更。</p>
+<p>发布的出口标准只有一条，但要求最严：<b>发布前清单逐项取证</b>，下一节展开。</p>
+<h2>三、规范评审的硬标准</h2>
+<h3>3.1 「硬」是什么意思</h3>
+<p>规范评审最常见的问题，是标准取决于评审人：同一份 SQL，有人看得细，有人扫一眼就过；同一个人，忙的时候和闲的时候也不一样。硬标准的意思是：<b>每一条都可判定、有证据、结果不依赖评审人</b>。</p>
+<p>按判定方式，评审条目可以分三类。</p>
+<figure><img src="./fig2_review_layers.svg" alt="图2 评审条目按判定方式分三层：能写成规则的交给机器，需要证据的要求附证据，只有判断题留给人" loading="lazy"><figcaption>图2 评审条目按判定方式分三层：能写成规则的交给机器，需要证据的要求附证据，只有判断题留给人</figcaption></figure>
+<ul><li><b>机器可判定的</b>：命名、分区、注释、禁止项、建表与写入一致、依赖与实际读表一致。这些写成规则，在提交时或执行前自动检查，不进人工评审。</li><li><b>需要证据的</b>：执行计划已生成、隔离环境产出行数、判重键唯一性查询结果、对账差异分类、下游影响清单。评审人不判断它「看起来对不对」，只核对证据是否存在、是否来自正确的环境和版本。</li><li><b>需要人判断的</b>：口径是否合理、粒度选择是否恰当、命名是否表意、回退方案是否可行。这些才是评审人的时间该花的地方。</li></ul>
+<p>Google 对其内部代码评审的研究（基于九百万次评审记录、访谈与问卷）发现，评审的动机远不止找缺陷，还包括教育、维护规范、把关与防止事故[12]。《Google 的软件工程》一书在代码评审一章里也主张：能自动化的检查尽量交给工具，评审人的注意力留给正确性与可理解性[19]。把机器能判的从人工评审里拿走，正是为了让评审回到这些只有人能做的事上。</p>
+<h3>3.2 清单要取证，不要打勾</h3>
+<p>Gawande 在《清单革命》里讲医疗和航空的清单：清单不是教有能力的人怎么做事，而是防止他们在压力和例行公事中漏掉显而易见却致命的步骤[13]。数据发布同样需要清单，但清单有一个常见的失效方式：变成打勾。「已对账 √」「已测试 √」，勾打了，没人知道对的是哪个分区、用的是哪个版本。</p>
+<p>发布前清单的每一项都应当回答为<b>证据指针</b>：一条查询及其结果、一个文件、一次提交、一个运行编号。评审人逐项打开证据核对，核不上就退回。判成功只认目标侧的证据：写入的表里分区行数是多少、和前一天比如何、快照提交时刻是否落在这次运行窗口内，而不是日志里有没有一行「成功」。</p>
+<h3>3.3 一次发布只变一个量</h3>
+<p>还有一条硬标准值得单独说：<b>一次发布只改变一类东西</b>。环境迁移、逻辑变更、结构变更，分开发布。</p>
+<p>道理和做实验一样：同时动两个变量，出了问题无法归因。最容易违反的是环境迁移：把作业搬到新机器、新集群时，顺手带上了几处「反正迟早要上」的新版逻辑，结果新环境第一天的数据和旧环境对不上，没人说得清是环境的问题还是逻辑的问题。规范应当写明：迁移类发布要先证明新环境运行的代码与旧环境逐字一致，差异必须清零或逐条获批。</p>
+<h2>四、AI 这一层：分阶段产物、逐项取证</h2>
+<h3>4.1 为什么 AI 写 ETL 更需要分阶段</h3>
+<p>大模型写 SQL 的能力进步很快，但真实工程任务和基准题之间的差距仍然很大。Spider 2.0 用来自企业真实场景的 632 个数据工作流问题做评测，数据库常有上千列、跨多种方言，解题经常需要查阅元数据、方言文档甚至项目代码；在它的首轮评测中，基于 o1-preview 的代理框架只解出 21.3%，而同类方法在 Spider 1.0 和 BIRD 上分别是 91.2% 和 73.0%[14]。SWE-bench 在软件工程上给出过类似的信号：发布之初表现最好的模型只解决了 1.96% 的真实问题[15]。差距的来源是一致的：真实任务依赖大量项目私有的上下文。</p>
+<p>这意味着让 AI 代理一次性从需求直接产出整套代码，错误会埋在中间某一步、而且无从定位：是口径理解错了，还是粒度选错了，还是 SQL 写错了？分阶段的意义在于，每一段产物都可以被单独审查，错误被拦在它产生的那一段。Anthropic 在讨论如何构建代理时，把「提示链」列为基本模式之一：把任务拆成固定的步骤，每一步处理上一步的产物，并在步骤之间加程序化的检查关口[16]。数据开发的五个阶段正好是这样一条链。</p>
+<h3>4.2 每一段 AI 做什么</h3>
+<ul><li><b>需求</b>：AI 把口语起草成需求说明，按口径要素逐项填写，填不出的列成问题；以指标名和涉及的表为种子，召回同名指标的口径命题和历史裁决，列出同名不同义的冲突。</li><li><b>设计</b>：召回涉及表的粒度声明、上游就绪方式、累积语义与历史事故；沿血缘列出下游影响清单；起草回补与回退方案。</li><li><b>开发</b>：生成三件套后，先跑一遍机器可判定的规则自检，再提交评审；生成后按需求说明的口径要素反向核对 SQL（第四篇的「生成后反校验」）。</li><li><b>测试</b>：生成执行计划检查和隔离环境验证；从口径与粒度推导对账规则，并构造应当报错的反例验证规则本身（第十二篇）。</li><li><b>发布前</b>：逐项收集证据，填好清单的每一个证据指针，核不上的项如实标出，不用推断补齐。</li></ul>
+<h3>4.3 阶段之间的门由人开</h3>
+<p>分阶段只有在阶段之间有门时才有意义。对 AI 代理，门要设得更明确：讨论和设计阶段只读，不建表、不改代码；只有负责人明确说「开始开发」，代理才进入开发阶段。回答了代理的一个问题、对方案点了头、说了句「记下来」，都不算放行。</p>
+<p>这条规则看似繁琐，针对的是代理的一个真实倾向：它会把对话里的任何积极信号理解为授权，在方案还没定的时候就开始动手，产出一堆需要回退的东西。门的语义写死，比事后回退便宜得多。</p>
+<h3>4.4 AI 能评审，但不能评审自己</h3>
+<p>用大模型做评审已经是常见做法。研究表明，强模型作评判者与人类偏好的一致率可以超过 80%，与人与人之间的一致率相当；但它也有位置偏差、偏好冗长回答、偏好自己生成的内容等系统性偏差[17]。</p>
+<p>由此得出三条做法：评审代理与开发代理分开，至少要换一个视角（不同的提示、不同的召回种子）；评审结论必须附证据，「看起来没问题」不是结论；评审代理负责机器可判定层与证据层，判断层的结论只作为供人参考的意见。</p>
+<h3>4.5 被驳回的地方，是规范生长的地方</h3>
+<p>开发治理里最有价值的知识，是每一次评审被驳回的理由：这个口径为什么不能这样算，这张表为什么不能整分区覆盖，这个发布为什么要拆成两次。这类知识的特点和这个系列反复强调的一样：零碎、持续地产生，写不成一份完整的规范文档，而且今天的结论明天可能被新的裁决取代。</p>
+<p>传统做法是把它们追加到规范文档里，结果是规范越来越长、越来越没人读，下一次同类开发时照样犯同样的错。更好的做法是：每一次驳回当场写成一条带作用域的命题，挂到涉及的表、指标和规范条目上；下一次 AI 代理设计或评审同一张表、同一类变更时，以动作涉及的实体为种子召回它。规范于是从一份静态文档，变成由真实的错误一条条生长出来、在动手那一刻被想起的约束。能写成模式的那部分，进一步升级为机器可判定的规则，从人工评审里退出。</p>
+<figure><img src="./fig3_governance_loop.svg" alt="图3 开发治理的闭环：阶段门由人放行，评审驳回当场写成命题，下一次同类变更时被召回，可模式化的升级为规则" loading="lazy"><figcaption>图3 开发治理的闭环：阶段门由人放行，评审驳回当场写成命题，下一次同类变更时被召回，可模式化的升级为规则</figcaption></figure>
+<h2>五、方法：七条原则</h2>
+<ol><li><b>治理的对象是变更</b>：每次变更回答改什么、为什么、影响谁、怎么证明、怎么退，答案留成可复查的产物；</li><li><b>需求阶段写口径和验收样例</b>：口径要素无空项，至少一个可复核的具体数，同名指标先比对；</li><li><b>设计说明写依据</b>：粒度、判重键、就绪、回补、回退写明理由，影响清单来自血缘查询；</li><li><b>测试分三层并写明数据差异</b>：出计划、隔离环境跑通、对账，标明测试数据与生产的差别；</li><li><b>发布可回退</b>：写-审-发布、新旧并存、结构变更走扩展-迁移-收缩，一次发布只变一类东西；</li><li><b>评审按判定方式分层</b>：规则交给机器，证据层逐项取证，人只做判断题；判成功只认目标侧证据；</li><li><b>AI 按阶段产出，人开门</b>：AI 起草、自检、取证，不评审自己；阶段门由负责人明确放行；每次驳回写成命题，下次动手时召回。</li></ol>
+<h2>六、结语</h2>
+<p>开发治理听上去是流程问题，归根到底还是这个系列的老问题：知识在哪一刻被写下，在哪一刻被想起。需求说明写下口径，设计说明写下依据，评审驳回写下教训，发布清单写下证据。写下来的东西如果只躺在文档库里，它就只能在出事之后被翻出来；如果它挂在表、指标和变更类型上，在下一次有人——或者有一个 AI 代理——动手的时候被召回，治理才真正发生在变更之前。</p>
+<p>AI 代理让每个阶段的起草和取证都便宜了，也让一个老问题变得更尖锐：代理写得越快，没有门、没有证据的流程就越快地把错误送进生产。阶段、门、证据，这三样东西不因为写代码的是人还是代理而改变。</p>
+<p>这个系列会持续更新。</p>
+<h2>参考资料</h2>
+<ol><li>D. Sculley et al. <a href="https://papers.nips.cc/paper/5656-hidden-technical-debt-in-machine-learning-systems" target="_blank" rel="noopener" style="color:var(--m)">Hidden Technical Debt in Machine Learning Systems</a>. NeurIPS 2015.</li><li><a href="https://dataopsmanifesto.org/en/" target="_blank" rel="noopener" style="color:var(--m)">The DataOps Manifesto</a>（十八条原则）.</li><li>N. Harvey. <a href="https://dora.dev/guides/dora-metrics-four-keys/" target="_blank" rel="noopener" style="color:var(--m)">DORA's software delivery performance metrics</a>. DORA.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/No_Silver_Bullet" target="_blank" rel="noopener" style="color:var(--m)">No Silver Bullet</a>（F. P. Brooks, 1986；本质复杂度与偶然复杂度）.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Fagan_inspection" target="_blank" rel="noopener" style="color:var(--m)">Fagan inspection</a>（入口标准与出口标准）.</li><li>D. L. Parnas, P. C. Clements. <a href="https://users.ece.utexas.edu/~perry/education/SE-Intro/fakeit.pdf" target="_blank" rel="noopener" style="color:var(--m)">A Rational Design Process: How and Why to Fake It</a>. <i>IEEE Transactions on Software Engineering</i>, 1986.</li><li>dbt Labs. <a href="https://docs.getdbt.com/docs/build/data-tests" target="_blank" rel="noopener" style="color:var(--m)">Add data tests to your DAG</a>.</li><li>R. Moffatt. <a href="https://lakefs.io/blog/data-engineering-patterns-write-audit-publish/" target="_blank" rel="noopener" style="color:var(--m)">Data Engineering Patterns: Write-Audit-Publish (WAP)</a>. lakeFS, 2023.</li><li>M. Fowler. <a href="https://martinfowler.com/bliki/BlueGreenDeployment.html" target="_blank" rel="noopener" style="color:var(--m)">BlueGreenDeployment</a>.</li><li>Google. <a href="https://sre.google/workbook/canarying-releases/" target="_blank" rel="noopener" style="color:var(--m)">Canarying Releases</a>. <i>The Site Reliability Workbook</i>.</li><li>D. Sato. <a href="https://martinfowler.com/bliki/ParallelChange.html" target="_blank" rel="noopener" style="color:var(--m)">ParallelChange</a>（扩展-迁移-收缩）.</li><li>C. Sadowski, E. Söderberg, L. Church, M. Sipko, A. Bacchelli. <a href="https://research.google/pubs/modern-code-review-a-case-study-at-google/" target="_blank" rel="noopener" style="color:var(--m)">Modern Code Review: A Case Study at Google</a>. ICSE-SEIP 2018.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/The_Checklist_Manifesto" target="_blank" rel="noopener" style="color:var(--m)">The Checklist Manifesto</a>（A. Gawande, 2009）.</li><li>F. Lei et al. <a href="https://arxiv.org/abs/2411.07763" target="_blank" rel="noopener" style="color:var(--m)">Spider 2.0: Evaluating Language Models on Real-World Enterprise Text-to-SQL Workflows</a>. arXiv:2411.07763, 2024.</li><li>C. E. Jimenez et al. <a href="https://arxiv.org/abs/2310.06770" target="_blank" rel="noopener" style="color:var(--m)">SWE-bench: Can Language Models Resolve Real-World GitHub Issues?</a>. ICLR 2024.</li><li>Anthropic. <a href="https://www.anthropic.com/research/building-effective-agents" target="_blank" rel="noopener" style="color:var(--m)">Building effective agents</a>. 2024.</li><li>L. Zheng et al. <a href="https://arxiv.org/abs/2306.05685" target="_blank" rel="noopener" style="color:var(--m)">Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena</a>. NeurIPS 2023.</li><li>Google. <a href="https://sre.google/sre-book/release-engineering/" target="_blank" rel="noopener" style="color:var(--m)">Release Engineering</a>. <i>Site Reliability Engineering</i>.</li><li>T. Winters, T. Manshreck, H. Wright. <a href="https://abseil.io/resources/swe-book" target="_blank" rel="noopener" style="color:var(--m)">Software Engineering at Google</a>. O'Reilly, 2020.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Shift-left_testing" target="_blank" rel="noopener" style="color:var(--m)">Shift-left testing</a>.</li></ol>
+</article>
+<a class="back" href="../../">← 所有文章</a>
+</main>
+</body>
+</html>
