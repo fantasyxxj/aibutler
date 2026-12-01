@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="520" viewBox="0 0 900 520" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+  <rect width="900" height="520" fill="#FAFAF7"/>
+  <text x="450" y="36" text-anchor="middle" font-size="20" font-weight="600" fill="#1F2937">图3  从一次事故到一条规则：经验沉淀的三级</text>
+  <defs><marker id="c" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6B7280"/></marker></defs>
+  <g font-size="13" fill="#1F2937">
+    <g transform="translate(60,70)"><rect width="780" height="105" rx="10" fill="#E8F1FB" stroke="#4A7FC1" stroke-width="1.6"/>
+      <text x="20" y="30" font-size="16" font-weight="600" fill="#1E3A5F">第一级 · 命题：复盘结论写成一句可证伪的话，挂到表、步、错误签名上</text>
+      <text x="20" y="60">「某步在某条件下会出现某现象，原因是某处，证据在某处」；带作用域、源头和有效期</text>
+      <text x="20" y="84" font-size="12.5" fill="#4A7FC1">纠正当场改原命题或仲裁取代，不新开一条与旧结论并存</text></g>
+    <g transform="translate(60,200)"><rect width="780" height="105" rx="10" fill="#FCF3E3" stroke="#C98A1B" stroke-width="1.6"/>
+      <text x="20" y="30" font-size="16" font-weight="600" fill="#6B4A0E">第二级 · 召回：下一次动手碰到同一实体时，命题被送到眼前</text>
+      <text x="20" y="60">告警归并后按实体检索；补数、重跑、改配置前强制召回相关命题与命令手册</text>
+      <text x="20" y="84" font-size="12.5" fill="#C98A1B">召回的是「该想起的」，不是「最近的」或「最热的」</text></g>
+    <g transform="translate(60,330)"><rect width="780" height="105" rx="10" fill="#EAF6EE" stroke="#3E9B5F" stroke-width="1.6"/>
+      <text x="20" y="30" font-size="16" font-weight="600" fill="#1F5133">第三级 · 规则：同类错误能写成模式的，升级为动作那一刻的拦截</text>
+      <text x="20" y="60">监控规则、提交检查、执行前钩子；不再依赖值班者或代理「记得」</text>
+      <text x="20" y="84" font-size="12.5" fill="#3E9B5F">同一类错第二次出现，先查是不是有两条互相矛盾的旧命题</text></g>
+  </g>
+  <g stroke="#6B7280" stroke-width="1.6" fill="none" marker-end="url(#c)"><path d="M450,176 L450,196"/><path d="M450,306 L450,326"/></g>
+  <text x="450" y="475" text-anchor="middle" font-size="13.5" fill="#374151">单环学习修好这一次；双环学习改掉产生这类错误的假设与流程</text>
+</svg>
