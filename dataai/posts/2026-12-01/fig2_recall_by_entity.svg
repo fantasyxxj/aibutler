@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="520" viewBox="0 0 900 520" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+  <rect width="900" height="520" fill="#FAFAF7"/>
+  <text x="450" y="36" text-anchor="middle" font-size="20" font-weight="600" fill="#1F2937">图2  按事故涉及的实体召回历史处置</text>
+  <defs><marker id="b" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6B7280"/></marker></defs>
+  <g font-size="13" fill="#1F2937">
+    <g transform="translate(30,80)"><rect width="230" height="340" rx="10" fill="#FDECEC" stroke="#C0504D" stroke-width="1.6"/>
+      <text x="16" y="30" font-size="16" font-weight="600" fill="#7A2421">新告警（已归并）</text>
+      <text x="16" y="64">从中抽实体：</text>
+      <text x="16" y="94">· 表：某汇总表</text>
+      <text x="16" y="120">· 步：该表的加工步</text>
+      <text x="16" y="146">· 时间格：某日某槽</text>
+      <text x="16" y="172">· 错误签名：类型不匹配</text>
+      <text x="16" y="198">· 组件：调度器版本</text>
+      <text x="16" y="240" font-size="12" fill="#C0504D">用告警里的原词检索，</text>
+      <text x="16" y="260" font-size="12" fill="#C0504D">不先翻译成自己的猜测</text></g>
+    <g transform="translate(335,80)"><rect width="230" height="340" rx="10" fill="#FCF3E3" stroke="#C98A1B" stroke-width="1.6"/>
+      <text x="16" y="30" font-size="16" font-weight="600" fill="#6B4A0E">知识图谱</text>
+      <circle cx="115" cy="110" r="26" fill="#FFFFFF" stroke="#C98A1B"/><text x="115" y="115" text-anchor="middle" font-size="12">表</text>
+      <circle cx="55" cy="200" r="26" fill="#FFFFFF" stroke="#C98A1B"/><text x="55" y="205" text-anchor="middle" font-size="12">上游表</text>
+      <circle cx="175" cy="200" r="26" fill="#FFFFFF" stroke="#C98A1B"/><text x="175" y="205" text-anchor="middle" font-size="10.5">错误签名</text>
+      <circle cx="115" cy="290" r="26" fill="#FFFFFF" stroke="#C98A1B"/><text x="115" y="295" text-anchor="middle" font-size="12">旧事故</text>
+      <g stroke="#C98A1B" stroke-width="1.2"><path d="M100,132 L68,178"/><path d="M130,132 L162,178"/><path d="M70,222 L102,268"/><path d="M160,222 L128,268"/></g>
+      <text x="115" y="335" text-anchor="middle" font-size="12" fill="#C98A1B">血缘、引用、同签名的边扩散两跳</text></g>
+    <g transform="translate(640,80)"><rect width="230" height="340" rx="10" fill="#EAF6EE" stroke="#3E9B5F" stroke-width="1.6"/>
+      <text x="16" y="30" font-size="16" font-weight="600" fill="#1F5133">交给值班者的上下文</text>
+      <text x="16" y="64">· 同一签名的旧事故与根因</text>
+      <text x="16" y="90">· 当时用过、验证过的命令</text>
+      <text x="16" y="116">· 该表的累积语义、回补顺序</text>
+      <text x="16" y="142">· 该类问题归谁、哪些不归本岗</text>
+      <text x="16" y="168">· 已处置、应静默的老告警</text>
+      <text x="16" y="194">· 已被取代的旧结论（标明作废）</text>
+      <text x="16" y="240" font-size="12" fill="#3E9B5F">每条带有效性与源头，</text>
+      <text x="16" y="260" font-size="12" fill="#3E9B5F">召回结果不代替查真值</text></g>
+  </g>
+  <g stroke="#6B7280" stroke-width="1.6" fill="none" marker-end="url(#b)"><path d="M262,250 L330,250"/><path d="M567,250 L635,250"/></g>
+  <text x="450" y="465" text-anchor="middle" font-size="13.5" fill="#374151">经验挂在实体上，才能在下一次同一实体出事时被想起；挂在日期和叙事上，只能被人翻</text>
+</svg>

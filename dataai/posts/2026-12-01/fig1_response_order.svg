@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500" viewBox="0 0 900 500" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+  <rect width="900" height="500" fill="#FAFAF7"/>
+  <text x="450" y="36" text-anchor="middle" font-size="20" font-weight="600" fill="#1F2937">图1  数据事故处置的六步次序</text>
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6B7280"/></marker></defs>
+  <g font-size="13" fill="#1F2937">
+    <g transform="translate(40,70)"><rect width="250" height="130" rx="10" fill="#FDECEC" stroke="#C0504D" stroke-width="1.6"/>
+      <text x="16" y="30" font-size="16" font-weight="600" fill="#7A2421">① 分级</text>
+      <text x="16" y="58">影响谁：结算、对外报表、内部看板</text>
+      <text x="16" y="80">影响多久：本槽、当天、跨天累积</text>
+      <text x="16" y="110" font-size="12" fill="#C0504D">定级标准事先写好，不现场商量</text></g>
+    <g transform="translate(325,70)"><rect width="250" height="130" rx="10" fill="#FDECEC" stroke="#C0504D" stroke-width="1.6"/>
+      <text x="16" y="30" font-size="16" font-weight="600" fill="#7A2421">② 定性</text>
+      <text x="16" y="58">是不是事故、归不归本岗</text>
+      <text x="16" y="80">定时调度产出 / 他人手工操作</text>
+      <text x="16" y="110" font-size="12" fill="#C0504D">定性成立 = 恢复权当即生效</text></g>
+    <g transform="translate(610,70)"><rect width="250" height="130" rx="10" fill="#FCF3E3" stroke="#C98A1B" stroke-width="1.6"/>
+      <text x="16" y="30" font-size="16" font-weight="600" fill="#6B4A0E">③ 查真值</text>
+      <text x="16" y="58">运行记录、完成标记、目标表</text>
+      <text x="16" y="80">缺哪一格、错哪一列、从哪天起</text>
+      <text x="16" y="110" font-size="12" fill="#C98A1B">告警只说谁报错，不说缺没缺数</text></g>
+    <g transform="translate(610,260)"><rect width="250" height="130" rx="10" fill="#E8F1FB" stroke="#4A7FC1" stroke-width="1.6"/>
+      <text x="16" y="30" font-size="16" font-weight="600" fill="#1E3A5F">④ 对症治表</text>
+      <text x="16" y="58">改配置、修脚本、重启进程</text>
+      <text x="16" y="80">先让数据能跑，再谈处置是否最优</text>
+      <text x="16" y="110" font-size="12" fill="#4A7FC1">每个动作留可回退的记录</text></g>
+    <g transform="translate(325,260)"><rect width="250" height="130" rx="10" fill="#E8F1FB" stroke="#4A7FC1" stroke-width="1.6"/>
+      <text x="16" y="30" font-size="16" font-weight="600" fill="#1E3A5F">⑤ 补数</text>
+      <text x="16" y="58">只照命令手册里验证过的命令</text>
+      <text x="16" y="80">按血缘连带下游、按累积语义排序</text>
+      <text x="16" y="110" font-size="12" fill="#4A7FC1">不现场拼命令、不凭印象试</text></g>
+    <g transform="translate(40,260)"><rect width="250" height="130" rx="10" fill="#EAF6EE" stroke="#3E9B5F" stroke-width="1.6"/>
+      <text x="16" y="30" font-size="16" font-weight="600" fill="#1F5133">⑥ 验数 + 回执</text>
+      <text x="16" y="58">目标侧行数、环比、快照提交时刻</text>
+      <text x="16" y="80">回执里每个事实附源头记录</text>
+      <text x="16" y="110" font-size="12" fill="#3E9B5F">没查到就写没查到</text></g>
+  </g>
+  <g stroke="#6B7280" stroke-width="1.6" fill="none" marker-end="url(#a)">
+    <path d="M290,135 L320,135"/><path d="M575,135 L605,135"/><path d="M735,200 L735,255"/><path d="M610,325 L580,325"/><path d="M325,325 L295,325"/>
+  </g>
+  <text x="450" y="440" text-anchor="middle" font-size="13.5" fill="#374151">次序固定，不许跳步：最常见的错误是跳过③，直接按告警文字下结论或直接补数</text>
+  <text x="450" y="466" text-anchor="middle" font-size="12.5" fill="#6B7280">红：判断　黄：取证　蓝：动手　绿：证明</text>
+</svg>
