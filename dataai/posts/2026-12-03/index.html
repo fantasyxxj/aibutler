@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大数据智能化开发和管理（十七）：多代理协作——分工、派活与审交付 · 数据与AI</title>
+<link rel="icon" type="image/png" href="../../../assets/logo.png">
+<style>:root{color-scheme:dark;--bg:#0b1022;--card:#161f3d;--line:#26305a;--ink:#e6ebff;--ink2:#c3cbef;--mute:#8c97c2;--r:#7c8cff;--m:#38d3e8;--c:#f5b84b;--p:#f472b6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.85 -apple-system,"PingFang SC","Segoe UI","Microsoft YaHei",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+.wrap{max-width:760px;margin:0 auto;padding:0 24px}
+h1{font-size:30px;line-height:1.35;margin:56px 0 10px}
+.sub{color:var(--mute);font-size:14px;margin-bottom:34px}
+.grad{background:linear-gradient(90deg,var(--c),var(--p));-webkit-background-clip:text;background-clip:text;color:transparent}
+article p{margin:0 0 1.1em;color:var(--ink2)}
+article b{color:var(--ink)}
+article h2{font-size:22px;line-height:1.4;margin:2em 0 .7em}
+article h3{font-size:18px;line-height:1.4;margin:1.6em 0 .6em}
+article h4{font-size:16px;margin:1.4em 0 .5em}
+article ul,article ol{margin:0 0 1.1em 1.4em;color:var(--ink2)}
+article li{margin:.3em 0}
+article blockquote{margin:0 0 1.2em;padding:10px 16px;border-left:3px solid var(--r);background:var(--card);border-radius:0 8px 8px 0;color:var(--ink2)}
+article hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+article figure{margin:1.4em 0}
+article figure img{border-radius:12px;border:1px solid var(--line);background:#fff}
+article figcaption{color:var(--mute);font-size:13.5px;text-align:center;margin-top:8px}
+article .tbl{overflow-x:auto;margin:0 0 1.2em}
+article table{border-collapse:collapse;font-size:14.5px;min-width:100%}
+article th,article td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;color:var(--ink2)}
+article th{background:var(--card);color:var(--ink);white-space:nowrap}
+article td:first-child{white-space:nowrap}
+code{font:14px ui-monospace,Menlo,monospace;background:var(--card);padding:1px 6px;border-radius:5px}
+.cover{border-radius:14px;overflow:hidden;border:1px solid var(--line);margin:0 0 28px}
+audio{width:100%;margin:0 0 30px}
+.list a{display:block;padding:22px 0;border-bottom:1px solid var(--line)}
+.list+footer{border-top:0}
+.list a:hover h2{color:var(--m)}
+.list h2{font-size:20px;margin-bottom:4px}
+.list p{color:var(--mute);font-size:14.5px}
+.back{display:inline-block;margin:40px 0 70px;color:var(--m)}
+footer{color:var(--mute);font-size:13px;padding:30px 0 60px;border-top:1px solid var(--line);margin-top:40px}</style>
+</head>
+<body>
+<nav></nav><script src="../../../assets/nav.js"></script>
+<main class="wrap">
+<h1>大数据智能化开发和管理（十七）：多代理协作——分工、派活与审交付</h1>
+<div class="sub">2026-12-03 · 一个负责人同时带好几个 AI 代理时，新冒出来的是协调问题：口径谁说了算，活怎么交代清楚，交回来的东西怎么验，一个代理犯过的错怎样不让另一个再犯；这一篇讲分工、派活、记忆和审交付四件事 · 狂人</div>
+
+
+<article>
+<blockquote>第十五篇讲一次数据变更从需求到发布每一步该留下什么，第十六篇讲生产值班。两篇都默认干活的是一个人，或者一个 AI 代理。实际情况常常是一个负责人同时带好几个 AI 代理：有的写 ETL，有的做核查，有的盯调度。代理多了，产出并不会按人头增加，新冒出来的是协调问题：口径谁说了算，活怎么交代清楚，交回来的东西怎么验，一个代理犯过的错怎样不让另一个再犯。这一篇讲分工、派活、记忆和审交付四件事。</blockquote>
+<h2>一、多一个代理，多出来的是协调</h2>
+<h3>1.1 为什么要多个代理</h3>
+<p>单个代理有三处上限：<b>上下文</b>（一个窗口装不下整条链路的表、口径和历史）、<b>并行</b>（排查二十张表、核对十个数据日，串行要等很久）、<b>专精</b>（写加工 SQL 和审口径需要的约束不同，混在一个提示里互相干扰）。Anthropic 公开过他们研究型多代理系统的评测：一个主代理带几个子代理，在内部研究评测上比同模型的单代理高 90.2%；同一篇文章也说明了代价，多代理系统消耗的 token 约为普通对话的 15 倍，只有任务价值够高才划算[1]。他们还发现，在一项检索评测里，token 用量一项就解释了约 80% 的表现差异[1]。换句话说，多代理带来的提升，很大一部分来自「同时铺开更多上下文」，而不是代理们有多聪明。</p>
+<h3>1.2 协调成本</h3>
+<p>人类团队早就遇到过这个问题。布鲁克斯在《人月神话》里说，给已经延期的软件项目加人只会让它更晚，因为新人要培训，沟通路径随人数平方增长[8]。代理不用培训，但沟通成本一点不少：每次派活都要把口径、边界和验收讲清楚，每次交付都要有人核。</p>
+<p>对多代理系统失败原因的系统研究也指向同一个方向。伯克利等机构的 MAST 研究标注了 7 个主流框架的 1600 多条运行轨迹，归纳出 14 种失败模式，分成三类：<b>系统设计问题</b>（角色和任务规格没定清楚）、<b>代理之间失配</b>（信息没传到、彼此假设冲突、偏离任务）、<b>任务验证缺失</b>（没核、核得不对、提前收工）[3]。三类都是协调问题，跟单个模型能力强不强关系不大。Cognition 在《不要构建多代理》里把教训压成两条原则：共享完整上下文，不能只传几条消息；每个动作都带着隐含的决定，决定互相冲突，结果就是错的[4]。</p>
+<h3>1.3 数据工作的特殊之处</h3>
+<p>写代码时，代理之间的假设冲突往往会在编译或测试时暴露。数据工作不一定。第四篇讲过一个数字为什么会有三个答案：两个代理各自理解「活跃用户」，一个按设备去重，一个按账号去重，两张表都跑成功，行数都正常，冲突要等到报表上两个数对不上才被发现。所以数据平台上的多代理协作，第一件事不是让代理跑得快，而是保证<b>口径只有一个来源</b>，所有代理都从那里取。</p>
+<h2>二、分工：按什么切</h2>
+<h3>2.1 定口径和做执行分开</h3>
+<p>最重要的一刀，是把「定口径」和「做执行」切开。定口径的一方决定指标怎么算、表的粒度是什么、这次变更走什么方案；执行的一方照方案写 SQL、跑补数、出核查。负责人（人）只在两处出现：方案拍板，以及最终裁决。</p>
+<p>项目管理里的责任分配矩阵（RACI）把参与者分成负责执行（Responsible）、最终负责（Accountable）、咨询（Consulted）和知会（Informed）四种，并要求每项工作只有一个最终负责人[7]。放到代理协作里，就是每条口径只有一个定义方，每张表只有一个写入方。两个代理都能改同一条口径，口径迟早会分叉；两个代理都能写同一张表，分区迟早会被覆盖。</p>
+<h3>2.2 按产物切，不按步骤切</h3>
+<p>分工有两种切法：按步骤（甲写 SQL、乙建表、丙配调度），或者按产物（甲负责这张表从建表到上线的全部，乙负责那张）。数据工作宜按产物切。第十五篇说过，建表、加工 SQL、调度声明三件东西必须彼此一致；拆给三个代理，一致性就成了三方之间的协调，任何一方改动都要通知另外两方。按产物切，一致性就在一个代理自己的任务里完成。</p>
+<p>康威定律说，系统的结构会复制设计它的组织的沟通结构[9]。这条对代理同样成立：代理怎么分工，数据最后就会长成什么结构。按产物切、一张表归一个代理，表与表之间的接口才会清楚，也就是血缘上的边。</p>
+<p>已有的多代理框架大多按角色分工。MetaGPT 和 ChatDev 把软件公司的产品、架构、工程、测试等角色交给不同代理，用标准作业流程约束各角色之间的交接产物[19][21]；AutoGen 提供代理之间对话编排的通用框架[20]。这些框架里起作用的不是角色名称，而是交接时必须交出的产物和格式。数据平台借鉴时，角色可以照搬，产物要换成自己的：口径条目、粒度声明、建表与加工三件套、核查结果。</p>
+<h3>2.3 一个人能带几个代理</h3>
+<p>管理学里的「控制幅度」讨论一个管理者能直接带多少人，结论取决于工作的标准化程度和需要的监督强度[10]。带代理时，上限不在派活上，派活几乎不花时间；上限在审交付上。一个负责人一天能认真核多少份交付，就是他能带的代理数量。超过这个数，交付会在没被核过的情况下进入生产。所以要先把审查做轻（第五节），才谈得上多带代理。</p>
+<h3>2.4 什么时候不要拆</h3>
+<p>不是所有活都适合拆。Anthropic 指出，各代理需要共享同一份上下文、彼此依赖很多的任务，目前并不适合多代理[1]；Cognition 的建议更保守，默认用单代理线性执行，确有必要才拆[4]。数据工作里，一次口径调整牵动的几张表、一次事故的定位与恢复，都是强耦合的，交给一个代理从头做到尾更稳。适合拆的是彼此独立的批量活：二十张表各自的规范评审，十个数据日各自的核对。Anthropic 在《构建有效的代理》里给出的建议也是先用最简单的方案，只有在确实能带来提升时才增加复杂度[2]。</p>
+<h2>三、派活：一张合格的任务单</h2>
+<figure><img src="./fig1_task_brief.svg" alt="图1 任务单的六个要素：目标与用途、口径引用、输入与边界、验收标准、交付格式、上报条件" loading="lazy"><figcaption>图1 任务单的六个要素：目标与用途、口径引用、输入与边界、验收标准、交付格式、上报条件</figcaption></figure>
+<h3>3.1 给意图，不给每一步</h3>
+<p>军事上的「任务式指挥」（Auftragstaktik）要求上级交代意图、目标和约束，把怎么做留给执行者，使下级在情况变化时仍能按意图行动[11]。派活给代理也一样：逐步列操作，代理遇到第一个意外就会卡住，或者硬按步骤做下去；讲清楚这活为什么做、做到什么算完、哪些不能碰，代理遇到意外才有依据自己判断。</p>
+<p>Anthropic 的经验更具体：主代理给子代理的说明必须包含目标、输出格式、可用工具与来源的指引、清晰的任务边界；起初只给一句「研究半导体短缺」这样的短指令，结果是子代理重复劳动、留下空白，或者找不到需要的信息[1]。</p>
+<h3>3.2 六个要素</h3>
+<p>数据平台上一张合格的任务单有六个要素（图 1）：</p>
+<ol><li><b>目标与用途</b>：产出什么，给谁用，影响哪些决定。用途决定精度要求，结算口径与内部看板不一样。</li><li><b>口径引用</b>：指标定义、粒度、判重键、时区和截止时刻。<b>引用而不复述</b>：任务单里写口径条目的编号，执行方去口径库取原文。复述一遍就多一个版本，单一事实来源的原则在派活这一步最容易被破坏[12]。</li><li><b>输入与边界</b>：读哪些表、写哪张表、在哪个环境；哪些表只读，哪些动作必须先停下来问。</li><li><b>验收标准</b>：以目标侧为准，写清分区、行数区间、环比、判重键唯一、对账分类。「跑成功」不是验收标准。</li><li><b>交付格式</b>：交回什么（代码、执行记录、核查结果），每项结论附什么证据。</li><li><b>上报条件</b>：遇到什么情况停下来回报，而不是自己做主，例如口径和数据对不上、需要改别人的表、需要动生产。</li></ol>
+<p>六项里最容易漏的是第二项和第六项。漏了口径，代理会用自己的理解补上，补得很像对的；漏了上报条件，代理碰到口径问题会自己拍板，事后很难发现。</p>
+<h3>3.3 盯到落地</h3>
+<p>活派出去不等于做完。每张任务单进登记簿，记派给谁、什么时候、当前状态、等谁。负责人每天看的是登记簿里的状态，不是各代理的对话记录。跨天的活、等别人的活，只要不在登记簿里，就会被忘掉。</p>
+<h2>四、记忆：共享什么，私有什么</h2>
+<figure><img src="./fig2_shared_private_memory.svg" alt="图2 共享记忆与私有记忆：口径、约束、命令、事故由定义方写入、执行方只读；工作过程留在执行方私有层；派活时按实体召回注入任务单" loading="lazy"><figcaption>图2 共享记忆与私有记忆：口径、约束、命令、事故由定义方写入、执行方只读；工作过程留在执行方私有层；派活时按实体召回注入任务单</figcaption></figure>
+<h3>4.1 团队记忆不是人人记全部</h3>
+<p>心理学家韦格纳提出「交互记忆系统」：一个小组的记忆不靠每个成员记住全部，而是成员之间知道谁知道什么，需要时去找对的人[5]。多代理协作也需要这样的结构，只是要更明确：哪些知识大家共享，哪些各自私有，谁可以写。</p>
+<h3>4.2 两层</h3>
+<p><b>共享层</b>放所有代理都必须遵守的东西：口径命题、建模约束、命令手册里实测过的命令、事故结论、归属规则。共享层的特点是<b>谁定义谁写，别人只读</b>。执行代理发现共享层的某条与实际数据矛盾，提出来交给定义方裁决，自己不改；否则两个执行代理各改一次，共享层就失去了唯一性。</p>
+<p><b>私有层</b>放每个代理自己的工作过程：试过哪些查询，排除了哪些假设，某个工具怎么用更顺手。这些对别的代理没有用，放进共享层只会增加召回时的噪声。</p>
+<p>两层之间有一条上升通道：执行代理在活里发现的、对其他代理也成立的结论（某张表的分区在某个时刻之前不完整，某个命令在某个环境下要加某个参数），交付时一并上报，由定义方确认后写进共享层。</p>
+<h3>4.3 派活时按实体召回，而不是全量塞给代理</h3>
+<p>共享层会越来越大，不可能每次全部交给执行代理。研究表明，长上下文中间位置的信息最容易被模型忽略[13]，全塞进去等于没给。Generative Agents 按相关性、时间和重要性检索记忆[14]，MemGPT 把记忆分为常驻上下文和外部存储、按需调入[15]，思路都是只取需要的那部分。</p>
+<p>派活时的做法是：以任务涉及的实体（要写的表、要读的表、涉及的指标、要用的命令类型）为种子，在共享层的知识图谱上沿血缘和引用边扩散一到两跳，把召回到的口径、约束、旧事故和已验证命令写进任务单的第二、三项。第三篇和第十六篇讲的「动手时召回」，到这里换了一个主语：召回不是执行代理自己去搜，而是派活的一方先替它召回好。这样做有两个好处：负责召回的一方最了解口径，召回得准；执行代理拿到的是一份经过筛选的上下文，不是一个让它自己翻的库。执行代理在干活中途仍可以自己查，但第一份上下文由派活方负责。</p>
+<h2>五、审交付：信任，但要核验</h2>
+<h3>5.1 交付是证据，不是自述</h3>
+<p>委托代理问题说的是委托方和代理方之间信息不对称：代理知道自己做到了哪一步、省掉了哪一步，委托方不知道[6]。AI 代理不会故意偷懒，但效果类似：它会说「已完成」，而它说的完成可能是脚本跑完，不是数据对了。MAST 把「提前收工」和「没核或核错」单列为一类失败[3]，在数据工作里这一类最常见。</p>
+<p>所以交付要求的是证据，而不是自述。按任务单第四、五项，每条结论附证据指针：分区行数和环比的查询结果，判重键唯一的检查结果，目标表快照的提交时刻，对账的分类表。审查只认目标侧判据（第十五篇），日志里打印的「成功」不算。</p>
+<h3>5.2 审和做分开</h3>
+<p>职责分离要求一项关键操作不能由同一个人从头做到尾[16]；核武器和金融系统里的「双人规则」要求关键动作必须两人同时在场[17]。代理协作中，做的代理和审的代理应当分开，最好提示不同、上下文不同。同一个代理自审，会带着写的时候的假设去审，看不出自己的盲区。</p>
+<p>让几个代理互相辩论能提高推理和事实准确性[18]，但辩论替代不了证据：几个代理都可能从同一个错误前提出发，达成一致的错误结论。审查代理的职责是对照任务单逐项核证据，核不上的如实标出；口径和方案是否合理，属于判断层，交还负责人。</p>
+<h3>5.3 驳回即沉淀</h3>
+<figure><img src="./fig3_dispatch_review_loop.svg" alt="图3 派活—执行—审查—沉淀的闭环：驳回理由写成命题挂到实体，下次派同类活时被召回进任务单" loading="lazy"><figcaption>图3 派活—执行—审查—沉淀的闭环：驳回理由写成命题挂到实体，下次派同类活时被召回进任务单</figcaption></figure>
+<p>审查发现的问题，不能只在这一次退回重做。每次驳回，把理由当场写成一条带作用域的命题，挂到涉及的表、指标或规范条目上（图 3）。下次派同类活，派活方按实体召回时会把它带进任务单；同一类问题第二次出现，先查共享层里有没有与之矛盾的旧命题，而不是再退回一次。可以写成模式的驳回理由（命名、分区、禁止项）升级为机器规则，在提交前自动拦截，不再占审查的时间。</p>
+<p>这个闭环是多代理协作能越带越轻的前提。没有它，负责人每次都在审同样的错；有了它，每个代理犯过的错会变成所有代理下一次的约束。</p>
+<h2>六、方法：七条原则</h2>
+<ol><li><b>先单代理，确有并行价值再拆</b>；强耦合的活（口径调整、事故处置）一个代理从头做到尾。</li><li><b>定口径和做执行分开</b>，每条口径一个定义方，每张表一个写入方。</li><li><b>按产物切分工</b>，建表、SQL、调度声明归同一个执行代理。</li><li><b>任务单六要素齐全</b>：目标与用途、口径引用、输入与边界、验收标准、交付格式、上报条件；口径只引用不复述。</li><li><b>共享记忆谁定义谁写，别人只读</b>；执行中发现的通用结论上报确认后进共享层。</li><li><b>派活方先按实体召回</b>，把相关口径、约束、旧事故和已验证命令写进任务单，不把整库交给执行代理。</li><li><b>交付附证据，审与做分开，驳回当场写成命题</b>；能模式化的驳回升级为机器规则。审得过来多少，就带多少代理。</li></ol>
+<h2>七、结语</h2>
+<p>一个人带多个 AI 代理，难的不是让代理干活，而是让它们的产出能合在一起：口径一致，边界清楚，交付可核，犯过的错不再犯。这些要求在人类团队里早就存在，RACI、任务式指挥、职责分离、交互记忆讲的都是这些事。代理让问题更突出，因为它们干活快、不会疲倦，也不会主动问「我理解得对不对」。</p>
+<p>代理协作对知识系统提出的要求比单代理更高。单代理时，记忆只需要让一个代理想得起来；多代理时，记忆要分层，要有写入权限，要能被派活的一方按实体精准召回，还要把每一次驳回变成下一次的约束。沉淀、召回、判断这三层，在这里从一个代理的习惯，变成了一个团队的制度。</p>
+<h2>参考资料</h2>
+<ol><li>Anthropic. <a href="https://www.anthropic.com/engineering/multi-agent-research-system" target="_blank" rel="noopener" style="color:var(--m)">How we built our multi-agent research system</a>. 2025.</li><li>Anthropic. <a href="https://www.anthropic.com/engineering/building-effective-agents" target="_blank" rel="noopener" style="color:var(--m)">Building effective agents</a>. 2024.</li><li>M. Cemri, M. Z. Pan, S. Yang et al. <a href="https://arxiv.org/abs/2503.13657" target="_blank" rel="noopener" style="color:var(--m)">Why Do Multi-Agent LLM Systems Fail?</a>（MAST）. arXiv:2503.13657, 2025.</li><li>W. Yan（Cognition）. <a href="https://cognition.ai/blog/dont-build-multi-agents" target="_blank" rel="noopener" style="color:var(--m)">Don't Build Multi-Agents</a>. 2025.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Transactive_memory" target="_blank" rel="noopener" style="color:var(--m)">Transactive memory</a>（D. M. Wegner, 1985）.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Principal%E2%80%93agent_problem" target="_blank" rel="noopener" style="color:var(--m)">Principal–agent problem</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Responsibility_assignment_matrix" target="_blank" rel="noopener" style="color:var(--m)">Responsibility assignment matrix</a>（RACI）.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Brooks%27s_law" target="_blank" rel="noopener" style="color:var(--m)">Brooks's law</a>（F. P. Brooks, <i>The Mythical Man-Month</i>, 1975）.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Conway%27s_law" target="_blank" rel="noopener" style="color:var(--m)">Conway's law</a>（M. Conway, 1967）.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Span_of_control" target="_blank" rel="noopener" style="color:var(--m)">Span of control</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Mission-type_tactics" target="_blank" rel="noopener" style="color:var(--m)">Mission-type tactics</a>（Auftragstaktik）.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Single_source_of_truth" target="_blank" rel="noopener" style="color:var(--m)">Single source of truth</a>.</li><li>N. F. Liu, K. Lin, J. Hewitt et al. <a href="https://arxiv.org/abs/2307.03172" target="_blank" rel="noopener" style="color:var(--m)">Lost in the Middle: How Language Models Use Long Contexts</a>. TACL 2024.</li><li>J. S. Park et al. <a href="https://arxiv.org/abs/2304.03442" target="_blank" rel="noopener" style="color:var(--m)">Generative Agents: Interactive Simulacra of Human Behavior</a>. UIST 2023.</li><li>C. Packer, S. Wooders, K. Lin et al. <a href="https://arxiv.org/abs/2310.08560" target="_blank" rel="noopener" style="color:var(--m)">MemGPT: Towards LLMs as Operating Systems</a>. arXiv:2310.08560, 2023.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Separation_of_duties" target="_blank" rel="noopener" style="color:var(--m)">Separation of duties</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Two-man_rule" target="_blank" rel="noopener" style="color:var(--m)">Two-man rule</a>.</li><li>Y. Du, S. Li, A. Torralba et al. <a href="https://arxiv.org/abs/2305.14325" target="_blank" rel="noopener" style="color:var(--m)">Improving Factuality and Reasoning in Language Models through Multiagent Debate</a>. arXiv:2305.14325, 2023.</li><li>S. Hong, M. Zhuge, J. Chen et al. <a href="https://arxiv.org/abs/2308.00352" target="_blank" rel="noopener" style="color:var(--m)">MetaGPT: Meta Programming for A Multi-Agent Collaborative Framework</a>. ICLR 2024.</li><li>Q. Wu, G. Bansal, J. Zhang et al. <a href="https://arxiv.org/abs/2308.08155" target="_blank" rel="noopener" style="color:var(--m)">AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation</a>. arXiv:2308.08155, 2023.</li><li>C. Qian, W. Liu, H. Liu et al. <a href="https://arxiv.org/abs/2307.07924" target="_blank" rel="noopener" style="color:var(--m)">ChatDev: Communicative Agents for Software Development</a>. ACL 2024.</li></ol>
+</article>
+<a class="back" href="../../">← 所有文章</a>
+</main>
+</body>
+</html>
