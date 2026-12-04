@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" width="800" height="420">
+  <rect width="800" height="420" fill="#14161c"/>
+  <g transform="translate(220,215)">
+    <circle r="120" fill="#1f232c" stroke="#e8b04a" stroke-width="8"/>
+    <circle cx="-95" cy="-110" r="32" fill="#e8b04a"/>
+    <circle cx="95" cy="-110" r="32" fill="#e8b04a"/>
+    <g stroke="#5a6070" stroke-width="4">
+      <line x1="0" y1="-100" x2="0" y2="-84"/><line x1="100" y1="0" x2="84" y2="0"/>
+      <line x1="0" y1="100" x2="0" y2="84"/><line x1="-100" y1="0" x2="-84" y2="0"/>
+    </g>
+    <line x1="0" y1="0" x2="0" y2="-72" stroke="#f2f2f2" stroke-width="6" stroke-linecap="round"/>
+    <line x1="0" y1="0" x2="50" y2="22" stroke="#f2f2f2" stroke-width="6" stroke-linecap="round"/>
+    <circle r="8" fill="#e8b04a"/>
+    <path d="M-150,-40 q-20,40 0,80 M-170,-55 q-30,55 0,110" fill="none" stroke="#e8b04a" stroke-width="4" opacity="0.6"/>
+    <path d="M150,-40 q20,40 0,80 M170,-55 q30,55 0,110" fill="none" stroke="#e8b04a" stroke-width="4" opacity="0.6"/>
+  </g>
+  <g font-family="Menlo, monospace" fill="#f2f2f2">
+    <text x="430" y="170" font-size="34" fill="#8a90a0">128 + 14</text>
+    <text x="430" y="270" font-size="110" fill="#e8b04a">142</text>
+    <text x="432" y="320" font-size="24" fill="#8a90a0">SIGALRM · exit code</text>
+  </g>
+</svg>
