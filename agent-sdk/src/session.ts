@@ -3,7 +3,9 @@
 
 import { Channel, Inbox } from './channel.js';
 import { resolveModel, type Family } from './providers/resolve.js';
+import { failureTap, type FailureTap } from './providers/failure-tap.js';
 import { modelInfo } from './providers/models.js';
+import { thinkingOptions, type ThinkingOpt } from './providers/thinking.js';
 import { buildSystemPrompt } from './preset.js';
 import { connectServers, type McpConnection, type McpTransportFactory } from './mcp/connect.js';
 import { ToolRegistry, type BuiltinTool } from './tools/registry.js';
@@ -25,12 +27,15 @@ export class Session {
   readonly maxTurns: number;
   readonly preHooks: ReturnType<typeof collectPreToolUse>;
   readonly log: (s: string) => void;
+  tap: FailureTap;   // 出错时把请求现场交给宿主(opts.onRequestFailure), 见 failure-tap.ts
   inbox!: Inbox<any>;
 
   model: any = null;
   modelId = '';
   family: Family = 'anthropic';
+  providerOptions: any = undefined;
   contextWindow = 200_000;
+  windowKnown = false;   // 模型表认得这个型号才是真窗口; 认不出时 contextWindow 只是兜底值
   maxOutput = 16_384;
   system = '';
   registry: ToolRegistry | null = null;
@@ -60,18 +65,31 @@ export class Session {
     this.maxTurns = Number(this.opts.maxTurns) > 0 ? Number(this.opts.maxTurns) : 200;
     this.preHooks = collectPreToolUse(this.opts.hooks);
     this.log = typeof this.opts.logger === 'function' ? this.opts.logger : (s: string) => console.error(s);
+    this.tap = failureTap(this.opts.fetch || fetch, this.opts.onRequestFailure);
   }
 
   async setup(): Promise<void> {
     this.system = buildSystemPrompt(this.opts.systemPrompt, this.cwd);
     try {
-      const r = resolveModel(this.opts.model, this.env, this.opts.fetch, this.sessionId);
+      const r = resolveModel(this.opts.model, this.env, this.tap.fetch, this.sessionId);
       this.model = r.model; this.modelId = r.id; this.family = r.family;
       // 用户在设置里加了搜索引擎(且没勾禁用)就只走本机那几家, 否则只用模型服务端自带的(有就有, 没有就没有)
       if (r.serverSearch && !this.localEngines.length) this.serverSearch = r.serverSearch();
       const info = modelInfo(r.id);
       this.contextWindow = info.contextWindow;
+      this.windowKnown = info.known;
       this.maxOutput = Number(this.opts.maxOutputTokens) > 0 ? Number(this.opts.maxOutputTokens) : info.maxOutput;
+      // 推理开关照 CC 的口径: options.maxThinkingTokens 优先, 其次环境变量 MAX_THINKING_TOKENS; 不给就不开(默认行为不变)。
+      // 先只接 Anthropic 家 —— 别家的推理参数各不相同, 用到再接。
+      const think = Number(this.opts.maxThinkingTokens) || Number(this.env.MAX_THINKING_TOKENS) || 0;
+      if (think > 0 && this.family === 'anthropic') {
+        this.providerOptions = { anthropic: { thinking: { type: 'enabled', budgetTokens: Math.max(1024, Math.floor(think)) } } };
+      } else if (this.env.BUTLER_THINK === 'off' && this.family === 'anthropic') {
+        // 显式关: haiku-5-5 这类新模型不传参数默认就是自适应推理, 只有传 disabled 才真关(测试对照用)
+        this.providerOptions = { anthropic: { thinking: { type: 'disabled' } } };
+      }
+      // 人格设置里的思考开关(宿主按实测的写法给 style), 有就压过上面两个测试口子
+      if (this.opts.thinking) this.setThinking(this.opts.thinking);
     } catch (e) {
       this.setupError = e;
       this.modelId = this.opts.model || '';
@@ -113,14 +131,15 @@ export class Session {
       disallowedTools: [...(parent.opts.disallowedTools || []), ...NO_NESTING],
     });
     c.isChild = true;
-    c.model = parent.model; c.modelId = parent.modelId; c.family = parent.family;
-    c.contextWindow = parent.contextWindow; c.maxOutput = parent.maxOutput;
+    c.model = parent.model; c.modelId = parent.modelId; c.family = parent.family; c.tap = parent.tap;   // 同一个模型实例, 请求走的是主代理那层
+    c.contextWindow = parent.contextWindow; c.windowKnown = parent.windowKnown; c.maxOutput = parent.maxOutput;
     const want = subagentModelId(parent, model || (def && def.model));
     if (want && want !== parent.modelId) {
-      const r = resolveModel(want, parent.env, parent.opts.fetch, c.sessionId);   // 认不出 / 缺 key 就抛, Agent 工具把它报成调用失败
+      c.tap = failureTap(parent.opts.fetch || fetch, parent.opts.onRequestFailure);
+      const r = resolveModel(want, parent.env, c.tap.fetch, c.sessionId);   // 认不出 / 缺 key 就抛, Agent 工具把它报成调用失败
       const info = modelInfo(r.id);
       c.model = r.model; c.modelId = r.id; c.family = r.family;
-      c.contextWindow = info.contextWindow; c.maxOutput = info.maxOutput;
+      c.contextWindow = info.contextWindow; c.windowKnown = info.known; c.maxOutput = info.maxOutput;
     }
     c.system = c.opts.systemPrompt;
     c.conns = parent.conns;
@@ -130,6 +149,12 @@ export class Session {
     c.registry = new ToolRegistry(c.opts, c.builtins, c.conns);
     c.inbox = new Inbox((async function* () { /* 子代理没有后续消息 */ })(), () => {});
     return c;
+  }
+
+  // 运行中换思考开关: 下一步请求就按新的发。mode 不是 on/off(= 跟随服务端默认)就清掉
+  setThinking(t: ThinkingOpt | null | undefined): void {
+    this.providerOptions = thinkingOptions(this.family, t);
+    this.log(`[agent-sdk] ${this.modelId}: thinking = ${t && t.mode ? `${t.mode}${t.style ? ` (${t.style})` : ''}` : 'default'}${t && t.mode && !this.providerOptions ? ' — no parameter for this protocol, left at server default' : ''}`);
   }
 
   rememberAgent(rec: AgentRec): void {
@@ -173,7 +198,7 @@ export function synthetic(text: string): any {
 // 走别家协议就沿用主模型。'inherit' 同 CC 的 agent 定义, 也是沿用。其余当完整型号。
 const TIER_OF: Record<string, string> = { cheap: 'cheap', haiku: 'cheap', daily: 'daily', sonnet: 'daily', strong: 'strong', opus: 'strong' };
 const ANTHROPIC_TIER: Record<string, [string, string]> = {
-  cheap: ['ANTHROPIC_DEFAULT_HAIKU_MODEL', 'claude-haiku-4-5'],
+  cheap: ['ANTHROPIC_DEFAULT_HAIKU_MODEL', 'claude-haiku-5-5'],
   daily: ['ANTHROPIC_DEFAULT_SONNET_MODEL', 'claude-sonnet-5'],
   strong: ['ANTHROPIC_DEFAULT_OPUS_MODEL', 'claude-opus-5-5'],
 };

@@ -8,4 +8,4 @@ You are not being asked to compact. You are being asked to **write down what thi
 
 Why now rather than later: the unsettled middle of a discussion is exactly what a clear destroys, and afterwards nothing feels missing — you just carry on from the remains and redo work you already did.
 
-Then keep going with what you were doing. If there is genuinely nothing worth saving, **reply with nothing at all** — this is not a message from anyone, and a line saying so only lands on his screen every half hour.
+Nothing you write this turn is shown on screen: save, then end the turn with one word (`saved` / `nothing`). Pick up your other work on the next real turn, where he can see it.

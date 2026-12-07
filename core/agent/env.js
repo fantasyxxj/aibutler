@@ -38,7 +38,8 @@ function pickCredential(settings, credentialId) {
 
 function accessConfig(useApi, gateway, credentialId) {
   if (gateway && gateway.base_url && gateway.token) {
-    return { base_url: String(gateway.base_url).trim(), key: gateway.token };
+    // 宿主定了协议(行业版网关讲 Anthropic)就带上, 免得 modelForAccess 把非 claude 型号改写成 compat/
+    return { base_url: String(gateway.base_url).trim(), key: gateway.token, protocol: gateway.protocol || '' };
   }
   if (!useApi) return null;        // 人格选了订阅 → 凭据仓库里有 key 也不碰
   try {
@@ -55,14 +56,28 @@ function accessConfig(useApi, gateway, credentialId) {
 
 // 凭据自己定了协议(设置页选的/测试探出的, 或地址带 /anthropic)时, 人格模型的协议前缀跟凭据走:
 // 换了凭据的协议不用逐个人格重选型号。没定的老凭据原样, 前缀仍由选型号那一刻定。
-function modelForAccess(model, useApi, gateway, credentialId) {
+// 认不出厂家的网关(new-api · OpenCode 这类, 一个地址下什么家的型号都有)按型号名定(作者 11-25):
+// Claude 走 Anthropic, 其余走 OpenAI 兼容。只在 Butler 引擎上这么换 —— cc 引擎只会讲 Anthropic。
+function modelForAccess(model, useApi, gateway, credentialId, sdkKind) {
   if (!model) return model;
   const a = accessConfig(useApi, gateway, credentialId);
   if (!a) return model;
   const mt = require('../model-tier');
   const p = mt.explicitProtocol(a);
-  if (!p) return model;
-  return mt.personaModel(p, String(model).replace(/^(deepseek|openai|compat|anthropic)\//, ''));
+  if (p) return mt.personaModel(p, String(model).replace(/^(deepseek|openai|compat|anthropic)\//, ''));
+  if (sdkKind !== 'butler' || !a.base_url || /^[a-z]+\//.test(model) || /^claude/i.test(model)) return model;
+  let table;
+  try { table = require('../model-table').load(); } catch (_) { table = require('../config/models/vendors.json'); }   // 宿主没装 config(测试进程)用出厂表
+  if (mt.vendorByAddress(table, a)) return model;
+  return mt.personaModel('compat', model);
+}
+
+// OpenAI 兼容口的地址要带版本段(…/v1)。网关多半只给根地址(Anthropic 口由 SDK 自己拼 /v1/messages),
+// 路径里一个 vN 段都没有时补 /v1; 厂家地址本来就带(/api/v3 · /compatible-mode/v1 · /v1beta/openai)不动。
+function openaiCompatBase(base) {
+  const u = String(base || '').replace(/\/+$/, '');
+  try { if (/\/v\d/.test(new URL(u).pathname)) return u; } catch (_) { return u; }
+  return `${u}/v1`;
 }
 
 // 每次 spawn 现拼一个新 env, 绝不写 process.env —— 写了的话开过网关再关, 变量赖在进程里,
@@ -149,7 +164,9 @@ function applyAccessEnv(env, a, preferredModel, subToken, tiers) {
   const prov = PROVIDER_ENV[(/^([a-z]+)\//.exec(preferredModel || '') || [])[1]];
   if (prov) {
     env[prov[0]] = a.key;
-    if (a.base_url) env[prov[1]] = a.base_url;
+    // 凭据自己定了协议的地址照用(设置页测试时已补好); 没定的(网关按型号名换成 compat 的)才补版本段
+    const derived = /^compat\//.test(preferredModel) && !require('../model-tier').explicitProtocol(a);
+    if (a.base_url) env[prov[1]] = derived ? openaiCompatBase(a.base_url) : a.base_url;
     return env;
   }
   if (!a.base_url) { env.ANTHROPIC_API_KEY = a.key; return env; }   // 官方端点: x-api-key 那套
@@ -202,7 +219,7 @@ const ACCESS_ERR_KINDS = [
   // 组织/权限: 凭证完全正常, 是这个账号没资格。2026-08-26 bug① 就是它被吞进了 oauth_expired。
   ['org_forbidden', /\b403\b|organization membership|unable to verify organization|not authorized|permission denied/i],
   // key 本身不对: 只可能出现在 API 态。订阅态出现即是别处泄漏了 key 进来。
-  ['key_bad', /invalid[_\s-]?(?:api[_\s-]?)?key|missing api key|x-api-key|authentication[_\s-]?error/i],
+  ['key_bad', /invalid[_\s-]?(?:api[_\s-]?)?key|missing [\w-]*api[_\s-]?key|x-api-key|authentication[_\s-]?error/i],
   // 凭证过期/没登录: 唯一一类"重登真能修"的。Claude Code 上游缺陷 —— 存了 refreshToken 却不
   // 可靠地续期(anthropics/claude-code #31095/#12447/#42904), 每隔几天突然全局 401 且**不自愈**
   // (实测连挂 1.5 小时直到人工重登; 重启 app 也修不好, 因为 `claude auth status` 只看凭证在不在)。
@@ -261,7 +278,7 @@ function classifyAccessError(s, mode) {
 }
 
 module.exports = {
-  GATEWAY_MODEL_KEYS, GATEWAY_ENV_KEYS, accessConfig, pickCredential, buildEnv, applyAccessEnv, modelForAccess,
+  GATEWAY_MODEL_KEYS, GATEWAY_ENV_KEYS, accessConfig, pickCredential, buildEnv, applyAccessEnv, modelForAccess, openaiCompatBase,
   ACCESS_ERR_KINDS, classifyAccessError, SDK_ERR_KIND, classifySdkError,
   SUBSCRIPTION_TOKEN_ENV, SUBSCRIPTION_TOKEN_KEY, subscriptionToken, dropSubscriptionToken,
 };

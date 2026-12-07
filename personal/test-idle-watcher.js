@@ -399,5 +399,22 @@ console.log('\n[闲了就清空 idleClearMin (行业版店铺助手)]');
          [], '没开 idleClearMin → 不会闲时清空(个人版行为不变)');
 }
 
+// 存档提醒静不静由宿主定, 可按档位给函数(12-02: 个人版前两档静音, 最高档要问人所以照旧可见)
+{
+  const muteOf = (muteSaveNudge, tier) => {
+    let got = null;
+    const w = _core.createIdleWatcher({ renderSaveNudge: () => 'nudge', muteSaveNudge });
+    const butler = { isRunning: () => false, runAlone: (_b, opts) => { got = opts; } };
+    w.sendSaveNudge({ butler }, { ctx_tier: tier });   // runAlone 在第一个 await 之前同步调到
+    return got && got._mute;
+  };
+  const personal = (tier) => tier !== 'urgent';
+  assert([{ type: muteOf(personal, 'soft') }], [{ type: true }], '按档位: soft → 静音');
+  assert([{ type: muteOf(personal, 'tight') }], [{ type: true }], '按档位: tight → 静音');
+  assert([{ type: muteOf(personal, 'urgent') }], [{ type: false }], '按档位: urgent → 可见(要在回复里问人)');
+  assert([{ type: muteOf(true, 'urgent') }], [{ type: true }], '布尔 true 照旧全静(行业版)');
+  assert([{ type: muteOf(undefined, 'soft') }], [{ type: false }], '不给 → 可见');
+}
+
 console.log(`\n结果: ${pass} pass, ${fail} fail`);
 process.exit(fail === 0 ? 0 : 1);

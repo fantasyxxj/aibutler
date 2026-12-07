@@ -56,6 +56,7 @@ export async function runTurn(s: Session, batch: any[], signal: AbortSignal): Pr
     const system = s.system + s.registry!.deferredNotice();
     const instructions = systemMessages(system, s.family)[0];
     fitPending(s, pendingFrom);
+    fitWindow(s, pendingFrom, system, tools);
     let messages = markMessages(s.history, s.family);
 
     let step: Awaited<ReturnType<typeof runStep>> | null = null;
@@ -63,7 +64,7 @@ export async function runTurn(s: Session, batch: any[], signal: AbortSignal): Pr
     for (let attempt = 1; ; attempt++) {
       const t0 = Date.now();
       try {
-        step = await runStep({ model: s.model, modelId: s.modelId, instructions, messages, tools, maxOutput: s.maxOutput, signal, emitEvent: (ev) => s.emitEvent(ev) });
+        step = await runStep({ model: s.model, modelId: s.modelId, instructions, messages, tools, maxOutput: s.maxOutput, providerOptions: s.providerOptions, signal, emitEvent: (ev) => s.emitEvent(ev) });
         apiMs += Date.now() - t0;
         break;
       } catch (e: any) {
@@ -89,6 +90,7 @@ export async function runTurn(s: Session, batch: any[], signal: AbortSignal): Pr
           continue;
         }
         if (!retry) {
+          s.tap.dumpLast(c.message);   // 流到一半才报错的那种, 状态码层没交过现场, 这里补交
           lastText = `API Error: ${c.status != null ? c.status + ' ' : ''}${c.message}`;
           emitAssistant(s, [{ type: 'text', text: lastText }], toCcUsage(null), 'end_turn', c.kind);
           isError = true;
@@ -104,7 +106,7 @@ export async function runTurn(s: Session, batch: any[], signal: AbortSignal): Pr
     if (step.text) lastText = step.text;
     // 网关回报的输入数会偶发虚高(同一请求体报过 14458 也报过 24160), 占用按回报与自估取小;
     // 自估随 usage 带给宿主(ctx_estimate), 宿主的压缩 / 保活门槛同样取小。计费仍按回报原数。
-    const reqEst = est(system) + est(JSON.stringify(Object.values(tools).map((t: any) => [t.description, t.inputSchema && t.inputSchema.jsonSchema]))) + est(JSON.stringify(messages));
+    const reqEst = reqTokens(system, tools, messages);
     emitAssistant(s, step.blocks, { ...step.usage, ctx_estimate: reqEst }, step.stopReason);
     s.history.push(...step.responseMessages);
     pendingFrom = s.history.length;   // 到这儿为止的都被收下了
@@ -180,6 +182,55 @@ function fitPending(s: Session, from: number): void {
   }
 }
 
+// 一次请求大约多少 token(系统提示 + 工具定义 + 消息), 发送前守窗口和发完报占用共用
+function reqTokens(system: string, tools: Record<string, any>, messages: any[]): number {
+  return est(system) + est(JSON.stringify(Object.values(tools).map((t: any) => [t.description, t.inputSchema && t.inputSchema.jsonSchema]))) + est(JSON.stringify(messages));
+}
+
+// from 之后最长的一段文字(用户文字或工具结果)截成首尾各留一段, 返回原长; 没有超过 TRUNC_OVER 的返回 null
+function cutLongest(s: Session, from: number, why: string): number | null {
+  let best: { len: number; set: (t: string) => void; text: string } | null = null;
+  for (let i = from; i < s.history.length; i++) {
+    const m = s.history[i];
+    if (!Array.isArray(m.content)) continue;
+    m.content.forEach((p: any, k: number) => {
+      const o = p && p.type === 'tool-result' ? p.output : null;
+      const cand: Array<{ text: string; set: (t: string) => void }> = [];
+      if (p && p.type === 'text' && typeof p.text === 'string') cand.push({ text: p.text, set: (t) => { m.content[k] = { ...p, text: t }; } });
+      if (o && (o.type === 'text' || o.type === 'error-text') && typeof o.value === 'string') cand.push({ text: o.value, set: (t) => { p.output = { ...o, value: t }; } });
+      if (o && o.type === 'content' && Array.isArray(o.value)) o.value.forEach((x: any, j: number) => {
+        if (x && x.type === 'text' && typeof x.text === 'string') cand.push({ text: x.text, set: (t) => { o.value[j] = { ...x, text: t }; } });
+      });
+      for (const cd of cand) if (cd.text.length > TRUNC_OVER && (!best || cd.text.length > best.len)) best = { len: cd.text.length, set: cd.set, text: cd.text };
+    });
+  }
+  if (!best) return null;
+  const b: { len: number; set: (t: string) => void; text: string } = best;
+  b.set(`${head(b.text, TRUNC_HEAD)}\n\n[… ${b.len - TRUNC_HEAD - TRUNC_TAIL} characters cut because ${why} …]\n\n${tail(b.text, TRUNC_TAIL)}`);
+  return b.len;
+}
+
+// 发出去之前先估: 超过窗口就先截最长的文字再发, 不等服务商回 400 —— 有的网关超长只回一句
+// upstream_invalid_request, 认不出是「太长」, 被拒后的 rescue 就救不到(12-02 一条 563 万字的 Grep 结果连撞 7 次 400)。
+// 认不出的型号窗口只是兜底值, 照它截会误伤大窗口模型, 所以按 100 万算, 只拦离谱的。
+const FIT_RATIO = 0.95, UNKNOWN_WINDOW = 1_000_000, FIT_MAX_CUTS = 20;
+function fitWindow(s: Session, from: number, system: string, tools: Record<string, any>): void {
+  const limit = Math.floor((s.windowKnown ? s.contextWindow : Math.max(s.contextWindow, UNKNOWN_WINDOW)) * FIT_RATIO);
+  let n = reqTokens(system, tools, s.history);
+  if (n <= limit) return;
+  const before = n;
+  const lens: number[] = [];
+  while (n > limit && lens.length < FIT_MAX_CUTS) {
+    const len = cutLongest(s, from, 'the request would not fit the model context window') ?? cutLongest(s, 0, 'the request would not fit the model context window');
+    if (len == null) break;
+    lens.push(len);
+    n = reqTokens(system, tools, s.history);
+  }
+  s.log(`[api] ${s.modelId} 发送前估 ${before} token 超过窗口线 ${limit}, 截了 ${lens.length} 段(原长 ${lens.join('/') || '-'}), 剩约 ${n}`);
+  if (!lens.length) return;
+  s.history.push({ role: 'user', content: [{ type: 'text', text: `<system-reminder>\nThe request would not have fit the model context window, so ${lens.length} oversized text(s) (${lens.join(', ')} characters) were cut to their first ${TRUNC_HEAD} and last ${TRUNC_TAIL} characters before sending. Tell the user briefly if it matters, and read or search large content in smaller parts (narrower path, offset/limit).\n</system-reminder>` }] });
+}
+
 // 被拒后改一次; 返回做了什么(给模型的说明 + 日志), 改不了返回 null
 function rescue(s: Session, from: number, c: { rejected?: string; limit?: number }, n: number): { did: string; edge?: number } | null {
   if (c.rejected === 'image') {
@@ -200,25 +251,9 @@ function rescue(s: Session, from: number, c: { rejected?: string; limit?: number
   }
   if (c.rejected === 'prompt') {
     // 新内容里最长的那段文字(多半是工具读进来的大文件 / 长输出)截成首尾各留一段; 没有够长的就交给宿主压缩
-    let best: { len: number; set: (t: string) => void; text: string } | null = null;
-    for (let i = from; i < s.history.length; i++) {
-      const m = s.history[i];
-      if (!Array.isArray(m.content)) continue;
-      m.content.forEach((p: any, k: number) => {
-        const o = p && p.type === 'tool-result' ? p.output : null;
-        const cand: Array<{ text: string; set: (t: string) => void }> = [];
-        if (p && p.type === 'text' && typeof p.text === 'string') cand.push({ text: p.text, set: (t) => { m.content[k] = { ...p, text: t }; } });
-        if (o && (o.type === 'text' || o.type === 'error-text') && typeof o.value === 'string') cand.push({ text: o.value, set: (t) => { p.output = { ...o, value: t }; } });
-        if (o && o.type === 'content' && Array.isArray(o.value)) o.value.forEach((x: any, j: number) => {
-          if (x && x.type === 'text' && typeof x.text === 'string') cand.push({ text: x.text, set: (t) => { o.value[j] = { ...x, text: t }; } });
-        });
-        for (const cd of cand) if (cd.text.length > TRUNC_OVER && (!best || cd.text.length > best.len)) best = { len: cd.text.length, set: cd.set, text: cd.text };
-      });
-    }
-    if (!best) return null;
-    const b: { len: number; set: (t: string) => void; text: string } = best;
-    b.set(`${head(b.text, TRUNC_HEAD)}\n\n[… ${b.len - TRUNC_HEAD - TRUNC_TAIL} characters cut because the request was too long for the provider …]\n\n${tail(b.text, TRUNC_TAIL)}`);
-    return { did: `the longest new text (${b.len} characters) was cut to its first ${TRUNC_HEAD} and last ${TRUNC_TAIL} characters` };
+    const len = cutLongest(s, from, 'the request was too long for the provider');
+    if (len == null) return null;
+    return { did: `the longest new text (${len} characters) was cut to its first ${TRUNC_HEAD} and last ${TRUNC_TAIL} characters` };
   }
   return null;
 }

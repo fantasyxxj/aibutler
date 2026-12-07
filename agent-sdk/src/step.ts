@@ -31,6 +31,7 @@ export interface StepArgs {
   messages: any[];          // 已打好缓存断点
   tools: Record<string, any>;
   maxOutput: number;
+  providerOptions?: any;    // 如 Anthropic 推理: { anthropic: { thinking: { type: 'enabled', budgetTokens } } }
   signal: AbortSignal;
   emitEvent: (ev: any) => void;
 }
@@ -64,6 +65,7 @@ export async function runStep(a: StepArgs): Promise<StepResult> {
     messages: a.messages,
     ...(hasTools ? { tools: a.tools } : {}),
     maxOutputTokens: a.maxOutput,
+    ...(a.providerOptions ? { providerOptions: a.providerOptions } : {}),
     abortSignal: a.signal,
     maxRetries: 0,              // 重试由 loop 自己做, 才能按次发 api_retry
     onError: () => {},          // 错误走 fullStream 的 error 分片, 不让 AI SDK 自己往控制台打

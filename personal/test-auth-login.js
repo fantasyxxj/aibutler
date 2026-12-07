@@ -194,21 +194,36 @@ console.log('\n=== 订阅不是唯一通路 ===');
     '🔴 登录框有第三个出口"先进去"(否则干净机器上填 key 是死锁: 填 key 要进设置, 进设置要开窗)');
   ok(/if \(choice === 1\)[\s\S]{0,200}return false;/.test(seg) && /if \(choice === 2\) \{ app\.quit\(\)/.test(seg),
     '🔴 "先进去"往下走而不是 quit, 退出挪到 choice===2');
+  ok(/cancelId: 1,/.test(seg), '🔴 点 X / Esc 关框 = 先进去, 不是退出(12-01 Windows 关框整个 app 退出)');
 }
 
 console.log('\n=== 探测失败 ≠ 没登录 ===');
 {
   const at = src.indexOf('function isClaudeLoggedIn');
-  const seg = src.slice(at, src.indexOf('function hasUsableCredential'));
+  const seg = src.slice(at, src.indexOf('function readAuthStamp'));
   ok(at !== -1, '找得到 isClaudeLoggedIn');
   ok(!/if \(r\.status !== 0\) return false;/.test(seg),
     '🔴 不拿退出码直接判未登录(未登录时 CLI 也是 exit=1 + 合法 JSON, 分不出探测失败)');
   ok(/typeof j\.loggedIn === 'boolean'/.test(seg),
     '🔴 解析得出 loggedIn 字段才算 CLI 真的回答了');
-  ok(/hasUsableCredential\(\)/.test(seg),
+  ok(/credentialVerdict\(/.test(seg),
     '🔴 CLI 没给出可信答案时回退看凭证, 而不是把能用的 app 拿登录框挡住');
-  ok(/function hasUsableCredential/.test(src) && /exp > Date\.now\(\)/.test(src),
-    '兜底判据看的是凭证有没有过期, 不只是文件在不在');
+  ok(/Date\.now\(\) - t0/.test(seg), '探测日志带耗时(Windows 冷启动被 8 秒超时掐掉要看得出来)');
+}
+
+console.log('\n=== 兜底判据: refreshToken 还在就算登录着(12-01 Windows 冷启动误弹登录框) ===');
+{
+  const { credentialVerdict: v } = require('../core/model-options');
+  const now = Date.parse('2026-12-01T05:18:32Z');
+  const H = 3600e3, D = 24 * H;
+  ok(v(null, now).ok === false, '没凭证 → 未登录');
+  ok(v({ expiresAt: now + H }, now).ok === true, 'accessToken 没过期 → 已登录');
+  ok(v({ expiresAt: now - H, refreshToken: 'r', refreshTokenExpiresAt: now + 11 * D }, now).ok === true,
+    '🔴 accessToken 过期但 refreshToken 还有 11 天 → 已登录(团团老师那台的真实状态)');
+  ok(v({ expiresAt: now - H, refreshToken: 'r' }, now).ok === true, 'refreshToken 在但没写到期时间 → 已登录');
+  ok(v({ expiresAt: now - H, refreshToken: 'r', refreshTokenExpiresAt: now - D }, now).ok === false, 'refreshToken 也过期 → 未登录');
+  ok(v({ expiresAt: now - H }, now).ok === false, 'accessToken 过期且没有 refreshToken → 未登录');
+  ok(/refreshToken 到/.test(v({ expiresAt: now - H, refreshToken: 'r', refreshTokenExpiresAt: now + D }, now).reason), '判据写进 reason, 日志里查得动');
 }
 
 console.log(`\n${fail === 0 ? 'PASS' : 'FAIL'} ${pass} passed, ${fail} failed`);

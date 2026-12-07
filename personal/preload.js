@@ -28,6 +28,9 @@ contextBridge.exposeInMainWorld('butler', {
   openPersonaRef: (ref) => ipcRenderer.invoke('open-persona-ref', { ref }),   // 按名字/id/目录打开已登记人格
   modelVendors: () => ipcRenderer.invoke('model-vendors'),   // 按档选模型: 厂家卡片(id/名字/官方地址/有哪几档)
   pickModelForTier: (opt) => ipcRenderer.invoke('pick-model-for-tier', opt),   // {credentialId, tier, vendor?} → 真发一条试通的那一档型号, 或失败原因
+  thinkingProbe: (opt) => ipcRenderer.invoke('thinking-probe', opt),   // {credentialId, model, accessMode, force?} → 思考开关露不露、默认、写法(实测, 按凭据+型号缓存)
+  windowLimitGet: (opt) => ipcRenderer.invoke('window-limit-get', opt),   // {credentialId, model, accessMode, homeDir?} → 用户填的上下文上限 + 当前生效值
+  windowLimitSet: (opt) => ipcRenderer.invoke('window-limit-set', opt),   // {…, value: '1M' / '200K' / 数字 / ''(删)} → 写 models/windows.json, 已开的人格当场重算
   listModelOptions: (opt) => ipcRenderer.invoke('list-model-options', opt),   // opt:{useApi} = 该人格此刻选的接入方式 → {options, source:'live'|'fallback', from}: 走 key 问端点, 订阅问 SDK, 拉不到回落 config/models/list.json; source/from 供 UI 写清"这几个是哪来的"
   createPersonaUI: (spec) => ipcRenderer.invoke('create-persona-ui', spec),   // 管理 UI 建人格 { name, homeDir?, wakePhrase?, isButler? }
   updatePersona: (id, patch) => ipcRenderer.invoke('update-persona', { id, patch }),  // 改 name/wakePhrase/isButler
@@ -119,7 +122,7 @@ contextBridge.exposeInMainWorld('butler', {
   onRegistryChanged: (cb) => ipcRenderer.on('registry-changed', () => cb()),  // 登记簿变了 → 列表刷新
 
   onUserEcho: (cb) => ipcRenderer.on('user-echo', (_e, d) => cb(d.sid, d.text)),  // 程序注入的消息(如出生教育)也显示成 user 气泡
-  onChunk: (cb) => ipcRenderer.on('assistant-chunk', (_e, d) => cb(d.sid, d.text)),
+  onChunk: (cb) => ipcRenderer.on('assistant-chunk', (_e, d) => cb(d.sid, d.text, d.replaceFrom)),
   onTextDone: (cb) => ipcRenderer.on('assistant-text-done', (_e, d) => cb(d.sid)),
   onStep: (cb) => ipcRenderer.on('assistant-step', (_e, d) => cb(d.sid, d.phase)),   // start = 模型开始新的一步 · discard = 这一步断流要重发, 撤掉它流出的字   // 文本块收尾 → 气泡定稿渲染, 不等整轮结束
   onActivity: (cb) => ipcRenderer.on('activity', (_e, d) => cb(d.sid, d.text)),

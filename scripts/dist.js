@@ -58,6 +58,29 @@ function buildConfig(base, { locked = false, intel = false, win = false } = {}) 
   return cfg;
 }
 
+// 打完从成品 asar 里读回入口 package.json。1.2.0 把一个打包期间仍在增长的日志(enterprise/.newapi/run.log)
+// 打了进去, 头里记的长度和实际写入的对不上, 之后每个文件都错位 —— 签名公证照过, 装上一启动就静默 exit 1。
+function checkAsar() {
+  const fs = require('fs');
+  const asar = require('@electron/asar');
+  const rel = path.join(ROOT, 'release');
+  const found = [];
+  for (const d of fs.readdirSync(rel)) {
+    const base = path.join(rel, d);
+    const cands = [path.join(base, 'resources', 'app.asar')];
+    try { for (const a of fs.readdirSync(base)) if (a.endsWith('.app')) cands.push(path.join(base, a, 'Contents', 'Resources', 'app.asar')); } catch { continue; }
+    for (const f of cands) if (fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < 3600e3) found.push(f);
+  }
+  if (!found.length) throw new Error('[dist] 没找到刚打出来的 app.asar, 没法核');
+  for (const f of found) {
+    let got;
+    try { got = JSON.parse(asar.extractFile(f, 'package.json').toString()); } catch (e) { throw new Error(`[dist] ❌ ${f} 读不出 package.json, asar 已损坏: ${e.message}`); }
+    if (got.version !== pkg.version || got.main !== pkg.main) throw new Error(`[dist] ❌ ${f} 的 package.json 对不上(${got.version} ${got.main})`);
+    asar.extractFile(f, pkg.main).toString();
+    console.log(`[dist] ✅ asar 自检通过: ${path.relative(ROOT, f)}`);
+  }
+}
+
 // 只在直接跑时打包: 门禁 / 别的脚本 require 它取 buildConfig 时不该顺手打出一个包
 if (require.main === module) (async () => {
   const want = process.argv.slice(2);
@@ -83,6 +106,7 @@ if (require.main === module) (async () => {
   }
   const targets = want.includes('--win') ? builder.Platform.WINDOWS.createTarget(dir, builder.Arch.x64) : builder.Platform.MAC.createTarget(dir, ...(want.includes('--x64') ? [builder.Arch.x64] : []));
   await builder.build({ targets, config: cfgFile });
+  checkAsar();
 })().catch((e) => { console.error(e); process.exit(1); });
 
-module.exports = { buildConfig };
+module.exports = { buildConfig, checkAsar };

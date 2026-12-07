@@ -154,7 +154,6 @@ function create(spec = {}, deps = {}) {
       avatar: spec.avatar || undefined,
       model: spec.model || undefined, skills: spec.skills || registry.BASE_SKILLS,   // 两条建人格的路同一默认
       accessMode: spec.accessMode || undefined, credentialId: spec.credentialId || undefined,
-      sdk: spec.sdk || require('../core/agent/util').sdkForNewPersona(spec.accessMode) || undefined,
       // 出生教育教的就是当前版本的能力 → 直接记成已补课, 免得它出生完立刻被补一遍刚学的东西。
       capabilitySeenVersion: paths.appVersion(),
     });

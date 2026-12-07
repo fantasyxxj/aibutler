@@ -84,8 +84,11 @@ console.log('[接管 · 已经住着人格的目录]');
   });
   ok(r && r.ok === true && r.takenOver === true, '走的是接管这条路, 不是新建');
   ok(opened === home, '把这个目录开起来了');
-  ok(fs.readFileSync(path.join(mem, 'persona.md'), 'utf8') === MARK, '🔴 persona.md 原样, 没被出生礼物覆盖');
-  ok(fs.readFileSync(path.join(mem, 'MEMORY.md'), 'utf8') === MARK, '🔴 MEMORY.md 原样');
+  // 旧位置 .claude/memory 第一次解析就挪到 .memory 了(core/persona.js migrateLegacyMemory), 内容要原样跟过去
+  const memNow = corePersona.resolveMemoryDir(home);
+  ok(memNow === path.join(home, '.memory') && !fs.existsSync(mem), '旧的 .claude/memory 整个挪到了 .memory');
+  ok(fs.readFileSync(path.join(memNow, 'persona.md'), 'utf8') === MARK, '🔴 persona.md 原样, 没被出生礼物覆盖');
+  ok(fs.readFileSync(path.join(memNow, 'MEMORY.md'), 'utf8') === MARK, '🔴 MEMORY.md 原样');
   ok(r.name === '管家' && store[0].isButler === true, '创建屏填的名字与"是管家"落进了新条目(不给就只剩目录名)');
   ok(store[0].model === 'm1' && store[0].accessMode === 'subscription', '接入方式与模型补上了');
 

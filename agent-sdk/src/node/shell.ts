@@ -6,9 +6,12 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { BuiltinTool, ToolOutput } from '../tools/registry.js';
 import { absPath, globToRegExp, walk } from './files.js';
+import { head } from '../providers/well-formed.js';
 
 const ok = (text: string): ToolOutput => ({ content: [{ type: 'text', text }] });
 const MAX_OUT = 30_000;
+// Grep 每行最多带回的字数(照 Claude Code 的 --max-columns 500): 压缩过的 js/css 一行就能上兆
+const MAX_LINE = 500;
 
 function shellArgs(command: string): [string, string[]] {
   if (process.platform === 'win32') return [process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', command]];
@@ -177,14 +180,14 @@ export const Grep: BuiltinTool = {
       if (globRe && !globRe.test(rel)) return;
       if (exts && !exts.includes(path.extname(rel).toLowerCase())) return;
       files.push(abs);
-    });
+    }, undefined, { gitignore: true });
 
     const lines: string[] = [];
     for (const f of files) {
       let text: string;
       try {
         const buf = await fs.readFile(f);
-        if (buf.length > 5_000_000 || buf.subarray(0, 8000).includes(0)) continue;   // 跳过大文件和二进制
+        if (buf.length > 5_000_000 || buf.includes(0)) continue;   // 跳过大文件和二进制(整份查空字节: 缓存文件开头常是正常文字)
         text = buf.toString('utf8');
       } catch (_) { continue; }
       re.lastIndex = 0;
@@ -200,7 +203,8 @@ export const Grep: BuiltinTool = {
       let prev = -2;
       for (const j of [...keep].sort((a, b) => a - b)) {
         if ((ctxA || ctxB) && prev >= 0 && j > prev + 1) lines.push('--');
-        lines.push(`${f}${showN ? (hits.has(j) ? `:${j + 1}:` : `-${j + 1}-`) : ':'}${ls[j]}`);
+        const l = ls[j].length > MAX_LINE ? `${head(ls[j], MAX_LINE)} [… ${ls[j].length - MAX_LINE} more characters on this line]` : ls[j];
+        lines.push(`${f}${showN ? (hits.has(j) ? `:${j + 1}:` : `-${j + 1}-`) : ':'}${l}`);
         prev = j;
       }
     }
@@ -209,7 +213,10 @@ export const Grep: BuiltinTool = {
     const lim = input.head_limit === 0 ? Infinity : Number(input.head_limit) > 0 ? Number(input.head_limit) : 250;
     const page = lines.slice(off, off + lim);
     const more = lines.length > off + page.length ? `\n\n[Showing ${page.length} of ${lines.length} results; use offset to see more]` : '';
-    const head = mode === 'files_with_matches' ? `Found ${lines.length} file${lines.length === 1 ? '' : 's'}\n` : '';
-    return ok(head + page.join('\n') + more);
+    const lead = mode === 'files_with_matches' ? `Found ${lines.length} file${lines.length === 1 ? '' : 's'}\n` : '';
+    const body = page.join('\n');
+    // 总量封顶, 与 Bash 同一个上限: 行数限住了, 一行有多长没限住(12-02 一次 Grep 带回 563 万字撑爆上下文)
+    const cutNote = body.length > MAX_OUT ? `\n\n[output truncated at ${MAX_OUT} of ${body.length} characters; narrow the pattern/path or use offset]` : '';
+    return ok(lead + (cutNote ? head(body, MAX_OUT) : body) + more + cutNote);
   },
 };

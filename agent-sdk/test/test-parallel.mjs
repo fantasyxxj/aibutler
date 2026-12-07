@@ -57,7 +57,7 @@ test('Agent: model=haiku → 子代理那一步请求的是 haiku; 不给 model 
   p.push(userMsg('go'));
   await untilResult(q);
   assert.equal(f.calls[0].body.model, 'claude-opus-5-5');
-  assert.equal(f.calls[1].body.model, 'claude-haiku-4-5', '子代理换成 haiku');
+  assert.equal(f.calls[1].body.model, 'claude-haiku-5-5', '子代理换成 haiku');
   assert.equal(f.calls[3].body.model, 'claude-opus-5-5', '不给 model 就跟主代理一样');
   p.close(); await q.return();
 });

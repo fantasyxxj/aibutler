@@ -54,9 +54,9 @@ const TABLE: Array<[RegExp, ModelInfo]> = [
 
 const FALLBACK: ModelInfo = { contextWindow: 200_000, maxOutput: 16_384 };
 
-export function modelInfo(id: string): ModelInfo {
-  for (const [re, info] of TABLE) if (re.test(id)) return info;
-  return FALLBACK;
+export function modelInfo(id: string): ModelInfo & { known: boolean } {
+  for (const [re, info] of TABLE) if (re.test(id)) return { ...info, known: true };
+  return { ...FALLBACK, known: false };
 }
 
 // 发给服务端时去掉 butler 的 [1m] 后缀 —— 那是 Claude Code 的本地约定, 不是 API 认的型号名。

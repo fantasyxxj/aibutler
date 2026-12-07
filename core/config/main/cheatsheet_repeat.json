@@ -1,0 +1,6 @@
+{
+  "_note": "1.2.0 速查卡入口二(core/memory-v2/cheatsheet-repeat.js, 11-29 作者定): 主人回合里 memory_upsert 撞上已有的主人教的要求(查重挡门拦下 / 新建后向量余弦 ≥ dup_hint_cos 点名), 记一笔; window_days 天内同一类事(同一条 · 连着边 · 曾被一起查到)不同回合累计 min_repeats 笔 → 回合结束由宿主把 main/cheatsheet_repeat_card 贴到界面(不经模型)。同一组只提一次。先只在个人版打开, 行业版 / 企业版 / 教育版各有一份覆盖关掉。",
+  "enabled": true,
+  "min_repeats": 2,
+  "window_days": 30
+}

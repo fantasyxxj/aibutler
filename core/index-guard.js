@@ -88,24 +88,27 @@ class IndexGuard {
     if (!c || c.enabled === false) return null;
 
     const hay = haystackOf(toolName, toolInput);
-    const hook = this._hooks(c).find((h) => {
-      if (this._fired.has(h.key)) return false;
-      const t = parseTrigger(h.trigger);
-      if (!t) return false;
-      if (t.tools && !t.tools.has(toolName)) return false;
-      return t.re.test(hay);
-    });
-    if (!hook) return null;
-
+    // 一次工具调用仍只递一条钩子, 但名额给【第一条查得到东西的】: 触发词对上却一条都查不到的,
+    // 跳过、接着往下找。原先 find 到第一条触发词对上的就定了, 它查空就整次静默 —— 排在前面、
+    // 触发词宽、检索词又写歪的那条, 会把后面所有钩子永远挡住(11-27 老黄管家的钩子全哑就是这个)。
+    let hook = null;
     let hits = [];
-    try {
-      hits = this.graph.query(hook.query, { k: c.max_hits || 3, kind: 'index_hook' }) || [];
-    } catch (e) {
-      // 静默: 记忆坏了不该在人家动手的时候跳出来说话。留一行给开发看, 不进对话。
-      this.log('[index] 查索引失败(静默放行):', e && e.message);
-      return null;
+    for (const h of this._hooks(c)) {
+      if (this._fired.has(h.key)) continue;
+      const t = parseTrigger(h.trigger);
+      if (!t || (t.tools && !t.tools.has(toolName)) || !t.re.test(hay)) continue;
+      try {
+        hits = this.graph.query(h.query, { k: c.max_hits || 3, kind: 'index_hook' }) || [];
+      } catch (e) {
+        // 静默: 记忆坏了不该在人家动手的时候跳出来说话。留一行给开发看, 不进对话。
+        this.log('[index] 查索引失败(静默放行):', e && e.message);
+        return null;
+      }
+      if (hits.length) { hook = h; break; }
+      // 查空只进开发日志: 检索词写歪是人格自己能修的错, 不留痕就永远没人知道这条钩子是哑的
+      this.log(`[index] 钩子 "${h.key}" 触发词对上了但检索零命中, 让给下一条`);
     }
-    if (!hits.length) return null;
+    if (!hook) return null;
 
     this._fired.add(hook.key);
     const lines = hits

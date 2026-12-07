@@ -1,0 +1,6 @@
+{
+  "_note": "1.2.0 错题账(core/rule-ledger.js): memory_upsert 带 corrected 记一笔, 同一条规矩被纠正 escalate_at 次起请助手给出触发、程序挂成动作钩子。11-29 先只在个人版打开验证, 行业版 / 企业版 / 教育版各有一份覆盖关掉。 redline_at: 已挂钩子的规矩被纠正满这么多次, 程序用同一触发把它升成红线硬拒(12-07); 0 = 不升。",
+  "enabled": true,
+  "escalate_at": 2,
+  "redline_at": 3
+}

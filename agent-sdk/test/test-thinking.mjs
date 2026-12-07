@@ -1,0 +1,53 @@
+// 思考开关: options.thinking 按协议译成请求参数, setThinking 运行中换、下一次请求生效。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { query } from '../dist/index.js';
+import { thinkingOptions } from '../dist/providers/thinking.js';
+import { anthropicStep, fakeFetch, userMsg, queue, GATEWAY_ENV } from './helpers.mjs';
+
+// OpenAI Chat Completions 的一步流式回复(只回一句话)
+function chatStep(text) {
+  const chunk = (delta, finish = null) => `data: ${JSON.stringify({ id: 'c', object: 'chat.completion.chunk', created: 1, model: 'x', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
+  return chunk({ role: 'assistant', content: text }) + chunk({}, 'stop')
+    + `data: ${JSON.stringify({ id: 'c', object: 'chat.completion.chunk', created: 1, model: 'x', choices: [], usage: { prompt_tokens: 5, completion_tokens: 2 } })}\n\n` + 'data: [DONE]\n\n';
+}
+
+async function untilResult(q) {
+  for (;;) { const { value, done } = await q.next(); if (done || value.type === 'result') return; }
+}
+
+test('映射: 各协议的开/关写法, 不认识的组合不发', () => {
+  assert.deepEqual(thinkingOptions('compat', { mode: 'on', style: 'template' }), { compat: { chat_template_kwargs: { thinking: true, enable_thinking: true } } });
+  assert.deepEqual(thinkingOptions('compat', { mode: 'off', style: 'template' }), { compat: { chat_template_kwargs: { thinking: false, enable_thinking: false } } });
+  assert.deepEqual(thinkingOptions('compat', { mode: 'on', style: 'effort' }), { compat: { reasoningEffort: 'high' } });
+  assert.equal(thinkingOptions('anthropic', { mode: 'off' }).anthropic.thinking.type, 'disabled');
+  assert.equal(thinkingOptions('anthropic', { mode: 'on' }).anthropic.thinking.type, 'enabled');
+  assert.equal(thinkingOptions('compat', { mode: 'on' }), undefined, '没测出写法 → 不发');
+  assert.equal(thinkingOptions('compat', { style: 'template' }), undefined, '没开没关 → 跟随服务端默认');
+  assert.equal(thinkingOptions('deepseek', { mode: 'on', style: 'template' }), undefined);
+});
+
+test('compat: chat_template_kwargs 进请求体, setThinking 下一轮换掉, null 回到不发', async () => {
+  const f = fakeFetch([chatStep('一'), chatStep('二'), chatStep('三')]);
+  const p = queue();
+  const q = query({ prompt: p, options: { model: 'compat/deepseek-v41-flash', env: { OPENAI_BASE_URL: 'http://gw.test/v1', OPENAI_API_KEY: 'k' }, fetch: f, systemPrompt: 'SYS',
+    thinking: { mode: 'on', style: 'template' } } });
+  p.push(userMsg('a')); await untilResult(q);
+  assert.deepEqual(f.calls[0].body.chat_template_kwargs, { thinking: true, enable_thinking: true });
+  await q.setThinking({ mode: 'off', style: 'template' });
+  p.push(userMsg('b')); await untilResult(q);
+  assert.deepEqual(f.calls[1].body.chat_template_kwargs, { thinking: false, enable_thinking: false });
+  await q.setThinking(null);
+  p.push(userMsg('c')); await untilResult(q);
+  assert.equal(f.calls[2].body.chat_template_kwargs, undefined);
+  p.close();
+});
+
+test('anthropic: 关 → thinking disabled 进请求体', async () => {
+  const f = fakeFetch([anthropicStep([{ text: 'ok' }])]);
+  const p = queue();
+  const q = query({ prompt: p, options: { model: 'claude-haiku-5-5', env: GATEWAY_ENV, fetch: f, systemPrompt: 'SYS', thinking: { mode: 'off', style: 'anthropic' } } });
+  p.push(userMsg('a')); await untilResult(q);
+  assert.deepEqual(f.calls[0].body.thinking, { type: 'disabled' });
+  p.close();
+});

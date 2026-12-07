@@ -1,0 +1,6 @@
+{
+ "_note": "「同一件事只有一条记忆」(core/memory-v2/same-thing.js): 主人回合里助手新建或更新记忆, 新命题抄了它连着的主人教的要求(非出厂 feedback/user; 老命题相邻字对 ≥ copy_ratio 出现在新命题里、且没写那条的 slug)→ 退回一次 main/memory_same_thing_ask.md 请模型判是不是同一件事。同一回合同一 id 只问一次。copy_ratio 0.4 按 11-29 真机 ab14/ab15 标定(抄了 0.42–0.60, 写名字引用 ≤ 0.30)。11-30 个人版出厂打开, 行业版 / 企业版 / 教育版覆盖关。 multi_ratio 0.3: 几条老要求各被压缩着抄了 ≥ 0.3、有 2 条以上也算抄(11-30 e2e haiku 两条各 0.34 / 0.31 漏问)。新命题是速查卡(type=cheatsheet)不问。",
+ "enabled": true,
+ "copy_ratio": 0.4,
+ "multi_ratio": 0.3
+}

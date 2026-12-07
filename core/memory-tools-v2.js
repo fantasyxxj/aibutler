@@ -55,14 +55,25 @@ const PRE_QUERY_THRESHOLD = 200;
 //      这批改走 memory_admin(op=doctor) 分批催(一次 5 条 · 按热度 · 带补法), 那条路不占检索结果的注意力。
 const provMark = (r) => (Number(r.claim_provisional) === 2 ? ' ⚠️provisional·unverified' : '');
 
-function renderHit(r) {
+// 1.2.0 来源标记(main/memory_owner_first): 主人教的 / 出厂默认。两种同时出现时模型多半听出厂的(11-28 深色背景 A/B),
+// 所以标出来, 并在结果末尾说一句谁优先 —— 只在两种都出现时说, 平时一个字不多。
+const OWNER_TYPES = ['feedback', 'user'];
+function sourceOf(g, id) {
+  const m = g && g._activeIdx ? g._activeIdx().nodes[id] : null;
+  if (!m) return '';
+  if (m.is_factory) return 'factory';
+  return OWNER_TYPES.includes(m.type) ? 'owner' : '';
+}
+
+function renderHit(r, src = '') {
   const mark = r.status === 'superseded' ? ' ⛔superseded' : '';
   const pin = r.pinned ? ' 📌' : '';
   // 🔴 中档必须当面写出"不确定"三个字, 不能只给个 0.31 让我自己悟。
   // 分档如果只体现为一个小数, 我读的时候仍然会把所有返回项一视同仁地当依据 ——
   // 那三分档就退化成了一列没人看的元数据。
   const tier = r.tier === 'med' ? ' ⚠️uncertain' : (r.tier === 'high' ? '' : ' ·weak');
-  const head = `[${r.score} ${r.via}${tier}]${mark}${provMark(r)}${pin} #${r.id} ${r.slug || ''}`;
+  const srcMark = src === 'owner' ? ' 👤owner-set' : (src === 'factory' ? ' 🏭factory-default' : '');
+  const head = `[${r.score} ${r.via}${tier}]${mark}${provMark(r)}${pin}${srcMark} #${r.id} ${r.slug || ''}`;
   const over = (r.overturned_by || []).length
     ? `\n    ⛔ superseded by → ${r.overturned_by.map((o) => `${o.slug}: ${o.claim}`).join(' / ')}`
     : '';
@@ -83,6 +94,27 @@ function renderWeak(r) {
   return `  ○ [${r.via} ${r.confidence}]${mark}${provMark(r)}${pin} #${r.id} ${r.slug || ''} — ${r.claim || '(no claim)'}`;
 }
 
+// 1.2.0 cheatsheet expansion: a query recognised as a known kind of task gets that cheatsheet and every aspect
+// it needs, looked up in-process (core/memory-v2/cheatsheets.js). Aspects already in the plain list are
+// not repeated. No cheatsheet nodes in the store (every library before 1.2.0) → empty string, nothing changes.
+function cheatsheetBlock(g, query, rows, QO, onHit, srcs = null) {
+  if (!g.matchCheatsheet || !QO.cheatsheet_head) return '';
+  let sk;
+  try { sk = g.matchCheatsheet(query); } catch (_) { return ''; }
+  if (!sk) return '';
+  const shown = new Set(rows.map((r) => r.id));
+  const aspects = g.expandCheatsheet(sk, query, { exclude: shown, ownerFirst: !!srcs });
+  const tag = (row) => { const s = srcs ? sourceOf(g, row.id) : ''; if (srcs && s) srcs.add(s); return s === 'owner' ? ' 👤owner-set' : (s === 'factory' ? ' 🏭factory-default' : ''); };
+  const lines = aspects.map((a) => {
+    if (!a.row) return `  · ${a.name} → ${QO.cheatsheet_missing || ''}`;
+    if (a.shown) return `  · ${a.name} → #${a.row.id} ${a.row.slug} (${QO.cheatsheet_shown || 'listed below'})`;
+    return `  · ${a.name} →${tag(a.row)} #${a.row.id} ${a.row.slug} — ${a.row.claim}`;
+  });
+  for (const a of aspects) if (a.row && !a.shown) onHit(a.row.id);
+  onHit(sk.id);
+  return `${QO.cheatsheet_head.replace('{{title}}', sk.title || sk.slug)}#${sk.id} ${sk.slug} — ${sk.claim}\n${lines.join('\n')}\n\n`;
+}
+
 // 兜底名额 / 默认条数 / 查重挡门线都是标定值, 统一从 memory-tuning.json 取(见 memory-v2.js)。
 // 每次调用时读而不是模块加载时快照: reloadTuning() 改完要能当场生效。
 // 兜底名额的意义: 多给的代价是几十 token 扫一眼, 漏掉的代价是永久丢失且我不会知道自己丢过 ——
@@ -100,11 +132,58 @@ const T = () => currentTuning();
 // (10-14 dev: 「来店说生日就送甜品」被写进了出厂的纪念日 SOP)。只堵 AI 的两个写口, factory-sync / birth 直调图不受影响。
 const isFactory = (g, ref) => { const id = g.resolve(ref); const m = id && g.store.node(id); return !!(m && m.is_factory); };
 const coachingOn = () => { try { return cfg.json('main/memory_coaching').enabled !== false; } catch (_) { return true; } };
+// 新建的现状类条目连着更早的同类 → 回执问是不是新值、是就 arbitrate(core/memory-v2/correct-check.js afterCreateState)
+const supersedeNote = (g, a, r, skip) => { try {
+  return require('./memory-v2/correct-check').afterCreateState({ g, a, r, cfg, skip, linked: String(a.links || '').split(/[\s,、]+/).filter(Boolean).map((l) => g.resolve(l)) });
+} catch (e) { console.error('[supersede-note] 失败(不影响沉淀):', e && e.message); return ''; } };
+const ledgerNote = (g, a, r, model) => { if (!a.corrected && !a.hook) return ''; try {
+  const node = g.store.node(r.id) || {};
+  const redline = { has: () => !!g.store.redline(r.id), set: (trigger) => g.setRedline(r.id, { trigger_pattern: trigger, correct_action: node.claim || '', level: 'block' }) };
+  return require('./rule-ledger').afterUpsert({ dir: g.dir, a, r, model, conf: cfg.json('main/memory_ledger'),
+    render: (k, v) => cfg.render(k, v), keywords: a.keywords || node.keywords || '', redline });
+} catch (e) { console.error('[rule-ledger] 记账失败(不影响沉淀):', e && e.message); return ''; } };
+// 1.2.0 速查卡入口二: 主人又交代了一遍已存过的要求 → 记一笔; 够数时提议挂到 agent 上, 回合结束由宿主贴到界面(core/memory-v2/cheatsheet-repeat.js)
+const BOOT = Date.now().toString(36);
+// 不算「又交代一遍」的: 带 corrected 的保存(那是改错, 11-30 e2e 两模型都被纠正两次就弹了卡片) · 本回合刚建的那条(教的那一轮撞上自己刚存的)
+// · 本回合刚因纠正改过的那条(改完接着单挂钩子再存一次, 11-30 第二轮 e2e haiku)
+const repeatNoteFor = (agent) => (g, ids, a) => { if (!agent || (a && a.corrected)) return; try {
+  const m = agent._turnMem && agent._turnMem.seq === agent._turnSeq ? agent._turnMem : null;
+  if (m) ids = ids.filter((id) => !m.created.has(id) && !m.fixed.has(id));
+  const o = require('./memory-v2/cheatsheet-repeat').record({ g, ids, turn: `${BOOT}:${agent._turnSeq}`, cfg, sourceKind: agent._turnSourceKind });
+  if (o) agent._cheatsheetRepeatOffer = { seq: agent._turnSeq, ...o };
+} catch (e) { console.error('[cheatsheet-repeat] 记账失败(不影响沉淀):', e && e.message); } };
+const aspectsCfg = () => { try { return { cap: 12, hop_k: 3, hop_floor: 0.1, ...cfg.json('main/memory_aspects') }; } catch (_) { return { enabled: false }; } };
 
 function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () => {}, agent = null }) {
   const D = { ...DEFAULT_DESC, ...descriptions };
+  const repeatNote = repeatNoteFor(agent);
+  // 「同一件事只有一条」: 新命题抄了连着的主人教的要求才退回问一次(core/memory-v2/same-thing.js)
+  // 候选再加上本回合 memory_query 够格查到的: 库里原有的 project 不一定连着那几条要求(11-30 ab15 deepseek 更新时照抄, 候选为空)
+  const sameThingCheck = (g, a, ids) => { try {
+    const seen = agent && agent._turnQueried && agent._turnQueried.seq === agent._turnSeq ? (agent._turnQueried.solid || []).map((x) => g.resolve(x)) : [];
+    const r = require('./memory-v2/same-thing').check({ g, a, ids: [...ids, ...seen], agent, cfg });
+    if (!r) return '';
+    repeatNote(g, r.ids, a);   // 助手要把主人教的要求再写一遍 = 主人又交代了一遍, 速查卡入口二记一笔
+    const b = turnBag(); if (b && a.corrected) for (const id of r.ids) b.corrected.set(id, a.corrected);   // 改存到老要求时补回 corrected
+    return r.text; } catch (e) { console.error('[same-thing]', e && e.message); return ''; } };
+  // 本回合的账: created = 这回合新建的节点 · corrected = 带 corrected 却被闸退回、还没存成的(id/slug → 错在哪)
+  const turnBag = () => { if (!agent) return null;
+    if (!agent._turnMem || agent._turnMem.seq !== agent._turnSeq) agent._turnMem = { seq: agent._turnSeq, created: new Set(), fixed: new Set(), corrected: new Map() };
+    return agent._turnMem; };
+  // 带 corrected 的保存被闸退回后, 重存时模型常把它丢掉(11-30 e2e deepseek: 同一件事那一问让它改存老节点, 账上少一笔, 钩子没挂) —— 程序补回去
+  const carryCorrected = (g, a) => { const b = turnBag(); if (!b || !a.id) return;
+    const id = g.resolve(a.id);
+    if (a.corrected && String(a.corrected).trim()) { b.corrected.set(a.id, a.corrected); if (id) b.corrected.set(id, a.corrected); return; }
+    const w = b.corrected.get(a.id) || (id && b.corrected.get(id));
+    if (w) a.corrected = w; };
   const G = () => (typeof graph === 'function' ? graph() : graph);
   const txt = (s) => ({ content: [{ type: 'text', text: s }] });
+  // 回复写完才存的: 回执里说一句「说完了就收」。不说, 模型收到回执常再补一句收尾、把按钮重放一遍
+  // (12-05 老师写完考前总结存一笔「已发」, 又补「总结发完了…」+ 同一按钮)。只看本段(上次非记账工具之后)说了没说话。
+  const afterReply = () => { if (!agent) return ''; try {
+    const said = String(agent._cur || '').slice(agent._segStart || 0).replace(/\{\{[^}]*\}\}/g, '').trim();
+    return said.length >= 40 ? `\n\n${cfg.render('main/memory_saved_after_reply', {}).trim()}` : '';
+  } catch (_) { return ''; } };
   const splitIds = (s) => (s ? s.split(/[\s,、]+/).filter(Boolean) : undefined);
   // 閂で差し戻された保存を回合ごとに控える。差し戻しのあと書き直さずに「記録しました」と答えて終わる
   // (10-14 新生 dev: 常連の規則が関連付けの閂で 2 回戻され、そのまま未保存)。回合末に wake.js が拾って次の回合で追う。
@@ -128,16 +207,24 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
       const flat = hops === 0;
       // 语义层: 查询向量先算好(跨进程跑 wasm), 同步主路才吃得到。算不出就静默降级成纯关键词 ——
       // 语义是增强不是前置条件, 缺了不该让检索失败。
-      const release = g.prepareSemantic ? await g.prepareSemantic(query) : () => {};
       const { default_k: DK, fallback_max: FALLBACK_MAX } = T();
       const K = k || DK;
-      let all;
+      // 1.2.0 方面查询(core/memory-v2/aspect-recall.js): 顺着命中记忆的 keywords 再查一轮, 程序截到 cap 条。
+      // 开关 main/memory_aspects.json, 行业版 / 企业版 / 教育版覆盖成关。hops=0 是要扁平检索, 不走它。
+      const AS = aspectsCfg();
+      let all, asp = null;
       // 🔴 minTier:'low' = 让引擎把够不上闭嘴线的也交出来, 分层由这一层做。
       // 理由不是"多给点保险": ①代价不对称 —— 漏检永久且我不会知道自己丢过, 误检只是扫一眼
       // ②检索是多轮的, 兜底条目的价值不止"它可能是答案", 更是"下一次该换什么词查"的线索。
-      // 敢这么做的前提是 v2 返回值带 claim/tier/via —— v1 只有 id+分数, 那时多给纯属噪音。
-      try { all = g.query(query, { k: K + FALLBACK_MAX, hops: hops == null ? 2 : hops, flat, minTier: 'low' }); }
-      finally { release(); }
+      if (AS.enabled && !flat && g.aspectQuery) {
+        asp = await g.aspectQuery(query, { k: K, extra: FALLBACK_MAX, hops: hops == null ? 2 : hops, cap: AS.cap, hopK: AS.hop_k, hopFloor: AS.hop_floor,
+          prepare: g.prepareSemantic ? (qq) => g.prepareSemantic(qq) : null });
+        all = [...asp.solid, ...asp.weak];
+      } else {
+        const release = g.prepareSemantic ? await g.prepareSemantic(query) : () => {};
+        try { all = g.query(query, { k: K + FALLBACK_MAX, hops: hops == null ? 2 : hops, flat, minTier: 'low' }); }
+        finally { release(); }
+      }
       // 名额在这里重分配, 不能让引擎按分数一路切到 K —— 把握度序和绝对分序不是同一个序,
       // 低档条目会挤掉够格的。够格的先占满 K, 兜底另开预算。
       // 记下这一轮查出过哪些节点 —— 新建记忆的 links 要从这里挑(见 memory_upsert 的「先查再挂」)。
@@ -146,11 +233,11 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
         for (const r of all) agent._turnQueried.ids.add(r.id);
         for (const r of all) if (r.tier !== 'low' && r.slug && !agent._turnQueried.solid.includes(r.slug)) agent._turnQueried.solid.push(r.slug);
       }
-      const solid = all.filter((r) => r.tier !== 'low').slice(0, K);
-      const weak = all.filter((r) => r.tier === 'low').slice(0, FALLBACK_MAX);
+      const solid = asp ? asp.solid : all.filter((r) => r.tier !== 'low').slice(0, K);
+      const weak = (asp ? asp.weak : all.filter((r) => r.tier === 'low')).slice(0, FALLBACK_MAX);
       // 连兜底都空 = 是真的没有。以前这句在"够格的没有"时就说了, 而那时候库里往往是有东西的。
       const QO = cfg.json('main/memory_query_output');
-      if (!solid.length && !weak.length) return txt(cfg.fill(QO.empty, { query }));
+      if (!solid.length && !weak.length) return txt(`${cheatsheetBlock(g, query, [], QO, onHit)}${cfg.fill(QO.empty, { query })}`);
       // 只强化够格的。兜底条目是"摆出来供判断", 摆一次不等于用了 → 心法 4。
       for (const r of solid) onHit(r.id);
       const rows = solid;
@@ -168,10 +255,14 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
           + weak.map(renderWeak).join('\n')
           + QO.weak_tail
         : '';
+      const srcs = cfg.json('main/memory_owner_first').enabled ? new Set() : null;
+      const hit = (r) => { if (!srcs) return renderHit(r); const s = sourceOf(g, r.id); if (s) srcs.add(s); return renderHit(r, s); };
+      const card = cheatsheetBlock(g, query, rows, QO, onHit, srcs);
       const head = rows.length
-        ? `top-${rows.length} for "${query}":\n${rows.map(renderHit).join('\n')}`
+        ? `top-${rows.length} for "${query}":\n${rows.map(hit).join('\n')}`
         : cfg.fill(QO.no_solid, { query });
-      return txt(`${head}${suspectLine}${weakLine}`);
+      const ownerLine = srcs && srcs.has('owner') && srcs.has('factory') && QO.owner_first ? QO.owner_first : '';
+      return txt(`${require('./memory-v2/cheatsheet-offer').offer({ g, rows, cfg, sourceKind: agent && agent._turnSourceKind })}${card}${head}${ownerLine}${suspectLine}${weakLine}`);
     },
     // SDK 0.3.201 起 MCP 工具默认全 deferred(schema 要先 ToolSearch 才拿得到)。
     // 只有这四件常驻: query/hot/upsert/touch —— 判据是"多一跳就会导致我少做"。
@@ -180,12 +271,22 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
     { alwaysLoad: true, searchHint: 'search memory graph' });
 
   const memUpsert = tool('memory_upsert', D.memory_upsert,
-    { id: z.string().describe('node slug (lowercase_underscore). Updates if it exists, creates if not.'),
+    { id: z.string().describe('node slug (lowercase_underscore), starting with the type as prefix: user_ / feedback_ / reference_ / project_. Updates if it exists, creates if not.'),
       title: z.string().optional(),
       // string 不用 enum: enum 填错只回一句"不在列表里", 24 次 type='task' 都没看到「待办去 task」那句(10-14 dev)
-      type: z.string().optional().describe('user = who this person is (identity, preferences, habits) · feedback = a way of doing things someone taught or corrected · '
-          + 'reference = a checked fact that will still be true next week · project = an in-progress state that may change by next week '
-          + '(where it stands, next step, waiting on whom; needs exit_criteria, close it when done). Test: is it certainly still true next week? If not, project. A to-do is not a type here — put it on the `task` tool.'),
+      // 12-05 老师 188 条 user 里 151 条是成绩·弱点·某天的事: 旧写法「user = who this person is (… habits)」把弱点读成了 user,
+      // 且 type 选填时按名字前缀推。离线对照(scripts/wip/probe-memory-type.js, 20 条 × 2 轮): haiku 12-13 → 18-19, deepseek flash 9-13 → 20
+      // 同日改边界: 「下周还成立吗」只分得出 project, 分不出 feedback; 目标带日期归 project; 「怎么给他看」归 feedback; 家人算 user。
+      // 复跑: haiku 19 ×4, deepseek flash 20 ×2(现稿 19/20 · 20/20)
+      type: z.string().optional().describe('required when creating. Pick by what it is about: '
+          + 'user = lasting facts about this person and their life — identity, background, family, likes and dislikes, health, their own routines '
+          + '(allergic to peanuts · studies 9–11 every morning) · '
+          + 'feedback = how you should do your work, as someone taught or corrected it, including how they want things shown to them (furigana on every kanji) · '
+          + 'reference = a checked fact about the world or a system · '
+          + 'project = anything about the person or the work that holds only for now or for one day: a score or result, what was practised or asked that day, '
+          + 'their current weak point or level, progress, a goal or plan with a date (needs exit_criteria; close it when done). '
+          + 'Before choosing user or reference, ask: will this certainly still be true next week? If not, it is project — a score or weak point is about the person but it changes. '
+          + 'A to-do is not a type here — put it on the `task` tool.'),
       importance: z.enum(['high', 'med', 'low']).optional().describe('pinned is not here — pinning (resident in every session) is memory_admin(op=set_pinned)'),
       // 🔴 claim 保持**必填**, 而且是刻意的: 改正文时被迫把命题复述一遍, 正好逼出"这次改动之后
       // 这句还准吗"那一问 —— #1433 那次(正文已被推翻而命题行仍以旧口径出现在每次检索里)就是
@@ -200,7 +301,9 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
       // (値段 田中さん 再来週の金曜), 换个说法重启后四条规则一条都查不回来。所以要点明「例子只是其中一种」。
       keywords: z.string().optional().describe('space-separated, required when creating. The words someone will say the NEXT time this applies, '
         + 'in their language AND in English (you search in either) — today\'s example is only one of them: cover at least two different situations and the verb forms '
-        + '(変えたい 直したい 見直したい), plus the kind-of-task words you would search with; drop names and numbers that belong only to this one case.'),
+        + '(変えたい 直したい 見直したい), plus the kind-of-task words you would search with; drop names and numbers that belong only to this one case. '
+        // 1.2.0 方面词: memory_query 会顺着命中记忆的 keywords 再查一轮(aspect-recall.js), 用途词写在这里才连得过去
+        + 'Also add the tasks where this must come to mind though nobody names it (a peanut allergy → restaurant takeaway snacks party).'),
       anchors: z.string().optional().describe('if the claim is about code/config, provide path:line here (space-separated for multiple), '
         + 'e.g. "core/index-guard.js:42". Shown alongside search results so verification is one read, '
         + 'not a fresh grep. Code moves, so this is a hint not a guarantee; search nearby if it no longer matches.'),
@@ -210,22 +313,39 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
       body: z.string().optional().describe('body markdown. ⚠️ passing it replaces the whole body; omit it to leave the body untouched.'),
       base_hash: z.string().optional().describe('required only to overwrite an existing body: the hash from memory_section.'),
       // 字符串而非数组: 带 z.array 的参数会让模型的 tool 入参整个丢成 {}(记忆 #1305, 88k 次普查)
-      links: z.string().optional().describe('slugs of related nodes to connect, space-separated; required when creating'),
+      // 1.2.0 新建还是改老条的判据放在这: 填 links 那一刻老条就在眼前(11-30 老师副本: 查到老要求只当「相关」连上, 照样另建)
+      links: z.string().optional().describe('slugs of related nodes to connect, space-separated; required when creating. '
+        + 'First check whether one of them already is this thing — the same requirement said again, added to, changed or corrected: '
+        + 'then do not create, update that one (id=its slug; corrected=… if they corrected you). Create only for a different requirement.'),
       exit_criteria: z.string().optional().describe('project_* only, and required there: what counts as done.'),
       scope: z.string().optional().describe('where this rule applies. Narrower scope wins on conflict.'),
       review_due: z.string().optional().describe('project_* only: review-by date YYYY-MM-DD'),
       provisional: z.number().optional().describe('0=verified (default) · 2=provisional. Unsure → 2, better than not storing it.'),
       status: z.enum(['active', 'superseded']).optional().describe('validity. Replacing it with a new conclusion → memory_admin(op=arbitrate), not this field; this one is for retirement with no replacement.'),
-      confirm_new: z.boolean().optional().describe('confirm this is a new angle that must be created (bypasses the dedupe gate)') },
+      confirm_new: z.boolean().optional().describe('confirm this is a new angle that must be created (bypasses the dedupe gate)'),
+      // 1.2.0 错题账(core/rule-ledger.js): 判「在纠正我」归助手, 记账 / 数次数 / 挂钩子归程序
+      corrected: z.string().optional().describe('they just corrected you on this → one line: what you did wrong'),
+      hook: z.string().optional().describe("only when a save receipt asks for it: '<tool>:<regex>', or 'none'") },
     trackUnsaved(async (a) => {
-      if (a.type && !['feedback', 'reference', 'project', 'user'].includes(a.type)) {
-        return txt(`⚠️ Not saved: type '${a.type}' does not exist — it is feedback / reference / project / user.`
+      if (a.type === 'sop') {
+        return txt("⚠️ Not saved: 'sop' entries ship with the app version and cannot be written here. A fixed way of doing something you were taught is a 'cheatsheet'.");
+      }
+      if (a.type && !['feedback', 'reference', 'project', 'user', 'cheatsheet'].includes(a.type)) {
+        return txt(`⚠️ Not saved: type '${a.type}' does not exist — it is feedback / reference / project / user / cheatsheet.`
           + (/task|todo|remind/i.test(a.type) ? ' A to-do goes on the `task` tool; something due at a time goes on `reminder`.' : ''));
       }
       const g = G();
+      carryCorrected(g, a);
+      // 速查卡的正文要能读出「## 方面」: 读不出, 认出这类事时一面都带不回(12-01 行业版真机: 写成表格 + 流程, 卡白做)
+      const isSheet = a.type === 'cheatsheet' || (a.body !== undefined && (g.store.node(g.resolve(a.id)) || {}).type === 'cheatsheet');
+      if (isSheet && (a.body !== undefined || !g.resolve(a.id)) && !require('./memory-v2/cheatsheets').parseAspects(a.body).length) {
+        return txt(cfg.render('main/memory_cheatsheet_body', { slug: a.id }));
+      }
       const exists = !!g.resolve(a.id);   // 新建必须带 keywords: 检索只看 title/claim/keywords(10-11 店小二实测)
       if (exists && isFactory(g, a.id)) return txt(cfg.render('main/memory_factory_readonly', { slug: a.id }));
       if (!exists && !(a.keywords || '').trim()) return txt(cfg.render('main/memory_keywords_required', { slug: a.id }));
+      // 新建必须带 type: 省了就按名字前缀推, 上面那段四类说明整个被绕过(12-05 老师: 40 次存 user_ 有 24 次没带 type)
+      if (!exists && !(a.type || '').trim()) return txt(cfg.render('main/memory_type_required', { slug: a.id }));
       // 关键词要带一个主人那门语言的词: 检索按词面撞, 主人用日语问时一行全英文的关键词撞不上
       // (10-14 行业版 dev: 新店助手把「日曜のラストオーダー 22 時」存成纯英文, 用「ラストオーダー」查不到)。
       // 看的是**这一轮对方实际说话的字**, 界面语言只在没有原话可看时(收工 · 唤醒)兜底 —— 新装的店界面默认英文,
@@ -274,6 +394,13 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
           const m = g.resolve(l) && g.store.node(g.resolve(l)); return m && Number(m.claim_provisional) === 2 && !m.is_factory;
         });
         if (pending.length) return txt(cfg.render('main/memory_rewrite_provisional', { found: pending.slice(0, 3).join(' ') }));
+        // 同一件事判一次: 11-29 真机 8 次, 老要求次次排在查询前 4, 模型照样另建一条把它抄进去(7/8)。同一回合同一 id 只问一次。
+        const same = sameThingCheck(g, a, (splitIds(a.links) || []).map((l) => g.resolve(l)));
+        if (same) return txt(same);
+        const b = turnBag();   // 新建连到老要求却没带 corrected → 问一次是不是被纠正(该改老条)
+        const fix = require('./memory-v2/correct-check').beforeCreate({ g, a, agent, cfg,
+          linked: (splitIds(a.links) || []).map((l) => g.resolve(l)), created: b && b.created, fixed: b && b.fixed });
+        if (fix) return txt(fix);
       }
       // 查重挡门: 只挡新建, 老节点直接落。只看扁平直接命中 top-1(图跳不算重复)。
       if (!a.confirm_new && !exists) {
@@ -284,11 +411,20 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
         const top = hits.length ? hits[0].score : 0;
         const gate = T().pre_query_threshold;
         if (top > gate) {
+          repeatNote(g, [hits[0].id], a);
           return txt(cfg.render('main/memory_dedupe_gate', {
             top, gate, slug: hits[0].slug,
             candidates: hits.map((h, i) => `${i + 1}. [${h.score}] ${h.slug}\n   ${h.claim}`).join('\n\n'),
           }));
         }
+      }
+      // 更新那条路也问: 主人重说时模型多半去改自己的 project, 把老要求抄进去(11-29 ab15 4 次里 2 次)。候选 = 这条已连着的 + 这次填的 links
+      if (exists && a.claim) {
+        let near = []; try { near = g.neighbors(g.resolve(a.id), { hops: 1 }).map((n) => n.id); } catch (_) {}
+        const same = sameThingCheck(g, a, [...near, ...(splitIds(a.links) || []).map((l) => g.resolve(l))]);
+        if (same) return txt(same);
+        const fix = require('./memory-v2/correct-check').beforeUpdate({ g, a, agent, cfg });   // 改了主人教的要求没带 corrected → 问一次
+        if (fix) return txt(fix);
       }
       // 🔴 force_overwrite 刻意不暴露成工具参数: 给了口子, 被闸拦下时就会直接绕过去, 闸即废。
       // AI 永远有正路(memory_section 读一遍); 那开关只留给程序调用方(factory-sync/知识包下发)。
@@ -300,6 +436,10 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
       // 改一个老节点就是用上了它 —— 复核作业里我反复"查出来 → 改它的 claim", 全程不 touch,
       // 于是成绩单把一整轮有效检索记成了失败。只对更新记功, 新建没有前置召回可归。
       if (!r.is_new) { try { g.store.markRecallUsed(r.id); } catch (e) { /* 记账坏了不该挡沉淀 */ } }
+      // 主人回合里改了一条主人教的老要求 = 他又交代了一遍(或改了口), 速查卡入口二记一笔(只认主人教的, record 里筛)
+      if (!r.is_new) repeatNote(g, [r.id], a);
+      { const b = turnBag(); if (b) { if (r.is_new) b.created.add(r.id); if (a.corrected) b.fixed.add(r.id);
+        if (a.corrected) for (const [k, v] of [...b.corrected]) if (v === a.corrected) b.corrected.delete(k); } }   // 记上账了, 同回合再存这条不再补
       const st = g.stats();
       // 新しい作法(feedback)を書いた直後に「来月これを見て使えるか・推測で埋めた所は無いか」を自問させる。
       // 常駐に書くだけでは haiku は一度も問わず、自分で補った規則を保存した(10-14 dev: 雨の日 →「割引か一品」)。
@@ -314,11 +454,13 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
         ? `\n\n${cfg.render('main/memory_check_claim_usable', { slug: r.slug })}` : (extra ? `\n\n${extra}` : '');
       // 查重挡门只比词面, 换个说法写同一件事照样放行(10-27 我的库: 人工判过的 12 对重复全过了门)。
       // 新建后再拿向量跟全库比一次, 像就点名 —— 只提示不拦, 这一带兄弟条目与真重复混在一起, 判断归人格。
-      let dup = '';
+      let dup = ''; const dupIds = new Set();
       if (r.is_new) {
         try {
           const sims = await g.similarTo(`${a.title || ''} ${a.claim || ''} ${a.keywords || ''}`.trim(),
             { min: T().dup_hint_cos, exclude: r.id });
+          if (sims.length) repeatNote(g, sims.map((h) => h.id), a);
+          for (const h of sims) dupIds.add(h.id);
           if (sims.length) dup = `\n\n${cfg.render('main/memory_dup_hint', {
             candidates: sims.map((h) => `- [${h.cos}] ${h.slug}: ${head(h.claim, 160)}`).join('\n') })}`;
         } catch (_) { /* 提示坏了不该挡沉淀 */ }
@@ -326,7 +468,7 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
       return txt(`✅ saved to memory: #${r.id} ${r.slug}${r.is_new ? ' (new)' : ' (updated)'}\n` +
         `   ${a.claim}\ngraph: ${st.nodes} nodes/${st.edges} edges/${st.pinned} pinned/${st.redlines} hard rules` +
         (coachingOn() && (r.notes || []).length
-          ? `\n\n${msg('notes_head')}` + r.notes.map((n) => `\n\n${n}`).join('') : '') + check + dup);
+          ? `\n\n${msg('notes_head')}` + r.notes.map((n) => `\n\n${n}`).join('') : '') + check + dup + supersedeNote(g, a, r, dupIds) + ledgerNote(g, a, r, (agent && agent.model) || '') + afterReply());
     }),
     { alwaysLoad: true, searchHint: 'save to memory graph' });
 
@@ -339,7 +481,9 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
     { node: z.string().optional().describe('node slug or numeric id; space-separated for several'),
       id: z.string().optional().describe('same as node'), ids: z.string().optional().describe('same as node'),
       force: z.boolean().optional().describe('force full body even if already opened this session') },
-    async ({ node, id, ids, force }) => sectionWithGuard(agent, (n) => G().wholeBody(n), [node, id, ids].filter(Boolean).join(' '), force));
+    async ({ node, id, ids, force }) => sectionWithGuard(agent, (n) => G().wholeBody(n), [node, id, ids].filter(Boolean).join(' '), force),
+    // 常驻: 正式版 12-03 统计它是三个大人格被 ToolSearch 现搜最多的工具, 读正文本就是记忆主线的一环
+    { alwaysLoad: true, searchHint: 'read memory node body' });
 
   const memWrite = tool('memory_write', D.memory_write,
     // node/content 收 id/body 别名并在处理里判缺: 必填交给 zod 时只回一句类型错, 当文件写的(path/file_path)也看不出走错了门(10-14 dev 14 次)
@@ -516,10 +660,11 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
       hint: 'winner = the new conclusion that prevails, loser = the old one being superseded.',
       run: (a) => {
         const g = G();
-        if (a.undo) { const r = g.unsupersede({ winner: a.winner, loser: a.loser }); return txt(`✔ supersede undone: #${r.loser} restored to active`); }
-        const r = g.supersede({ winner: a.winner, loser: a.loser, actor: g.actor || '' });
-        return txt(`⚖️ #${r.winner} supersedes #${r.loser}${a.reason ? `\n   reason: ${a.reason}` : ''}\n` +
-          '   The old conclusion can still be recalled (useful when retracing past reasoning), but every recall from now on will carry "superseded".');
+        if ([true, 1, 'true', '1', 'yes', 'on'].includes(a.undo)) { const r = g.unsupersede({ winner: a.winner, loser: a.loser }); return txt(`✔ supersede undone: #${r.loser} restored to active`); }
+        const r = g.supersede({ winner: a.winner, loser: a.loser, actor: g.actor || '' }), why = a.reason || (typeof a.undo === 'string' && !['false', '0', 'no', 'off', ''].includes(a.undo) ? a.undo : '');  // undo 填了说明文字 = 理由
+        let fix = ''; try { const b = turnBag(); fix = require('./memory-v2/correct-check').afterArbitrate({ g, winner: a.winner, loser: a.loser, agent, cfg, fixed: b && b.fixed }); } catch (e) { console.error('[correct-check]', e && e.message); }
+        return txt(`⚖️ #${r.winner} supersedes #${r.loser}${why ? `\n   reason: ${why}` : ''}\n` +
+          '   The old conclusion can still be recalled (useful when retracing past reasoning), but every recall from now on will carry "superseded".' + fix);
       } },
 
     // 分片版: 全库两两配对要几秒, 同步跑会把主进程占死(界面一个字都打不进)。
@@ -627,4 +772,4 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
   return [memQuery, memUpsert, memSection, memWrite, memTouch, memHot, memAdmin];
 }
 
-module.exports = { registerMemoryToolsV2, DEFAULT_DESC, renderHit, PRE_QUERY_THRESHOLD };
+module.exports = { registerMemoryToolsV2, DEFAULT_DESC, renderHit, sourceOf, PRE_QUERY_THRESHOLD };

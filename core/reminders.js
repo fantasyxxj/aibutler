@@ -67,7 +67,10 @@ function nextCron(parsed, from) {
   return null;
 }
 
-const line = (r) => `#${r.id}${r.paused ? ' · ⏸ paused' : ''} · ${r.at ? `once at ${r.at}` : `repeats cron "${r.cron}"`} · ${r.text}`;
+// who: owner = 到点要人去办(横幅给人看) · self = 到点要人格自己办(叫醒人格投进会话)。老条目没这个字段 = owner。
+const WHO = ['owner', 'self'];
+const isSelf = (r) => r && r.who === 'self';
+const line = (r) => `#${r.id}${r.paused ? ' · ⏸ paused' : ''} · ${isSelf(r) ? 'for you' : 'for the person'} · ${r.at ? `once at ${r.at}` : `repeats cron "${r.cron}"`} · ${r.text}`;
 
 // schedule.json 的条目在工具里叫 sched:<id>。可 pause/resume/cancel, 不可 update —— 改内容归人(见文件头)。
 // 暂停状态记在本登记簿的 pausedSchedules 里, 不碰 schedule.json; 只有 cancel 才真删文件里那一条。
@@ -88,18 +91,21 @@ const schedLine = (e, paused, now) => {
    宿主开机时设一次; 回执与用法说明跟着它写, 免得告诉模型一件这台机器上不会发生的事。 */
 let DELIVERY = 'session';
 function setDelivery(mode) { DELIVERY = mode === 'banner' ? 'banner' : 'session'; }
-const TEXT_HINT = () => (DELIVERY === 'banner'
-  ? 'text = the line the person reads on the reminder banner, written to them in their language (it is shown as-is).\n'
-  : 'text = what to tell the person when it fires (write it so it still makes sense months later).\n');
+const TEXT_HINT = () => 'who = owner (the person has to act: '
+  + (DELIVERY === 'banner' ? 'it goes on a banner for them' : 'you are woken to tell them')
+  + ') · self (you have to act — follow up, check back, run a job: the app wakes you with the text, opening you if you are closed).\n'
+  + (DELIVERY === 'banner'
+    ? 'text = for owner, the line the person reads on the banner, in their language (shown as-is); for self, the instruction to yourself, with enough context to act on it cold.\n'
+    : 'text = for owner, what to tell the person; for self, the instruction to yourself. Write it so it still makes sense months later.\n');
 
 const ID_HINT = `id = the #number from list, or ${SCHED}<id> for a schedule.json entry, or "all".`;
 const OPS = {
   list:   { req: [], opt: [], hint: 'No params. Lists every reminder in your book, plus the hand-written schedule.json entries (shown as sched:<id>).' },
-  create: { req: ['text'], opt: ['at', 'cron'],   // 与 task 同一个动词(原叫 add, 两个工具串用, 10-14)
+  create: { req: ['text', 'who'], opt: ['at', 'cron'],   // 与 task 同一个动词(原叫 add, 两个工具串用, 10-14)
     get hint() { return TEXT_HINT() + 'Give exactly one of: at = one-off local time "YYYY-MM-DD HH:MM" (must be in the future) · '
       + 'cron = repeating, standard 5 fields in local time, e.g. "0 9 * * 1" = every Monday 09:00.'; } },
-  update: { req: ['id'], opt: ['text', 'at', 'cron'],
-    hint: 'id = the #number. Pass text to reword it, and/or exactly one of at / cron to move it (switching one-off ↔ repeating is fine). '
+  update: { req: ['id'], opt: ['text', 'at', 'cron', 'who'],
+    hint: 'id = the #number. Pass text to reword it, who to change who acts (owner / self), and/or exactly one of at / cron to move it (switching one-off ↔ repeating is fine). '
       + 'Keeps the same id and paused state. schedule.json entries cannot be edited here — that file is hand-written.' },
   pause:  { req: ['id'], opt: [], hint: `Stops it firing but keeps it registered; resume brings it back. ${ID_HINT}` },
   resume: { req: ['id'], opt: [], hint: `Undo pause. A paused one-off whose time already passed fires on the next check, marked late. ${ID_HINT}` },
@@ -214,7 +220,8 @@ function reminderOp(memoryDir, op, args, now = new Date(), home = null) {
     const hit = book.items.find((r) => r.id === id);
     if (!hit) return notFound(id);
     if (a.at && a.cron) return `⚠️ Give at or cron, not both — nothing was saved.\n${usage}`;
-    if (!a.text && !a.at && !a.cron) return `⚠️ Nothing to change — pass text and/or at / cron.\n${usage}`;
+    if (!a.text && !a.at && !a.cron && !a.who) return `⚠️ Nothing to change — pass text, who and/or at / cron.\n${usage}`;
+    if (a.who && !WHO.includes(a.who)) return `⚠️ who="${a.who}" — use owner or self. Nothing was saved.`;
     let when = '';
     if (a.at || a.cron) {
       const t = timing(a, now);
@@ -224,20 +231,24 @@ function reminderOp(memoryDir, op, args, now = new Date(), home = null) {
       when = ` — now ${t.when}`;
     }
     if (a.text) hit.text = String(a.text).trim().slice(0, MAX_TEXT);
+    if (a.who) hit.who = a.who;
     save(memoryDir, book);
     return `✅ Updated #${id}${when}${hit.paused ? ' (still paused)' : ''}: ${hit.text}`;
   }
 
   // op === 'create'
   const text = String(a.text).trim().slice(0, MAX_TEXT);
+  if (!WHO.includes(a.who)) return `⚠️ who="${a.who}" — use owner (the person acts) or self (you act). Nothing was saved.\n${usage}`;
   if ((a.at ? 1 : 0) + (a.cron ? 1 : 0) !== 1) return `⚠️ Give exactly one of at / cron — nothing was saved.\n${usage}`;
   const t = timing(a, now);
   if (t.err) return t.err;
   book.seq += 1;
-  const item = { id: String(book.seq), text, created: fmt(now), ...t.set };
+  const item = { id: String(book.seq), who: a.who, text, created: fmt(now), ...t.set };
   book.items.push(item);
   save(memoryDir, book);
-  const how = DELIVERY === 'banner'
+  const how = a.who === 'self'
+    ? 'At that moment the app wakes you with this text as your own instruction (opening you if you are closed) — do the work then. '
+    : DELIVERY === 'banner'
     ? 'At that moment the app shows this text on a banner to the person (even if you are closed); they choose ignore / later / handle, and handle brings you back with it. '
     : 'At that moment the host wakes you with this text and you tell the person. If the app is closed then, it fires on next launch (one-offs only). ';
   return `✅ Registered reminder #${item.id} — ${t.when} (local time).\n` + how
@@ -279,7 +290,9 @@ function buildPrompt(r, now = new Date()) {
   }
   return `(System · reminder #${r.id} due · registered ${r.created}${r.at ? ` for ${r.at}` : ` · repeats "${r.cron}"`}${late} · not a user message)\n`
     + `${r.text}\n\n`
-    + '(You registered this earlier with the reminder tool. Tell the person now — your reply to this turn is shown on their screen. '
+    + (isSelf(r)
+      ? '(You registered this for yourself with the reminder tool. Do it now; tell the person only if the result is something they need to see. '
+      : '(You registered this earlier with the reminder tool. Tell the person now — your reply to this turn is shown on their screen. ')
     + (r.at ? 'It has been removed from the book; register a new one if it needs another nudge.)' : "It stays registered; op='pause' or 'cancel' to stop it.)");
 }
 
@@ -289,7 +302,8 @@ function buildPrompt(r, now = new Date()) {
 // —— 人格关着也要能判。错过多次的周期提醒只挂一条。
 const stamp = (s) => parseAt(String(s || '').slice(0, 16));
 
-/* 此刻该挂横幅的条目(会顺手给周期提醒补上 pendingAt 并落盘)。返回 [{id, text, when}] */
+/* 此刻到点的条目(会顺手给周期提醒补上 pendingAt 并落盘)。返回 [{id, who, text, when, prompt}];
+   who=owner 由宿主挂横幅, who=self 由宿主叫醒人格投 prompt 后立即 act(dismiss)。 */
 function scanDue(memoryDir, now = new Date()) {
   const book = load(memoryDir);
   let dirty = false;
@@ -309,7 +323,7 @@ function scanDue(memoryDir, now = new Date()) {
     const when = r.at ? parseAt(r.at) : stamp(r.pendingAt);
     if (!when || when > now) continue;
     if (r.snoozeUntil && stamp(r.snoozeUntil) > now) continue;
-    out.push({ id: r.id, text: r.text, when: fmt(when) });
+    out.push({ id: r.id, who: isSelf(r) ? 'self' : 'owner', text: r.text, when: fmt(when), prompt: isSelf(r) ? buildPrompt(r, now) : undefined });
   }
   if (dirty) save(memoryDir, book);
   return out;

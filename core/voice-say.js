@@ -222,17 +222,65 @@ function extractSpeakBlock(text) {
 // 双通道原语 (UI 侧): <hidden>朗读不显示</hidden> → 连内容删; <mute>显示不朗读</mute> → 只剥壳留内容 (TTS 侧反向, 见 stripForTts)
 const SSML_HIDDEN_RE = /<hidden\b[^>]*>[\s\S]*?<\/hidden>/gi;
 const SSML_TAG_RE = /<\/?(speak|break|emphasis|prosody|sub|voice|lang|mute|hidden)\b[^>]*\/?>/gi;
-function stripSsmlTags(t) { return t ? String(t).replace(SSML_HIDDEN_RE, '').replace(SSML_TAG_RE, '') : t; }
+// 工具调用标签的残渣: 模型用自己的格式写调用(DeepSeek 的「<｜DSML｜invoke>」、带命名空间前缀的、
+// 「<tool_mcp_…>」这类), 网关把调用拆走后偶尔剩几行标签挂在正文里(12-07 狂小弟一天 5 次, 前后都没有漏掉的调用)。
+// 认形状不认写法: 前缀随便是什么(或没有), 去掉前缀后名字是 invoke / parameter / calls / function_calls / tool* 之一。
+// 只剥「整行只有这种标签」的行, 代码块里的不动 —— 正文里讨论这些标签的句子原样保留。
+// 整段调用写进正文(调用真没发出)由 core/agent/lost-toolcall.js 先看到原文、让它重调, 不归这里。
+const TOOL_TAG_SRC = '<\\/?\\s*(?:[^\\s<>]*[|｜:]\\s*)?(?:function_calls|calls|invoke|parameter|tool[\\w-]*)\\b[^<>\\n]*>';
+const TOOL_LINE_RE = new RegExp(`^\\s*(?:${TOOL_TAG_SRC}\\s*)+$`);
+const FENCE_RE = /^\s*```/;
+function stripToolTagLines(t) {
+  if (!t || !/[<]/.test(t)) return t;
+  let inFence = false;
+  return String(t).split('\n').filter((line) => {
+    if (FENCE_RE.test(line)) { inFence = !inFence; return true; }
+    return inFence || !TOOL_LINE_RE.test(line);
+  }).join('\n');
+}
+// 流式碎块用这个: 碎块可能从一行中间开始, 不能按行判(整行标签由 makeHiddenStreamFilter 在流里扣掉)。
+function stripSsmlTagsInline(t) { return t ? String(t).replace(SSML_HIDDEN_RE, '').replace(SSML_TAG_RE, '') : t; }
+// 整条文本用这个(存历史 / 重画历史 / 行业版收尾): SSML 标签 + 整行的工具调用标签。
+function stripSsmlTags(t) { return t ? stripToolTagLines(stripSsmlTagsInline(t)) : t; }
 
 // 流式 <hidden> 抑制: 听力原文等"朗读不显示"内容必须在 chunk 流里就挡住 (等收尾兜底会先闪现在屏幕上, 听力题就穿帮了).
-// 有状态过滤器: 跨 chunk 记住"在 hidden 里"; 结尾悬着的半截标签(如 "<hid")扣下并入下一 chunk, 防标签被劈开漏过.
+// 有状态过滤器: 跨 chunk 记住"在 hidden 里"; 结尾悬着的半截标签(如 "<hid")扣下并入下一 chunk, 防标签被劈开漏过
+// (标签不跨行: 「<」后面已经换行就不是半截标签, 不扣).
 function makeHiddenStreamFilter() {
   let inHidden = false, carry = '';
+  // 整行工具调用标签: 行首一出现「<」就先扣住这一行, 写完(换行)再判 —— 是标签行就整行丢掉, 不是就照常放出。
+  // 扣着的这行一旦不再像「只有标签」(比如 <3 后面跟了字) 立刻放出, 不等换行。代码块里不扣。
+  let lineBuf = null, atLineStart = true, inFence = false;
+  const ONLY_TAGS = /^\s*(?:<[^<>\n]*>?\s*)*$/;
+  let cur = '';   // 当前这行已放出的部分(判 ``` 用)
+  const lines = (text) => {
+    let out = '';
+    const emit = (piece) => {
+      for (const ch of piece) {
+        out += ch;
+        if (ch === '\n') { if (FENCE_RE.test(cur)) inFence = !inFence; cur = ''; atLineStart = true; }
+        else { cur += ch; if (!/\s/.test(ch)) atLineStart = false; }
+      }
+    };
+    for (const ch of text) {
+      if (lineBuf !== null) {
+        lineBuf += ch;
+        if (ch === '\n') {
+          if (TOOL_LINE_RE.test(lineBuf.slice(0, -1))) atLineStart = true; else emit(lineBuf);
+          lineBuf = null;
+        } else if (!ONLY_TAGS.test(lineBuf)) { const b = lineBuf; lineBuf = null; emit(b); }
+        continue;
+      }
+      if (atLineStart && ch === '<' && !inFence) { lineBuf = ch; continue; }
+      emit(ch);
+    }
+    return out;
+  };
   const filter = (chunk) => {
     let str = carry + String(chunk || '');
     carry = '';
     const lt = str.lastIndexOf('<');
-    if (lt >= 0 && str.indexOf('>', lt) < 0 && str.length - lt <= 40) { carry = str.slice(lt); str = str.slice(0, lt); }
+    if (lt >= 0 && str.indexOf('>', lt) < 0 && str.indexOf('\n', lt) < 0 && str.length - lt <= 40) { carry = str.slice(lt); str = str.slice(0, lt); }
     let out = '';
     while (str) {
       if (inHidden) {
@@ -248,9 +296,9 @@ function makeHiddenStreamFilter() {
         inHidden = true;
       }
     }
-    return out;
+    return lines(out);
   };
-  filter.reset = () => { inHidden = false; carry = ''; };
+  filter.reset = () => { inHidden = false; carry = ''; lineBuf = null; atLineStart = true; inFence = false; cur = ''; };
   return filter;
 }
 
@@ -406,4 +454,4 @@ function stop() {
   queue = Promise.resolve();
 }
 
-module.exports = { speak, stop, extractSpeakBlock, stripForTts, stripSsmlTags, makeHiddenStreamFilter, SSML_TAG_RE, SSML_HIDDEN_RE, ssmlToSay, splitVoiceSegments, resolveVoice, voiceCatalog, availableLangs, normalizeSsmlForWin, _setWinCatalogForTest: (c) => { _winCatalog = c; }, macVoiceForLang, splitByScript, _setMacCatalogForTest: (c) => { _macCatalog = c; _installed = new Map((c || []).map((v) => [v.name.toLowerCase(), v.name])); } };
+module.exports = { speak, stop, extractSpeakBlock, stripForTts, stripSsmlTags, stripSsmlTagsInline, stripToolTagLines, makeHiddenStreamFilter, SSML_TAG_RE, SSML_HIDDEN_RE, ssmlToSay, splitVoiceSegments, resolveVoice, voiceCatalog, availableLangs, normalizeSsmlForWin, _setWinCatalogForTest: (c) => { _winCatalog = c; }, macVoiceForLang, splitByScript, _setMacCatalogForTest: (c) => { _macCatalog = c; _installed = new Map((c || []).map((v) => [v.name.toLowerCase(), v.name])); } };

@@ -1,0 +1,1 @@
+Hook not attached: `{{slug}}` has been corrected {{count}} time(s) so far — a rule gets handed to you at the moment you act only after {{at}} corrections. Until then it stays in memory; nothing else to do.

@@ -66,11 +66,15 @@ function validateTrigger(pattern) {
 }
 
 // 匹配对象是【代码】(命令行/路径/参数), 不是自然语言 —— 所以用正则, 语义模型对代码没用。
+// 🔴 反斜杠一律换成 /: Windows 路径 E:\a\b 经 JSON.stringify 会变成 E:\\a\\b, 人格照真实路径写的
+// 单反斜杠正则永远对不上, 而它看不见这层转义(11-27 老黄管家的钩子在 Windows 上全哑)。
+// 换成 / 之后写触发词只有一种写法(backtest/exp), 两个系统都通; 已有的 [/\\]+ 写法照样命中。
+// JSON 里一个真反斜杠是两个字符 \\, 只换这一种; \" \n 这类转义本身不动。
 function haystackOf(toolName, toolInput) {
   if (toolInput == null) return String(toolName || '');
-  if (typeof toolInput === 'string') return `${toolName} ${toolInput}`;
+  if (typeof toolInput === 'string') return `${toolName} ${toolInput.replace(/\\/g, '/')}`;
   let flat;
-  try { flat = JSON.stringify(toolInput); } catch { flat = String(toolInput); }
+  try { flat = JSON.stringify(toolInput).replace(/\\\\/g, '/'); } catch { flat = String(toolInput).replace(/\\/g, '/'); }
   return `${toolName} ${flat}`;
 }
 

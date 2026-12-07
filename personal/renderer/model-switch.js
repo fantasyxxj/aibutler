@@ -12,6 +12,9 @@
   border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
 #modelChip:hover { color: var(--text); background: var(--btn-hi); }
 #modelChip.hidden { display: none; }
+#thinkChip { -webkit-app-region: no-drag; flex: none; display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; font-size: 12px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+#thinkChip:hover { color: var(--text); }
+#thinkChip.hidden { display: none; }
 .ms-pop { position: fixed; z-index: 50; width: 300px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: 0 6px 24px rgba(0,0,0,.18); font-size: 13px; }
 .ms-pop label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
@@ -25,6 +28,12 @@
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const MP = window.ModelPick;
   const chip = document.getElementById('modelChip');
+  // 思考勾选: 跟在模型小块后面, 只在这个人格的「凭据 + 型号」实测能调时露(model-limits-ipc 的 thinking-probe, 有缓存)
+  const think = Object.assign(document.createElement('label'), { id: 'thinkChip', className: 'hidden' });
+  think.innerHTML = '<input type="checkbox"><span></span>';
+  chip.after(think);
+  const thinkBox = think.querySelector('input');
+  let thinkProbe = null, thinkSeq = 0;
   let homeDir = '', persona = null, auth = { credentials: [], defaultCredentialId: '', subLoggedIn: true, ccAvailable: true };   // 凭据拿不到就当订阅能用, 别把唯一一项也藏掉
   let pop = null, closeTimer = 0, opening = false;
   let enabled = false;   // 设置里「快速切换模型」开了才显示, 默认关(作者 11-07)
@@ -38,11 +47,34 @@
     const [r, a] = await Promise.all([window.butler.listPersonas(), window.butler.listCredentials().catch(() => null)]);
     if (a) auth = { credentials: a.credentials || [], defaultCredentialId: a.defaultCredentialId || '', subLoggedIn: a.subLoggedIn !== false, ccAvailable: a.ccAvailable !== false };
     persona = ((r && r.personas) || []).find((p) => p.homeDir === homeDir) || null;
-    if (!persona || !enabled) { chip.classList.add('hidden'); close(); return; }
+    if (!persona || !enabled) { chip.classList.add('hidden'); think.classList.add('hidden'); close(); return; }
     const access = MP.accessOf(persona);
     chip.textContent = `${accessLabel(access, credOf(persona))} · ${modelLabel(persona.model)} ▾`;
     chip.classList.remove('hidden');
+    refreshThink(persona, access);
   }
+
+  async function refreshThink(p, access) {
+    const my = ++thinkSeq;
+    const r = await window.butler.thinkingProbe({ accessMode: access, credentialId: credOf(p), model: p.model || '' }).catch(() => null);
+    if (my !== thinkSeq) return;
+    thinkProbe = r && r.ok && r.show ? r : null;
+    think.classList.toggle('hidden', !thinkProbe);
+    if (!thinkProbe) return;
+    thinkBox.checked = p.thinking ? p.thinking === 'on' : thinkProbe.default === 'on';
+    think.querySelector('span').textContent = t('ml_think');
+    think.title = t('ml_chip_think_hint');
+  }
+
+  thinkBox.addEventListener('change', async () => {
+    const p = persona, r = thinkProbe;
+    if (!p || !r) return;
+    const m = thinkBox.checked ? 'on' : 'off';
+    const patch = m === r.default ? { thinking: '', thinkingStyle: '' } : { thinking: m, thinkingStyle: r.style };   // 跟默认一样就不存
+    const res = await window.butler.updatePersona(p.id, patch);
+    if (!res || !res.ok) thinkBox.checked = !thinkBox.checked;
+    refresh();
+  });
 
   function close() { clearTimeout(closeTimer); if (pop) { pop.remove(); pop = null; } }
 
@@ -126,7 +158,7 @@
       const from = `${accessLabel(baseAccess, baseCred)} · ${modelLabel(p.model)}`;
       const to = `${accessLabel(access, cred)} · ${modelLabel(model)}`;
       if (!window.confirm(t('ms_restart_confirm', { name: p.name, from, to }))) return;
-      const patch = { model, sdk: MP.sdkFor(p, access) };
+      const patch = { model };
       if (access !== baseAccess) patch.accessMode = access;
       if (access === 'api' && cred !== (p.credentialId || '')) patch.credentialId = cred;
       close();

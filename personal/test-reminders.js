@@ -16,39 +16,53 @@ const book = (dir) => JSON.parse(fs.readFileSync(path.join(dir, R.FILE), 'utf8')
 console.log('\n[1] add 校验');
 {
   const d = tmp();
-  let r = R.reminderOp(d, 'create', { text: 'x', due: '2026-11-15' }, NOW);
+  let r = R.reminderOp(d, 'create', { who: 'owner', text: 'x', due: '2026-11-15' }, NOW);
   ok(/Unknown args: due/.test(r) && !fs.existsSync(path.join(d, R.FILE)), '不认识的参数直接拒, 不落盘');
-  ok(/exactly one/.test(R.reminderOp(d, 'create', { text: 'x' }, NOW)), 'at/cron 都不给 → 拒');
-  ok(/exactly one/.test(R.reminderOp(d, 'create', { text: 'x', at: '2026-11-15 09:00', cron: '0 9 * * *' }, NOW)), 'at/cron 都给 → 拒');
-  ok(/not a valid local time/.test(R.reminderOp(d, 'create', { text: 'x', at: '11月15日' }, NOW)), '自然语言日期 → 拒');
-  ok(/not a valid local time/.test(R.reminderOp(d, 'create', { text: 'x', at: '2026-02-30 09:00' }, NOW)), '不存在的日期 → 拒');
-  ok(/not a valid local time/.test(R.reminderOp(d, 'create', { text: 'x', at: '2026-11-15T09:00:00Z' }, NOW)), '带时区/秒 → 拒');
-  ok(/not in the future/.test(R.reminderOp(d, 'create', { text: 'x', at: '2026-10-10 16:00' }, NOW)), '过去的时点 → 拒');
-  ok(/not a valid 5-field cron/.test(R.reminderOp(d, 'create', { text: 'x', cron: 'every monday' }, NOW)), '坏 cron → 拒');
-  ok(/never fires/.test(R.reminderOp(d, 'create', { text: 'x', cron: '0 9 30 2 *' }, NOW)), '永不命中的 cron → 拒');
+  ok(/exactly one/.test(R.reminderOp(d, 'create', { who: 'owner', text: 'x' }, NOW)), 'at/cron 都不给 → 拒');
+  ok(/exactly one/.test(R.reminderOp(d, 'create', { who: 'owner', text: 'x', at: '2026-11-15 09:00', cron: '0 9 * * *' }, NOW)), 'at/cron 都给 → 拒');
+  ok(/not a valid local time/.test(R.reminderOp(d, 'create', { who: 'owner', text: 'x', at: '11月15日' }, NOW)), '自然语言日期 → 拒');
+  ok(/not a valid local time/.test(R.reminderOp(d, 'create', { who: 'owner', text: 'x', at: '2026-02-30 09:00' }, NOW)), '不存在的日期 → 拒');
+  ok(/not a valid local time/.test(R.reminderOp(d, 'create', { who: 'owner', text: 'x', at: '2026-11-15T09:00:00Z' }, NOW)), '带时区/秒 → 拒');
+  ok(/not in the future/.test(R.reminderOp(d, 'create', { who: 'owner', text: 'x', at: '2026-10-10 16:00' }, NOW)), '过去的时点 → 拒');
+  ok(/not a valid 5-field cron/.test(R.reminderOp(d, 'create', { who: 'owner', text: 'x', cron: 'every monday' }, NOW)), '坏 cron → 拒');
+  ok(/never fires/.test(R.reminderOp(d, 'create', { who: 'owner', text: 'x', cron: '0 9 30 2 *' }, NOW)), '永不命中的 cron → 拒');
 }
 
 console.log('\n[2] add / list / cancel');
 {
   const d = tmp();
-  const r1 = R.reminderOp(d, 'create', { text: '提醒老板续签保险', at: '2026-11-15 09:00' }, NOW);
+  const r1 = R.reminderOp(d, 'create', { who: 'owner', text: '提醒老板续签保险', at: '2026-11-15 09:00' }, NOW);
   ok(/#1/.test(r1) && /2026-11-15 09:00 \(Sun\)/.test(r1), '一次性: 回执带 #id 和带星期的时点', r1);
-  const r2 = R.reminderOp(d, 'create', { text: '周报', cron: '0 9 * * 1' }, NOW);
+  const r2 = R.reminderOp(d, 'create', { who: 'owner', text: '周报', cron: '0 9 * * 1' }, NOW);
   ok(/#2/.test(r2) && /next 2026-10-12 09:00 \(Mon\)/.test(r2), '周期: 回执写下一次命中', r2);
   const l = R.reminderOp(d, 'list', {}, NOW);
   ok(/2 registered/.test(l) && /#1/.test(l) && /#2/.test(l), 'list 两条都在');
   ok(/Cancelled #2/.test(R.reminderOp(d, 'cancel', { id: '#2' }, NOW)), 'cancel 收 "#2" 写法');
   ok(book(d).items.length === 1, '盘上只剩一条');
   ok(/No reminder #9/.test(R.reminderOp(d, 'cancel', { id: 9 }, NOW)), 'cancel 不存在的 id 报出现有编号');
-  R.reminderOp(d, 'create', { text: 'y', at: '2026-12-01 10:00' }, NOW);
+  R.reminderOp(d, 'create', { who: 'owner', text: 'y', at: '2026-12-01 10:00' }, NOW);
   ok(book(d).items.some((x) => x.id === '3'), 'id 单调递增, 删过的号不复用');
+}
+
+console.log('\n[2b] who 必填, self 的提示叫它自己办');
+{
+  const d = tmp();
+  ok(/Missing: who/.test(R.reminderOp(d, 'create', { text: 'x', at: '2026-11-15 09:00' }, NOW)), '不给 who → 拒');
+  ok(/use owner/.test(R.reminderOp(d, 'create', { who: 'me', text: 'x', at: '2026-11-15 09:00' }, NOW)) && !fs.existsSync(path.join(d, R.FILE)), 'who 写错 → 拒, 不落盘');
+  const r = R.reminderOp(d, 'create', { who: 'self', text: '两周后回来看转化率', at: '2026-11-15 09:00' }, NOW);
+  ok(/wakes you with this text as your own instruction/.test(r), 'self 回执说到点叫醒自己办', r);
+  ok(/for you/.test(R.reminderOp(d, 'list', {}, NOW)), 'list 标出 for you');
+  const it = book(d).items[0];
+  ok(/Do it now/.test(R.buildPrompt(it, new Date(2026, 10, 15, 9, 0))) && !/Tell the person now/.test(R.buildPrompt(it, new Date(2026, 10, 15, 9, 0))), 'self 到点提示: 自己办, 不是转告');
+  ok(/✅/.test(R.reminderOp(d, 'update', { id: '1', who: 'owner' }, NOW)) && book(d).items[0].who === 'owner', 'update 可改 who');
+  ok(/Tell the person now/.test(R.buildPrompt({ id: '9', text: 'x', at: '2026-11-15 09:00', created: 'x' }, NOW)), '老条目没 who 按 owner 走');
 }
 
 console.log('\n[3] popDueOnce: 到点取出并移除, 错过的照样补');
 {
   const d = tmp();
-  R.reminderOp(d, 'create', { text: 'B', at: '2026-10-11 09:00' }, NOW);
-  R.reminderOp(d, 'create', { text: 'A', at: '2026-10-10 17:00' }, NOW);
+  R.reminderOp(d, 'create', { who: 'owner', text: 'B', at: '2026-10-11 09:00' }, NOW);
+  R.reminderOp(d, 'create', { who: 'owner', text: 'A', at: '2026-10-10 17:00' }, NOW);
   ok(R.popDueOnce(d, new Date(2026, 9, 10, 16, 59)) === null, '没到点不取');
   const late = new Date(2026, 9, 11, 12, 0);   // 两条都过了点(关机一夜)
   const first = R.popDueOnce(d, late);
@@ -61,8 +75,8 @@ console.log('\n[3b] update / pause / resume / cancel all / schedule.json 条目'
 {
   const home = tmp(), d = path.join(home, '.claude/memory');
   fs.writeFileSync(path.join(home, 'schedule.json'), JSON.stringify({ entries: [{ id: 'weekly', cron: '0 10 * * 1', prompt: '出周测' }] }));
-  R.reminderOp(d, 'create', { text: '续保', at: '2026-11-15 09:00' }, NOW);
-  R.reminderOp(d, 'create', { text: '周报', cron: '0 9 * * 1' }, NOW);
+  R.reminderOp(d, 'create', { who: 'owner', text: '续保', at: '2026-11-15 09:00' }, NOW);
+  R.reminderOp(d, 'create', { who: 'owner', text: '周报', cron: '0 9 * * 1' }, NOW);
   let r = R.reminderOp(d, 'update', { id: '1', at: '2026-11-16 10:00', text: '续车险' }, NOW);
   ok(/Updated #1/.test(r) && book(d).items[0].at === '2026-11-16 10:00' && book(d).items[0].text === '续车险', 'update 改时间和文案, id 不变', r);
   R.reminderOp(d, 'update', { id: '1', cron: '0 8 * * *' }, NOW);
@@ -84,7 +98,7 @@ console.log('\n[3b] update / pause / resume / cancel all / schedule.json 条目'
   R.reminderOp(d, 'resume', { id: '#2' }, NOW);
   ok(R.cronEntries(d).some((e) => e.id === 'reminder_2'), 'resume 后回到巡检');
 
-  R.reminderOp(d, 'create', { text: '一次性', at: '2026-10-10 17:00' }, NOW);
+  R.reminderOp(d, 'create', { who: 'owner', text: '一次性', at: '2026-10-10 17:00' }, NOW);
   R.reminderOp(d, 'pause', { id: '3' }, NOW);
   ok(R.popDueOnce(d, new Date(2026, 9, 10, 18, 0)) === null, '暂停的一次性到点不发');
   ok(/already passed/.test(R.reminderOp(d, 'resume', { id: '3' }, new Date(2026, 9, 10, 18, 0))), 'resume 过点的一次性 → 回执说会补发');
@@ -132,7 +146,7 @@ console.log('\n[4] 巡检接线: 一次性 + 周期性都会 submit, 和 schedul
   ok(sent.length === 1, '不会重发');
 
   // 周期性: 每分钟一条, since 拨回 2 分钟前 → 本拍应命中
-  R.reminderOp(mem, 'create', { text: '喝水', cron: '* * * * *' }, realNow);
+  R.reminderOp(mem, 'create', { who: 'owner', text: '喝水', cron: '* * * * *' }, realNow);
   meta.schedule_last_fired = JSON.stringify({ _since: Date.now() - 2 * 60000 });
   await w.runDueSchedules(s);
   ok(sent.length === 2 && /reminder #2 due/.test(sent[1]) && /stays registered/.test(sent[1]), '周期性经 schedule 同一套游标投递', sent[1]);

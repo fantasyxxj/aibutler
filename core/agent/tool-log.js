@@ -44,9 +44,30 @@ function write(rec) {
   } catch (e) { console.log(`[tool-log] 落盘失败: ${e.message}`); }
 }
 
+// 谁最近碰过本机插件目录(packages.local): 目录全机共用, 文件变了要把「已重装 / 配色有毛病」回给写它的那个人格,
+// 而不是此刻最忙的那个(12-07 老师改了插件, 提醒却唤醒了正在干活的码上飞)。只记参数里出现这个目录名的调用。
+const LOCAL_PKG = 'packages.local';
+const touches = [];   // { persona, t, text }, 最多留 50 条
+function noteTouch(agentName, input) {
+  const text = JSON.stringify(input || {});
+  if (!text.includes(LOCAL_PKG)) return;
+  touches.push({ persona: agentName, t: Date.now(), text });
+  if (touches.length > 50) touches.shift();
+}
+/** withinMs 之内最近一个参数里提到 needle(空 = 只要碰过插件目录)的人格名, 没有回 null。 */
+function recentLocalPkgWriter(needle, withinMs) {
+  for (let i = touches.length - 1; i >= 0; i--) {
+    const x = touches[i];
+    if (Date.now() - x.t > withinMs) break;
+    if (!needle || x.text.includes(needle)) return x.persona;
+  }
+  return null;
+}
+
 /** assistant 消息里的 tool_use 块 → 记下开头, 等结果。 */
 function start(agentName, b) {
   if (!b || !b.id) return;
+  noteTouch(agentName, b.input);
   if (open.size >= MAX_OPEN) {   // 最老的那条等不到了: 照样留一行, 标明没有结果
     const [id, r] = open.entries().next().value;
     open.delete(id);
@@ -65,4 +86,4 @@ function finish(b) {
   write({ ...rest, result: cut(textOf(b.content)), error: !!b.is_error, ms: Date.now() - t0 });
 }
 
-module.exports = { start, finish, CAP, KEEP_DAYS };
+module.exports = { start, finish, recentLocalPkgWriter, CAP, KEEP_DAYS };

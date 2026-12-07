@@ -231,8 +231,8 @@ class RetrievalMixin {
   //    四语探针 en 17→18 且其余三语零回退。嫌它得不偿失就把 family_sat_count 调成 0。
   // lifted: 这次顺着连线被扩散到的节点。有边 = 有人说过它俩相关, 那就不是同族重复, 不让位
   // (10-11 实测: 规则连在 top1 上, 自己分数还最高, 却因命中词全被前面用过而让到第 20)。
-  _deferSaturatedFamily(ranked, all, k, lifted = new Set()) {
-    const satN = tune('family_sat_count');
+  _deferSaturatedFamily(ranked, all, k, lifted = new Set(), familySat) {
+    const satN = familySat == null ? tune('family_sat_count') : familySat;
     if (!(satN > 0) || ranked.length <= k) return ranked;
     const seen = new Map();
     const keep = [], defer = [];
@@ -315,7 +315,8 @@ class RetrievalMixin {
     return this._activeIdxCache;
   }
 
-  query(q, { k = 8, hops = 2, flat = false, semantic = true, minTier = 'med', budget = 0, kind = 'query' } = {}) {
+  // familySat: 覆盖同族饱和抑制的让位条数(方面查询传 0 关掉, 见 aspect-recall.js); 不传走调参。
+  query(q, { k = 8, hops = 2, flat = false, semantic = true, minTier = 'med', budget = 0, kind = 'query', familySat } = {}) {
     const idx = this._activeIdx();
     const terms = tokenize(q);
     const all = this._flatScores(idx, terms);
@@ -414,7 +415,7 @@ class RetrievalMixin {
     const before = ranked.length;
     ranked = ranked.filter(([id]) => (conf.get(id) || 0) >= floorConf);
     const filtered = Math.max(0, Math.min(before, kwRanked.length) - ranked.length);
-    ranked = this._deferSaturatedFamily(ranked, all, k, lifted);
+    ranked = this._deferSaturatedFamily(ranked, all, k, lifted, familySat);
     ranked = ranked.slice(0, k);
     ranked = this._reserveLinkedSlot(ranked, idx, act, conf, via, k, flat);
     // 注入预算: 条数管不住体积 —— 8 条命题可能是 200 token 也可能是 2000。

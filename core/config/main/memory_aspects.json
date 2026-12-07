@@ -1,0 +1,7 @@
+{
+  "_note": "1.2.0 方面查询开关(core/memory-v2/aspect-recall.js): memory_query 顺着命中记忆的 keywords 再查一轮, 程序截到 cap 条; hop_k = 每条命中记忆再查取几条新的; hop_floor = 再查那一轮的把握度下限(长串关键词查, 普通分档线太高)。11-29 先只在个人版打开验证, 行业版 / 企业版 / 教育版各有一份覆盖关掉。",
+  "enabled": true,
+  "cap": 12,
+  "hop_k": 3,
+  "hop_floor": 0.1
+}

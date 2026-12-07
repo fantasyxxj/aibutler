@@ -252,7 +252,8 @@ class WriteMixin {
     const m = this.store.node(id) || {};
     const shown = pickBody({ body, body_i18n: row.body_i18n });
     // claim 一并给出: 自长节点大多正文为空, 规矩全在命题行里 —— 只回正文等于展开了个寂寞
-    return { id, slug: m.slug || '', claim: pick(m).claim || '', content: shown,
+    const shownFields = pick(m);
+    return { id, slug: m.slug || '', claim: shownFields.claim || '', keywords: shownFields.keywords || '', content: shown,
              lang: shown !== body ? getLang() : '',
              hash: contentHash('', body.replace(/^\n+|\s+$/g, ''), '') };
   }

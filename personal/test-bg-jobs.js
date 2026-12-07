@@ -97,6 +97,20 @@ const sys = (subtype, extra) => ({ type: 'system', subtype, session_id: 's1', ..
     ok(b._tasks.find((t) => t.id === '2').blockedAt === undefined, '解除挂起清掉起算点');
   }
 
+  console.log('\n=== 挪走的是最后一条没打勾的 → 剩下全 ✔ 的清单一起清掉 ===');
+  {
+    const { b } = mkAgent();
+    b.personaOps = { runPluginCommand: async () => ({ ok: true }) };
+    b.taskOp('create', { subject: '做完的一步' });
+    b.taskOp('create', { subject: '被叫停的一步' });
+    b.taskOp('update', { id: '1', status: 'completed' });
+    b.taskOp('update', { id: '2', blocked: '主人叫停' });
+    b._tasks[1].blockedAt = Date.now() - 25 * 3600 * 1000;
+    b._takeTaskSweepNote();
+    await tick();
+    ok(b._tasks.length === 0, `🔴 挂起那条挪走后不留旧 ✔(实得 ${JSON.stringify(b._tasks.map((t) => t.subject))})`);
+  }
+
   console.log('\n=== 没有待办簿(没有插件命令执行器)就原样留着 ===');
   {
     const { b } = mkAgent();

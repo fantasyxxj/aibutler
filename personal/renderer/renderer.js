@@ -598,7 +598,7 @@ function settleBubble(tab, bub, text) {
 function finalizeAssistantBubble(tab) {
   const bub = tab.activeBubble;
   if (!bub) return;
-  tab.settledBubble = settleBubble(tab, bub) === false ? null : bub;   // 紧接着来工具调用的话, 它就是过程话
+  if (settleBubble(tab, bub) !== false) (tab.settledBubbles ||= []).push(bub);   // 紧接着来(非记账)工具调用的话, 它们就是过程话
   tab.activeBubble = null;
 }
 
@@ -992,7 +992,7 @@ window.butler.onUserEcho((sid, text) => {   // 程序注入的消息(如 butler 
   maybeScroll(tab);
   markUnread(tab);
 });
-window.butler.onChunk((sid, t) => {
+window.butler.onChunk((sid, t, replaceFrom) => {
   const tab = tabs.get(sid);
   if (!tab) return;
   if (!tab.activeBubble) { tab.activeBubble = addMsgTo(tab, 'assistant', ''); if (tab.sid === activeSid) refreshBusy(); }
@@ -1000,7 +1000,10 @@ window.butler.onChunk((sid, t) => {
   if (body.textContent === '…') body.textContent = '';
   tab.activeBubble.classList.remove('thinking');   // 开始出正文 → 撤脉动占位
   clearActivity(tab);                              // 出字了, 状态行让位给正文
-  body.textContent += t;                           // 流式逐字进 body(纯文本), 收尾再 md 渲染
+  // 控件行流式时先显示成占位 ⋯(widget-gate-host.js), 段尾查完的正文从第一个占位起整段换掉
+  const at = replaceFrom ? body.textContent.indexOf(replaceFrom) : -1;
+  if (at >= 0) body.textContent = body.textContent.slice(0, at) + t;
+  else body.textContent += t;                      // 流式逐字进 body(纯文本), 收尾再 md 渲染
   maybeScroll(tab);
 });
 // 文本块一收尾就定稿, 不等整轮 result: 我说完话转去调工具时, 工具参数(写文件/长 prompt)可能还要生成几十秒,
@@ -1011,11 +1014,14 @@ window.butler.onTextDone((sid) => {
   finalizeAssistantBubble(tab);
   maybeScroll(tab);
 });
-window.butler.onResult((sid, { finalText, interrupted }) => {
+window.butler.onResult((sid, { finalText, interrupted, card, merged }) => {
   const tab = tabs.get(sid);
   if (!tab) return;
-  tab.settledBubble = null;   // 这一轮说完了: 最后那段是回答, 下一轮的工具调用不能回头把它标成过程话
   clearActivity(tab);   // 一段回复收尾, 撤活动状态行
+  // 补发控件那一轮(widget-gate-host.js): 主进程已把控件并进上一条回复, 这里把上一个气泡按合并后的原文重画, 不另起气泡
+  const prev = merged && !tab.activeBubble ? [...tab.chat.querySelectorAll('.msg.assistant:not(.narration):not(.thinking)')].pop() : null;
+  if (prev) { bodyOf(prev).textContent = merged; renderMd(bodyOf(prev)); maybeScroll(tab); }
+  else if (merged) settleBubble(tab, addMsgTo(tab, 'assistant', ''), merged);
   if (tab.activeBubble) {
     const body = bodyOf(tab.activeBubble);
     tab.activeBubble.classList.remove('thinking');
@@ -1029,6 +1035,11 @@ window.butler.onResult((sid, { finalText, interrupted }) => {
     } else finalizeAssistantBubble(tab);   // 正常收尾(剥 SSML + md 渲染) —— 多数情况已被 onTextDone 提前做掉
     tab.activeBubble = null;
   }
+  // 这一轮说完了: 最后那段是回答, 下一轮的工具调用不能回头把它标成过程话。放在上面定稿之后 ——
+  // 断流的回合没走 onTextDone, 气泡到这里才定稿, 先清再定稿会把它塞回去(12-07 被截断的回答变灰)
+  tab.settledBubbles = [];
+  // 程序贴的卡片(速查卡提议): 跟历史里的系统卡片同一种画法, 带按钮
+  if (card) renderMd(bodyOf(addMsgTo(tab, 'system update-note', card, Date.now())));
   tab.busy = false;
   if (tab.sid === activeSid) { refreshBusy(); setStatus('idle'); }
   if (tab._echoTurn) {
@@ -1062,7 +1073,8 @@ window.butler.onTool((sid, tool) => {
   if (sid === activeSid) setStatus('tool', tool && tool.desc ? `🟡 ${tool.desc}` : null);
   finalizeAssistantBubble(tab);
   // 工具前说的话是边做边说的过程, 不是回答: 画成过程行(同 Claude Code), 交出去的回复只取最后一步
-  if (tab.settledBubble) { tab.settledBubble.classList.add('narration'); tab.settledBubble = null; }   // 工具前收尾当前文本气泡 → 顺序: 文本→工具→后续文本
+  // 记账类工具(存记忆/task/reminder)不是段落边界, 前面的话仍是回答; 跟内核 deliveredText 同一判据(core/agent/util.js BOOKKEEPING_TOOLS)
+  if (!(tool && tool.bookkeeping)) { for (const b of tab.settledBubbles || []) b.classList.add('narration'); tab.settledBubbles = []; }   // 工具前收尾当前文本气泡 → 顺序: 文本→工具→后续文本
   addToolMsgTo(tab, tool);        // 持久条目, 不清除
   markUnread(tab);
 });

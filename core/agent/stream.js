@@ -4,6 +4,7 @@ const gateSubmit = require('../rate-gate').gateSubmit;
 const CancelToken = require('../rate-gate').CancelToken;
 const { CLAUDE_BIN, HAS_EXTERNAL_TEXT, nowStamp, loadSdk, resolveSdkKind, makeMsgQueue, withTimeout, SDK_BUTLER } = require('./util');
 const imageFit = require('../image-fit');
+const apiFailDump = require('./api-fail-dump');
 const { takeDayOpener } = require('./day-opener');
 const { buildEnv, modelForAccess } = require('./env');
 const crypto = require('crypto');
@@ -77,7 +78,7 @@ class StreamMixin {
   async _ensureStreamInner() {
     // 用哪个 SDK 每次建流现算(接入方式 / sdk 字段改了, 重开时就换); buildMcp 跟着用同一个 ——
     // 两个 SDK 的 createSdkMcpServer 产物互不认。
-    const kind = await resolveSdkKind({ accessMode: this.accessMode, sdk: this.sdk });
+    const kind = await resolveSdkKind({ accessMode: this.accessMode });
     if (kind !== this.sdkKind) console.log(`[sdk] ${this.name} → ${kind}`);
     this.sdkKind = kind;
     const { query } = await loadSdk(kind);
@@ -96,7 +97,7 @@ class StreamMixin {
     // 模型端"续线程"改靠 systemPrompt (persona.md + MEMORY.md 索引) + memory_hot/query 工具.
     // 注: doCompact 仍需 resume 旧 session (那次是刻意 resume 生成摘要), 不受此改动影响.
     const model = this.preferredModel;       // 模型只由人格自己定, 接入方式不参与
-    const wire = modelForAccess(model, this.accessMode === 'api', this.gateway, this.credentialId);   // 同一型号, 只是协议前缀跟凭据
+    const wire = modelForAccess(model, this.accessMode === 'api', this.gateway, this.credentialId, kind);   // 同一型号, 只是协议前缀跟凭据
     const options = {
       resume: undefined,   // v3: 恒空. sessionId 只用于 doCompact 那次刻意续接.
       cwd: this.homeDir,
@@ -104,6 +105,7 @@ class StreamMixin {
       abortController: this._ac,             // teardown 拆不动时的硬中止句柄
       env: buildEnv(wire, this.accessMode === 'api', this.gateway, this.credentialId),   // 恒传: 订阅模式靠它显式清掉外部 ANTHROPIC_* 防劫持
       ...(wire ? { model: wire } : {}),           // 空=跟随 Claude Code 默认
+      ...(kind === SDK_BUTLER && this.thinking ? { thinking: this.thinking } : {}),   // 人格的思考开关, 只 Butler 引擎认
       permissionMode: 'bypassPermissions',
       // 关掉 SDK auto-memory: 它会在 ~/.claude/projects/<cwd>/memory/ 自建一份 MEMORY.md 并把**它的**
       // 绝对路径注进 claudeMd, 而唤醒读的是人格 memoryDir 那份 —— 模型改便条时眼前只有前者的路径,
@@ -127,16 +129,11 @@ class StreamMixin {
       // 也不能靠过输出 —— 等 tool_use 出现在 butler 代码里时 Bash 已经跑完了。
       // sdk.d.ts 明写 PreToolUse 的 deny 绕开 canUseTool, 与 bypassPermissions 不冲突
       // (行业版 fs-guard 已真会话验证过同一条通路)。
-      // 三个守卫共用 PreToolUse: 源码锁在最前(分发版里它是硬边界, 拦下就不必再算后面两个),
-      // 红线次之(它可能 deny, 早拦早省), 索引最后(只附一眼)。
+      // 各守卫合成一个 PreToolUse 钩子(core/rule-registry.js actionHook): 跑完所有适用的规矩再给一个结论,
+      // 拒绝理由按规矩登记表(main/rule_registry.json)的表序拼, 该递上的话一并带上, 每次命中记进错题账。
       ...(() => {
-        const pre = [...this._extraPreToolUseHooks()];
-        if (this.selfGuard) pre.push(this.selfGuard.hook);
-        pre.push(require('../escape-guard').hook(this));   // 中日文写成 \u 转义 → 打回重写
-        if (this.redlineGuard.enabled) pre.push(this.redlineGuard.hook());
-        if (this.queryFirstGuard) pre.push(this.queryFirstGuard.hook());
-        if (this.indexGuard.enabled) pre.push(this.indexGuard.hook());
-        return pre.length ? { hooks: { PreToolUse: [{ hooks: pre }] } } : {};
+        const pre = require('../rule-registry').actionHook(this._ruleProviders(), { dir: this.memoryDir, model: () => this.model });
+        return pre ? { hooks: { PreToolUse: [{ hooks: [pre] }] } } : {};
       })(),
     };
     // 白名单收在 buildAllowedTools 里 —— 行业版要在个人版这份的基础上加自己那几个,
@@ -145,6 +142,8 @@ class StreamMixin {
     if (allow) options.allowedTools = allow;
     // Butler 引擎: 工具读进来的图在发之前缩, 被服务商拒了往下缩(CC 引擎的 CLI 自己会缩, 不传)
     if (kind === SDK_BUTLER) options.imageFit = this._imageFitHook();
+    // Butler 引擎: 请求出错时把发出去的完整请求存到 logs/diag(见 api-fail-dump.js)
+    if (kind === SDK_BUTLER) options.onRequestFailure = apiFailDump.sinkFor(this.name, options.model || this.preferredModel);
     const q = query({ prompt: this._queue, options });
     this._q = q;
     // _consumerDone 平时没人 await(只有 teardown 会), 所以子进程自己死掉时 _consume 抛出的错
@@ -173,9 +172,10 @@ class StreamMixin {
       return true;
     } catch (e) {
       console.error(`[interrupt] ${this.name} 打断不动(${e && e.message}) → 拆流强救`);
+      const wasBusy = this._busy;   // 在跑的那一轮由拆流补收尾(_endTurnWithoutResult), 这里只补没起跑的
       try { await this._teardownStream(); } catch (e2) { console.error(`[interrupt] ${this.name} 拆流也失败: ${e2 && e2.message}`); }
       this._busy = false;
-      this._emit('onResult', { finalText: '', interrupted: true });
+      if (!wasBusy) this._emit('onResult', { finalText: '', interrupted: true });
       return true;
     }
   }
@@ -295,7 +295,7 @@ class StreamMixin {
     // 于是每条 Local API 消息都在误触发记忆提醒 —— 跟消息内容毫无关系, 纯粹是子串撞上了。
     const _userText = opts.rawText !== undefined ? opts.rawText : text;
     this._turnUserText = (HAS_EXTERNAL_TEXT(_srcKind) && !isHeartbeatPing && typeof _userText === 'string') ? _userText : null;
-    const _nudge = this._takeMemoryNudge(_srcKind) + this._takeTaskSweepNote();   // 后者: 挂起超一天挪进待办簿的告知(tasks.js)
+    const _nudge = this._takeMemoryNudge(_srcKind) + this._takeTaskSweepNote() + this._takeWidgetLesson(_srcKind);   // 挂起挪进待办簿的告知(tasks.js) · 控件错题提醒(widget-lesson.js)
     // 每轮查一次: 够得上高档的把【主键 + 命题行】拼进来, 够不上的只留流水不注入。详见 _auditRecall。
     //
     // 🔴 查的是 `opts.rawText`(没套信封的原文), 不是即将提交的 text。bus/TG/LINE/Local API
@@ -348,11 +348,11 @@ class StreamMixin {
   // 正是吸收它的墓碑; 摘了墓碑, 迟到的回复就串给下一个提问的人。下面 drop() 只用在"这一轮压根没发出去"
   // (submit 抛了)和调用方显式传了 timeoutMs 的两处 —— 前者队列里本就不该有它的位置。
   async askOnce(text, timeoutMs = 0, opts = {}) {
+    // 懒唤醒在入队前跑完, 否则唤醒轮的 result 先出来被 shift 给这一问(企业版 11-27: 问明天待办, 回「醒了, 我在」)
+    if (!opts._alone && !opts._bypassClearGate && (this._parkedNeedsWake || this._waking)) await this._awaitWake();
     return new Promise((resolve, reject) => {
-      let settled = false;
-      let timer = null;
-      const cleanup = () => { if (timer) { clearTimeout(timer); timer = null; } };
-      const drop = () => { const i = this._askPending.indexOf(resolver); if (i >= 0) this._askPending.splice(i, 1); };
+      let settled = false, timer = null;
+      const cleanup = () => { if (timer) { clearTimeout(timer); timer = null; } }, drop = () => { const i = this._askPending.indexOf(resolver); if (i >= 0) this._askPending.splice(i, 1); };
       // _consume 出 result 时 shift 出本 resolver 调它 → settle。
       const resolver = (v) => { if (settled) return; settled = true; cleanup(); resolve(v); };
       this._askPending.push(resolver);
@@ -442,8 +442,8 @@ class StreamMixin {
   // 往同一个窗口吐字。表现就是两个会话轮流说话、上下文百分比在两个值之间跳。
   // 修法: 进门先把本代句柄全部**捕获成局部量**并当场摘牌(_q/_queue 置空), 之后一律只碰局部量。
   async _teardownStream() {
-    // 流要没了 = 正在跑的那一轮收不到 result(放在 !q 早退之前) → 补一条 onTurnEnd, 否则界面的 busy 永远转圈。
-    const _wasMuted = turnMute.dropTurn(this); if (this._busy) this._emit('onTurnEnd', { interrupted: true, muted: _wasMuted, torn: true });
+    // 流要没了 = 正在跑的那一轮收不到 result(放在 !q 早退之前) → 补收尾, 否则界面的 busy 永远转圈。
+    this._endTurnWithoutResult({ torn: true });
     const q = this._q;
     if (!q) return;
     const queue = this._queue;
@@ -469,6 +469,17 @@ class StreamMixin {
     // 那几条还在上文里而不再给 —— 变成永久漏给, 且不会有任何报错。
     this._shardSeen = null;
     this._flushAskPending();
+  }
+
+  // 这一轮收不到 result 了(流被拆 / 子进程自己死了): 补发一次被打断的回合结果再收尾, 宿主照常清场 ——
+  // 屏幕过滤清掉半行、气泡定稿、busy 灯熄。不补, 断流留下的半截状态会带进下一轮(12-07: 鉴权失败那轮
+  // 的半行跟重放轮的 <quiet/> 拼成一行上了屏; 被截断的回答在下一轮第一次调工具时被标成过程话)。
+  // 顺序同正常收尾: onResult 在前(静音轮的气泡先被掐住), dropTurn 与 onTurnEnd 在后。
+  _endTurnWithoutResult(extra = {}) {
+    const busy = this._busy;
+    if (busy) { this._busy = false; this._emit('onResult', { finalText: '', interrupted: true }); }
+    const muted = turnMute.dropTurn(this);
+    if (busy) this._emit('onTurnEnd', { interrupted: true, muted, ...extra });
   }
 
   // 流拆了 = 挂起的 askOnce 永远等不到 result → 用空串放行, 让调用方回到自己的循环顶部撞流守卫收尾。

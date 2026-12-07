@@ -1320,5 +1320,271 @@
         "en": "Always-open small tools such as a music player now sit in the right side panel instead of above the chat; in the stacked layout they line up under the top board. Switching between personas that use different layouts no longer stops the music playing in the side panel."
       }
     }
+  ],
+  "1.2.0": [
+    {
+      "title": {
+        "zh-CN": "纠正它一次，它就改掉原来那条，不再另记一条",
+        "zh-TW": "糾正它一次，它就改掉原來那條，不再另記一條",
+        "ja": "一度訂正すれば、元の決まりを書き直します。別に覚え直すことはありません",
+        "en": "Correct it once and it rewrites the old rule instead of keeping a second one"
+      },
+      "detail": {
+        "zh-CN": "你说「不对，应该这样」的时候，助手会把之前记下的那条要求改过来，不会新旧两条并存、下次又翻出旧的。你自己定的做法也总是排在出厂默认前面。",
+        "zh-TW": "你說「不對，應該這樣」的時候，助手會把之前記下的那條要求改過來，不會新舊兩條並存、下次又翻出舊的。你自己定的做法也總是排在出廠預設前面。",
+        "ja": "「違う、こうして」と言えば、アシスタントは以前覚えた決まりそのものを直します。新旧が並んで残り、次にまた古い方を持ち出すことはありません。あなたが決めたやり方は、いつも出荷時の既定より優先されます。",
+        "en": "When you say \"no, do it this way\", the assistant fixes the rule it already had, so the old and new versions don't sit side by side and the old one doesn't come back later. What you set yourself always wins over the factory default."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "同一件事说了好几遍，它会主动提议做成一张速查卡",
+        "zh-TW": "同一件事說了好幾遍，它會主動提議做成一張速查卡",
+        "ja": "同じことを何度も伝えると、早見カードにまとめようと提案します",
+        "en": "Repeat the same thing a few times and it offers to turn it into a cheat sheet"
+      },
+      "detail": {
+        "zh-CN": "一件事只记一处。你反复交代同一类事情时，助手会弹出卡片，问你要不要整理成一张速查卡，以后照着做，不用你再说。",
+        "zh-TW": "一件事只記一處。你反覆交代同一類事情時，助手會跳出卡片，問你要不要整理成一張速查卡，以後照著做，不用你再說。",
+        "ja": "ひとつの事柄は一か所にだけ覚えます。同じ種類のことを繰り返し頼むと、早見カードにまとめるかをカードで尋ね、以後はそれに沿って動くので、言い直す必要がなくなります。",
+        "en": "Each thing is remembered in one place. When you keep giving the same kind of instruction, the assistant shows a card asking whether to collect it into a cheat sheet, and follows it from then on so you don't have to repeat yourself."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "退出时不再丢掉最后一轮对话",
+        "zh-TW": "退出時不再遺失最後一輪對話",
+        "ja": "終了しても最後のやり取りが消えません",
+        "en": "Quitting no longer loses the last exchange"
+      },
+      "detail": {
+        "zh-CN": "助手还在回复时退出，现在会等这一轮说完再存好记忆，下次打开能接着上次的话。",
+        "zh-TW": "助手還在回覆時退出，現在會等這一輪說完再存好記憶，下次開啟能接著上次的話。",
+        "ja": "返信の途中で終了しても、そのやり取りが終わるのを待ってから記憶を保存するので、次に開いたときに続きから話せます。",
+        "en": "If you quit while the assistant is still replying, it now waits for that reply to finish and saves its memory, so next time you can pick up where you left off."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "连接 Claude 的窗口关掉就直接进去，不会退出程序",
+        "zh-TW": "連接 Claude 的視窗關掉就直接進去，不會退出程式",
+        "ja": "Claude 接続の画面を閉じてもアプリは終了せず、そのまま入れます",
+        "en": "Closing the connect-Claude window takes you in instead of quitting"
+      },
+      "detail": {
+        "zh-CN": "已经登录过的情况下，就算登录检查一时没回应，也按已登录处理，不会反复要你连接。按钮和填写框的样子也更规整，不会出现一段看不懂的代码。",
+        "zh-TW": "已經登入過的情況下，就算登入檢查一時沒回應，也按已登入處理，不會反覆要你連接。按鈕和填寫框的樣子也更規整，不會出現一段看不懂的程式碼。",
+        "ja": "ログイン済みなら、確認が一時的に応答しなくてもログイン済みとして扱い、何度も接続を求めません。ボタンや入力欄の表示も整い、意味の分からないコードがそのまま出ることはなくなりました。",
+        "en": "If you're already signed in, a slow sign-in check no longer makes it ask you to connect again. Buttons and input fields also render more reliably, without stray code showing up in the chat."
+      }
+    }
+  ],
+  "1.2.1": [
+    {
+      "title": {
+        "zh-CN": "每个人格可以单独决定要不要「先想再答」",
+        "zh-TW": "每個人格可以單獨決定要不要「先想再答」",
+        "ja": "人格ごとに「考えてから答える」かどうかを選べます",
+        "en": "Choose per persona whether it thinks before answering"
+      },
+      "detail": {
+        "zh-CN": "人格管理 →「编辑」→「AI」页多了一个思考开关。它会先实测你用的这条 key 和模型能不能调, 能调才显示, 并标出这个渠道默认想不想。关掉回答更快, 打开在算数、推理题上更准; 改完下一句就生效, 不用重开。",
+        "zh-TW": "人格管理 →「編輯」→「AI」頁多了一個思考開關。它會先實測你用的這把 key 和模型能不能調, 能調才顯示, 並標出這個管道預設想不想。關掉回答更快, 打開在算數、推理題上更準; 改完下一句就生效, 不用重開。",
+        "ja": "人格管理 →「編集」→「AI」タブに思考スイッチが加わりました。使っているキーとモデルで切り替えられるかを実際に確かめ、切り替えられる場合だけ表示し、その経路の既定も示します。オフにすると返答が速く、オンにすると計算や推論の問題でより正確になります。変更は次の発言から反映され、開き直す必要はありません。",
+        "en": "Persona management → Edit → AI now has a thinking switch. It first checks whether your key and model actually respond to it, shows it only if they do, and tells you the channel's default. Off answers faster; on is more accurate on arithmetic and reasoning. Changes apply from the next message without reopening."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "可以手动填模型的上下文上限",
+        "zh-TW": "可以手動填模型的上下文上限",
+        "ja": "モデルのコンテキスト上限を手で指定できます",
+        "en": "Set a model's context limit yourself"
+      },
+      "detail": {
+        "zh-CN": "同一页的「上下文上限」填 1M、200K 或数字, 助手就按它判断什么时候压缩对话; 留空回到自动判断。同时修好了部分第三方网关上的模型被误当成小窗口、过早压缩对话的问题。",
+        "zh-TW": "同一頁的「上下文上限」填 1M、200K 或數字, 助理就按它判斷什麼時候壓縮對話; 留空回到自動判斷。同時修好了部分第三方閘道上的模型被誤當成小視窗、過早壓縮對話的問題。",
+        "ja": "同じタブの「コンテキスト上限」に 1M・200K や数値を入れると、会話を圧縮するタイミングをそれで判断します。空欄なら自動判定に戻ります。あわせて、一部のサードパーティ経由のモデルが小さな上限と誤認され、早く圧縮されてしまう問題を直しました。",
+        "en": "Enter 1M, 200K or a number under Context limit on the same tab and the assistant uses it to decide when to compact the conversation; leave it empty to go back to automatic. Also fixed models on some third-party gateways being treated as small-window and compacted too early."
+      }
+    }
+  ],
+  "1.2.2": [
+    {
+      "title": {
+        "zh-CN": "回复边写边出, 不再卡一会儿才冒出来",
+        "zh-TW": "回覆邊寫邊出, 不再卡一會兒才冒出來",
+        "ja": "返答が書いたそばから表示され、しばらく止まってから一気に出ることがなくなりました",
+        "en": "Replies now appear as they are written, not in one sudden burst"
+      },
+      "detail": {
+        "zh-CN": "以前回复里一出现代码或花括号, 后面的字就会先攒着, 等这一段写完才一下子显示。现在一行写完就显示一行, 代码块也边写边出; 只有带按钮的那一行会等写完再出。",
+        "zh-TW": "以前回覆裡一出現程式碼或大括號, 後面的字就會先攢著, 等這一段寫完才一下子顯示。現在一行寫完就顯示一行, 程式碼區塊也邊寫邊出; 只有帶按鈕的那一行會等寫完再出。",
+        "ja": "以前は返答にコードや波かっこが出てくると、その先の文字がいったん溜められ、段落を書き終えてから一気に表示されていました。今は一行書き終えるごとに表示され、コードブロックも書いたそばから出ます。ボタンのある行だけは書き終えてから表示します。",
+        "en": "Before, once a reply contained code or a brace, the rest was held back and shown all at once when the paragraph ended. Now each line shows as soon as it is written, code blocks included; only a line with buttons waits until it is complete."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "按钮写错不再吞掉整段话, 也不会多冒一条",
+        "zh-TW": "按鈕寫錯不再吞掉整段話, 也不會多冒一條",
+        "ja": "ボタンの書き間違いで段落ごと消えたり、余計な返答が出たりしなくなりました",
+        "en": "A broken button no longer swallows the paragraph or adds an extra reply"
+      },
+      "detail": {
+        "zh-CN": "助手把按钮写错时, 现在只拿掉那几个按钮, 前后的话照常显示, 再单独补一组按钮, 不会把话重说一遍。包在代码格式里的按钮也能点了。它整理记忆、每天开口时没话可说, 也不会再冒出一条没内容的回复。",
+        "zh-TW": "助手把按鈕寫錯時, 現在只拿掉那幾個按鈕, 前後的話照常顯示, 再單獨補一組按鈕, 不會把話重說一遍。包在程式碼格式裡的按鈕也能點了。它整理記憶、每天開口時沒話可說, 也不會再冒出一條沒內容的回覆。",
+        "ja": "アシスタントがボタンを書き間違えたとき、そのボタンだけを外して前後の文はそのまま表示し、ボタンだけを改めて出します。同じ話を繰り返すことはありません。コード書式で囲まれたボタンも押せるようになりました。記憶の整理や毎日のひとことで話すことがないときに、中身のない返答が出ることもなくなりました。",
+        "en": "When the assistant writes a button wrong, only those buttons are left out; the words around them show as usual and the buttons come again on their own, without repeating the text. Buttons wrapped in code formatting can be tapped too. When it has nothing to say after tidying memory or at the daily check-in, no empty reply shows up any more."
+      }
+    }
+  ],
+  "1.2.3": [
+    {
+      "title": {
+        "zh-CN": "窗口记住上次的大小和位置",
+        "zh-TW": "視窗記住上次的大小和位置",
+        "ja": "ウィンドウが前回の大きさと位置を覚えるようになりました",
+        "en": "The window remembers its last size and position"
+      },
+      "detail": {
+        "zh-CN": "关掉再打开, 主窗口回到上次关闭时的位置和大小; 上次是最大化就最大化打开。上次开在外接屏而现在没接, 就挪到主屏中间, 放不下会自动缩小。",
+        "zh-TW": "關掉再打開, 主視窗回到上次關閉時的位置和大小; 上次是最大化就最大化打開。上次開在外接螢幕而現在沒接, 就移到主螢幕中間, 放不下會自動縮小。",
+        "ja": "閉じて開き直すと、メインウィンドウは前回閉じたときの位置と大きさで開きます。最大化していた場合は最大化で開きます。前回の外部ディスプレイがつながっていなければメイン画面の中央に移し、収まらないときは自動で縮めます。",
+        "en": "After you close and reopen it, the main window comes back where it was and at the same size, and maximized if it was maximized. If it was on an external display that is no longer connected, it moves to the middle of the main screen and shrinks to fit if needed."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "助手的记忆搬到 .memory 文件夹",
+        "zh-TW": "助手的記憶搬到 .memory 資料夾",
+        "ja": "アシスタントの記憶を .memory フォルダに移しました",
+        "en": "Assistant memory moved to a .memory folder"
+      },
+      "detail": {
+        "zh-CN": "每个助手的记忆原来放在它目录下的 .claude/memory, 升级后第一次打开会自动整个搬到同目录的 .memory, 内容不变。.claude 文件夹里别的东西原样保留。放在 git 仓库里的助手目录不搬。",
+        "zh-TW": "每個助手的記憶原來放在它目錄下的 .claude/memory, 升級後第一次打開會自動整個搬到同目錄的 .memory, 內容不變。.claude 資料夾裡別的東西原樣保留。放在 git 倉庫裡的助手目錄不搬。",
+        "ja": "各アシスタントの記憶はこれまでフォルダ内の .claude/memory にありましたが、アップデート後の初回起動時に同じフォルダの .memory へ丸ごと自動で移します。中身は変わりません。.claude フォルダのほかの内容はそのまま残ります。git リポジトリ内にあるアシスタントのフォルダは移しません。",
+        "en": "Each assistant's memory used to live in .claude/memory inside its folder. The first launch after updating moves it, unchanged, to .memory in the same folder. Everything else in .claude stays as it is. Assistant folders inside a git repository are not moved."
+      }
+    }
+  ],
+  "1.2.4": [
+    {
+      "title": {
+        "zh-CN": "补发的按钮不再多出一个气泡",
+        "zh-TW": "補發的按鈕不再多出一個氣泡",
+        "ja": "送り直したボタンが別の吹き出しにならなくなりました",
+        "en": "Resent buttons no longer show up as a separate bubble"
+      },
+      "detail": {
+        "zh-CN": "助手回复里漏了按钮或按钮写错时, 会自动补发一次。以前补发的按钮单独显示成一个新气泡, 看起来像又回答了一遍; 现在补发的按钮直接并进上一条回复里。",
+        "zh-TW": "助手回覆裡漏了按鈕或按鈕寫錯時, 會自動補發一次。以前補發的按鈕單獨顯示成一個新氣泡, 看起來像又回答了一遍; 現在補發的按鈕直接併進上一則回覆裡。",
+        "ja": "アシスタントの返信でボタンが抜けていたり書き方を間違えたりしたときは、自動でもう一度送り直します。これまでは送り直したボタンが別の吹き出しとして表示され、二度答えたように見えていましたが、今は直前の返信の中にまとめて表示します。",
+        "en": "When the assistant leaves out buttons or writes them wrong, it automatically sends them again. The resent buttons used to appear as a new bubble, which looked like a second answer; now they are added to the previous reply instead."
+      }
+    }
+  ],
+  "1.2.5": [
+    {
+      "title": {
+        "zh-CN": "回复里有按钮时不再卡住",
+        "zh-TW": "回覆裡有按鈕時不再卡住",
+        "ja": "ボタン付きの返信でも止まらずに流れる",
+        "en": "Replies with buttons no longer stall"
+      },
+      "detail": {
+        "zh-CN": "按钮那一行先显示「⋯」占位，后面的文字照常往下出，整段写完再换成真按钮。",
+        "zh-TW": "按鈕那一行先顯示「⋯」佔位，後面的文字照常往下出，整段寫完再換成真按鈕。",
+        "ja": "ボタンの行はまず「⋯」で場所を取り、続きの文はそのまま流れます。書き終わったら本物のボタンに置き換わります。",
+        "en": "The button line shows a “⋯” placeholder while the rest of the text keeps streaming; the real buttons appear once the reply is complete."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "回答不会再被拆成两段、整段变灰",
+        "zh-TW": "回答不會再被拆成兩段、整段變灰",
+        "ja": "返事が二つに割れたり灰色になったりしない",
+        "en": "Answers are no longer split in two or greyed out"
+      },
+      "detail": {
+        "zh-CN": "助手写完回答后顺手记一笔、或者回答写到一半连接断了，之前写的回答都照常显示，不会变成灰色的过程行。",
+        "zh-TW": "助手寫完回答後順手記一筆、或者回答寫到一半連線斷了，之前寫的回答都照常顯示，不會變成灰色的過程行。",
+        "ja": "返事のあとでメモを残したときや、途中で接続が切れたときも、それまでの返事はそのまま表示され、灰色の途中経過になりません。",
+        "en": "If the assistant saves a note after answering, or the connection drops mid-answer, what it already wrote stays as a normal answer instead of turning into a grey progress line."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "提醒可以交给助手自己办",
+        "zh-TW": "提醒可以交給助手自己辦",
+        "ja": "リマインダーを助手自身の仕事にできる",
+        "en": "Reminders can be jobs for the assistant itself"
+      },
+      "detail": {
+        "zh-CN": "设提醒时分得清是提醒你，还是到点叫助手自己去做；后一种到点不打扰你，助手直接开工。",
+        "zh-TW": "設提醒時分得清是提醒你，還是到點叫助手自己去做；後一種到點不打擾你，助手直接開工。",
+        "ja": "リマインダーは「あなたに知らせる」か「時間になったら助手が自分でやる」かを分けて登録できます。後者は時間になってもあなたを呼ばず、助手がそのまま取りかかります。",
+        "en": "A reminder now says who acts: you get a banner, or the assistant is woken to do the job itself without bothering you."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "同一件事被你纠正几次，就会变成硬规矩",
+        "zh-TW": "同一件事被你糾正幾次，就會變成硬規矩",
+        "ja": "同じことを何度か直されると、守らないと止まる規則になる",
+        "en": "A rule you keep correcting becomes a hard rule"
+      },
+      "detail": {
+        "zh-CN": "第二次纠正后，助手做那件事前会先看到这条规矩；还犯第三次，系统就在它动手那一刻直接拦下。拦错了可以让助手撤掉。",
+        "zh-TW": "第二次糾正後，助手做那件事前會先看到這條規矩；還犯第三次，系統就在它動手那一刻直接攔下。攔錯了可以讓助手撤掉。",
+        "ja": "二回目の訂正からは、その作業の直前に規則が助手に示されます。三回目も間違えると、手を動かした瞬間にシステムが止めます。誤って止めた場合は助手に外してもらえます。",
+        "en": "After a second correction the assistant is shown the rule right before that action; a third time and the system stops the action outright. If it blocks something that was fine, ask the assistant to remove it."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "改了说法，旧的结论会退场",
+        "zh-TW": "改了說法，舊的結論會退場",
+        "ja": "決めごとを変えると、古い方は退く",
+        "en": "When something changes, the old version steps aside"
+      },
+      "detail": {
+        "zh-CN": "你改了某个口径或决定（比如截止时间、计算方法），助手记新的时会把旧的标成已取代，之后查到旧的也会注明，不再新旧混用。",
+        "zh-TW": "你改了某個口徑或決定（比如截止時間、計算方法），助手記新的時會把舊的標成已取代，之後查到舊的也會註明，不再新舊混用。",
+        "ja": "締め切りや計算方法などの決めごとを変えると、助手は新しい方を記録するときに古い方を「置き換え済み」にします。以後、古い方が出てきてもそう注記され、新旧が混ざりません。",
+        "en": "When you change a definition or decision (a deadline, a way of counting), the assistant marks the old one as replaced when it records the new one, so the two no longer get mixed up."
+      }
+    }
+  ],
+  "1.2.7": [
+    {
+      "title": {
+        "zh-CN": "读到超大内容时对话不再卡死",
+        "zh-TW": "讀到超大內容時對話不再卡死",
+        "ja": "巨大な内容を読んでも会話が止まらない",
+        "en": "Huge search results no longer jam the conversation"
+      },
+      "detail": {
+        "zh-CN": "助手搜索文件时会跳过 .gitignore 里忽略的目录和二进制文件，结果太长会截短并注明；万一整段对话超出模型上限，发出前先自动截短最长的内容，不再连续报 400、只能重启。",
+        "zh-TW": "助手搜尋檔案時會跳過 .gitignore 裡忽略的目錄和二進位檔，結果太長會截短並註明；萬一整段對話超出模型上限，送出前先自動截短最長的內容，不再連續報 400、只能重啟。",
+        "ja": "助手がファイルを検索するとき、.gitignore で除外されたフォルダとバイナリファイルを飛ばし、長すぎる結果は短くして注記します。会話全体がモデルの上限を超えそうなときは、送る前に一番長い部分を自動で短くするので、400 エラーが続いて再起動するしかない状態になりません。",
+        "en": "File search now skips folders ignored by .gitignore and binary files, and trims very long results with a note. If a conversation would exceed the model's limit, the longest content is trimmed before sending, so you no longer get repeated 400 errors that only a restart could clear."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "Windows 安装时能关掉还开着的旧版",
+        "zh-TW": "Windows 安裝時能關掉還開著的舊版",
+        "ja": "Windows で開いたままの旧版を閉じてからインストール",
+        "en": "Windows installer closes the running old version"
+      },
+      "detail": {
+        "zh-CN": "安装程序会连同子进程一起结束旧版；实在关不掉时，会用中文一步步说明怎么在任务管理器里结束，或重启后再装。",
+        "zh-TW": "安裝程式會連同子程序一起結束舊版；實在關不掉時，會一步步說明怎麼在工作管理員裡結束，或重新開機後再裝。",
+        "ja": "インストーラーは旧版を子プロセスごと終了します。どうしても閉じられないときは、タスクマネージャーでの終了方法か、再起動してから入れ直す手順を案内します。",
+        "en": "The installer now ends the old version together with its child processes; if it still can't, it explains step by step how to end it in Task Manager or to restart and install again."
+      }
+    }
   ]
 }

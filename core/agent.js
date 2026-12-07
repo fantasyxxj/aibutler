@@ -61,8 +61,9 @@ class Butler {
     // 凭据仓库里认领哪一条(registry.credentialId)。空 = 跟默认那条走 ——
     // 老人格没有这个字段, 空着照常能起, 这是"多把 key"不惊动存量的关键。
     this.credentialId = opts.credentialId || '';
-    // 走 key 时用哪个 SDK(registry.sdk): 'claude-code' | 'butler' | '' = 装了 Claude Code 就用它。订阅恒走 claude-code。建流时由 resolveSdkKind 定
-    this.sdk = require('./agent/util').isSdkKind(opts.sdk) ? opts.sdk : '';
+    // 思考开关 { mode: 'on'|'off', style }(只 Butler 引擎认): 空 = 跟随服务端默认。style 是界面实测出来的写法, 见 agent-sdk providers/thinking.ts
+    this.thinking = normThinking(opts.thinking);
+    // 引擎不存在人格上: 建流时 resolveSdkKind 按接入方式定 —— 走 key 一律 butler, 订阅走 claude-code
     this.sdkKind = null;   // 当前这条流实际用的那个
     // 宿主直接给的网关 { base_url, token }。行业版由服务端随配置下发, 优先于本机凭据仓库。
     // 与 accessMode/preferredModel 同命: env 在 spawn 那刻定死, 换了要下一轮会话才生效。
@@ -85,7 +86,8 @@ class Butler {
       } catch (e) { console.error(`[migrate] ${this.name} 迁移失败(不挡启动):`, e && e.message); }
     }
     // 人格原生图记忆(遗忘曲线+图扩散), 每人格一张图
-    this.memory = new MemoryGraphV2(this.memoryDir);
+    // opts.memoryStore: 宿主换存储层用(企业版落 PostgreSQL), 个人版/行业版不传, 照旧本地 SQLite
+    this.memory = new MemoryGraphV2(this.memoryDir, { store: opts.memoryStore });
     this.memory.actor = this.name;   // 修订历史要记是谁改的
     // 红线动作侧守卫。
     this.redlineGuard = new RedlineGuard(this.memory);
@@ -271,13 +273,25 @@ class Butler {
   _extraMcpServers() { return {}; }
   _extraWakeParts(_slot) { return []; }           // slot: 'atEnd'
   // 排在 core 三个守卫之前 —— 行业版的源码闸是分发版的硬边界, 拦下就不必再算后面的。
-  _extraPreToolUseHooks() { return []; }
+  // 动作口的规矩由谁提供(core/rule-registry.js actionHooks 按 main/rule_registry.json 表序取):
+  // 返回 { 规矩 id: () => PreToolUse 钩子 | null }。子类加自己那几道闸就扩这张表, 不改顺序 —— 顺序只在登记表里。
+  _ruleProviders() {
+    return {
+      self_lock: () => (this.selfGuard ? this.selfGuard.hook : null),
+      escape_cjk: () => require('./escape-guard').hook(this),   // 中日文写成 \u 转义 → 打回重写
+      redline_action: () => (this.redlineGuard.enabled ? this.redlineGuard.hook() : null),
+      query_first: () => (this.queryFirstGuard ? this.queryFirstGuard.hook() : null),
+      index_hint: () => (this.indexGuard.enabled ? this.indexGuard.hook() : null),
+    };
+  }
   // core 自带里这一版不要的(裸名, 不带 mcp__butler__ 前缀)。
   // 🔴 只用来解「同名但**确实是两回事**」。拿它去挡「同一功能的两份复制品」等于把分叉焊死 ——
   // 那种情况该做的是让 core 那份接上这一版的数据源, 然后把副本删掉。
   // (2026-08-24 起这里是空的: 曾经唯一的用例 send_line 已经不存在 —— 发 LINE 是 bus 上的
   //  一个 command, 不是一个工具。)
   _droppedCoreTools() { return []; }
+  // core 自带里这一版要常驻(不走 ToolSearch)的(裸名)。默认空 = 只有记忆四件常驻。
+  _alwaysLoadedCoreTools() { return []; }
 
   // 自言自语的那几轮(沉淀/唤醒补注入)不该出现在屏幕上 —— 它们是机器对自己说的话,
   // 用户看到的是一段没头没尾的独白, 而"nothing to save"这类协议口令更是彻底的噪音。
@@ -342,6 +356,15 @@ class Butler {
     return true;
   }
 
+
+  // 运行时换思考开关: 存下来(下次建流带上), 流在跑就当场递给引擎, 下一次请求模型起生效、不打断。
+  // cc 引擎没有这个口子 —— 界面对 cc 引擎本来就不露开关, 这里只是不报错。
+  async setThinking(t) {
+    this.thinking = normThinking(t);
+    if (!this._q || typeof this._q.setThinking !== 'function') return { applied: false, reason: 'no_stream' };
+    try { await this._q.setThinking(this.thinking); } catch (e) { return { applied: false, reason: String((e && e.message) || e) }; }
+    return { applied: true, thinking: this.thinking };
+  }
 
   // 运行时切模型 —— 不必关标签重开, 下一轮就用新模型。
   // SDK 的 setModel 只在 streaming input 模式可用(sdk.d.ts: "Change the model used for
@@ -443,11 +466,18 @@ mixin(Butler,
   require('./agent/tasks'),
   require('./agent/wake'),
   require('./agent/compact'),
+  require('./agent/widget-lesson'),
 );
 
 // 判 <memoryDir>/ctx_last.json 是否可注入 · v0.0.23 唐伯虎 2 审后抽 (main.js 冷启动 hook 就近调用, 单元测试友好, 未来其他地方也可复用)。
 // 三态: 无文件/parse 失败/无 turns 都返 false · consumed_at 已打戳 → false · 超 48h stale → false · 其它 → true.
 // 只判读, 不做副作用 (打戳仍在 buildWakePayload 消费瞬间完成, 保持单点)。
+// 人格配置里的思考开关 → 引擎认的形状; mode 不是 on/off 一律当没设(跟随服务端默认)
+function normThinking(t) {
+  if (!t || (t.mode !== 'on' && t.mode !== 'off')) return null;
+  return { mode: t.mode, ...(t.style ? { style: t.style } : {}) };
+}
+
 function hasUnconsumedCtxLast(memoryDir) {
   try {
     const ctxPath = path.join(memoryDir, 'ctx_last.json');

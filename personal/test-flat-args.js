@@ -22,6 +22,7 @@ const t = (name, ok, extra = '') => { if (ok) { pass++; console.log(`  ✅ ${nam
   t('旧 args 照收', JSON.stringify(gather({ op: 'x', args: { id: 3 } }, ['op'])) === '{"id":3}');
   t('顶层同名压过 args', gather({ op: 'x', args: { id: 3 }, id: 4 }, ['op']).id === 4);
   t('params 文本按行拆成键值, 只在第一个 = 处切', JSON.stringify(parseParams('name=鶏の唐揚げ\nprice=680\nq=a=b')) === '{"name":"鶏の唐揚げ","price":"680","q":"a=b"}');
+  t('字面の \\n 二文字も行の区切り(説明の例を写した時)', JSON.stringify(parseParams('name=枝豆\\nprice=400')) === '{"name":"枝豆","price":"400"}');
   t('params 整段 JSON 也收', parseParams('{"price":680}').price === 680);
   t('params 并进参数, 顶层同名压过它', JSON.stringify(gather({ id: 'm', params: 'name=x\nprice=1', price: 2 }, ['id'])) === '{"name":"x","price":2}');
 
@@ -57,7 +58,7 @@ const t = (name, ok, extra = '') => { if (ok) { pass++; console.log(`  ✅ ${nam
   const has = (n, keys) => keys.every((k) => props(n).includes(k));
   t('bus_admin 声明了 to_agent / text / name', has('bus_admin', ['op', 'to_agent', 'text', 'name']), props('bus_admin').join(','));
   t('task 声明了 subject / id / status', has('task', ['op', 'subject', 'id', 'status']));
-  t('reminder 声明了 text / at / cron / id', has('reminder', ['op', 'text', 'at', 'cron', 'id']));
+  t('reminder 声明了 who / text / at / cron / id', has('reminder', ['op', 'who', 'text', 'at', 'cron', 'id']));
   t('memory_admin 声明了 id / winner / loser', has('memory_admin', ['op', 'id', 'winner', 'loser']));
   t('persona_admin 声明了 field / value', has('persona_admin', ['op', 'field', 'value']));
   t('bus_exec 声明了 method / path / params', has('bus_exec', ['command', 'method', 'path', 'params']));
@@ -80,10 +81,17 @@ const t = (name, ok, extra = '') => { if (ok) { pass++; console.log(`  ✅ ${nam
   t('task 平铺', (await call('task', { op: 'list' })).includes('予約を確認する'));
   const tbl = await call('task', { op: 'update' });
   t('task 缺参数回的写法是平铺的', tbl.includes('id=…') && !tbl.includes('args='), tbl.split('\n')[0]);
-  const rem = await call('reminder', { op: 'create', text: '复习日语', at: '2099-01-01 09:00' });
+  const rem = await call('reminder', { op: 'create', who: 'owner', text: '复习日语', at: '2099-01-01 09:00' });
   t('reminder 平铺', /#\d/.test(rem) || rem.includes('✅'), rem.split('\n')[0]);
   const ma = await call('memory_admin', { op: 'arbitrate' });
   t('memory_admin 缺参数回的写法是平铺的', ma.includes('memory_admin(op="arbitrate", ') && !ma.includes('args='), ma.split('\n').pop().trim());
+  // undo 是开关: 填说明文字不许把刚判的取代撤掉(老黄管家 11-27 实撞), 说明文字当理由收
+  b.memory.upsert({ slug: 'reference_arb_old', type: 'reference', claim: '旧结论: 周一开会', keywords: 'arb test' });
+  b.memory.upsert({ slug: 'reference_arb_new', type: 'reference', claim: '新结论: 周二开会', keywords: 'arb test', links: ['reference_arb_old'] });
+  const arb1 = await call('memory_admin', { op: 'arbitrate', winner: 'reference_arb_new', loser: 'reference_arb_old', undo: '旧的改期了' });
+  t('arbitrate 的 undo 填说明文字 = 照判, 文字当理由', arb1.includes('supersedes') && arb1.includes('旧的改期了'), arb1.split('\n')[0]);
+  const arb2 = await call('memory_admin', { op: 'arbitrate', winner: 'reference_arb_new', loser: 'reference_arb_old', undo: true });
+  t('arbitrate 的 undo=true 才撤销', arb2.includes('undone'), arb2.split('\n')[0]);
   const pa = await call('persona_admin', { op: 'tune', field: 'nope', value: 1 });
   t('persona_admin 平铺参数到达执行处', pa.includes('Invalid field: nope'), pa.split('\n')[0]);
 

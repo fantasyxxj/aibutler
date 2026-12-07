@@ -88,7 +88,7 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
     return b;
   };
   for (const reply of ['已沉淀', 'nothing to save']) {
-    const b = mk(async () => reply);
+    const b = mk(async () => { b._apiSteps = (b._apiSteps || 0) + 1; return reply; });
     const r = await b.doClearWithSediment('关闭人格', 60000, { skipWake: true, keepContextOnSedimentFail: true });
     ok(r.sediment && r.sediment.ran === true && r.sediment.ok === true,
        `回「${reply}」、图没涨 → 判成功(更新已有节点时节点数本来就不涨)`);
@@ -108,14 +108,49 @@ console.log('\n[2.56] 🔴 清空前要等它真的闲下来, 不能 askOnce 一
   // 那一轮的 result 立刻解开了沉淀的等待, 真正的沉淀在后面那轮才做 —— 这时清空就掐掉了它。
   const b = mkAgent();
   b.sessionId = 's'; b._q = {};
-  let busy = true, clearedWhileBusy = null;
+  // 12-01 起 doClearWithSediment 先等在跑的回合收尾(见 [2.59]), 这里模拟的是存档轮自己: 提交后忙 500ms
+  let busy = false, clearedWhileBusy = null;
   b.memory = { hot: () => [] };
   b.isRunning = () => busy;
-  b.askOnce = async () => { setTimeout(() => { busy = false; }, 500); return '已沉淀'; };
+  b.askOnce = async () => { busy = true; b._apiSteps = 1; setTimeout(() => { busy = false; }, 500); return '已沉淀'; };
   b.clear = async () => { clearedWhileBusy = busy; return { ok: true, reason: 'x', droppedUsrMsgs: 0 }; };
   b._captureRecentTurns = () => {};
   await b.doClearWithSediment('退出 butler', 60000, { skipWake: true, keepContextOnSedimentFail: true });
   ok(clearedWhileBusy === false, '等它闲下来才清空(不等就会掐掉还在写的那一轮)');
+}
+
+console.log('\n[2.59] 🔴 点退出时撞上在跑的回合: 先等它收尾再单独存档; 存档轮零调用判失败(老黄管家 12-01 丢草稿)');
+{
+  // 不等就提交, 存档那句会作为插话并进正在跑的那一轮, 那一轮的 result 解开存档的等待 ——
+  // 存档轮其实没跑(零次模型调用), 却被判成功, 清空退出, 草稿就没了。
+  const mk = ({ runningMs, steps = 1 }) => {
+    const b = mkAgent();
+    b.sessionId = 's'; b._q = {};
+    b.memory = { hot: () => [] };
+    const t0 = Date.now(); let askedAt = 0;
+    b.isRunning = () => Date.now() - t0 < runningMs;
+    b.askOnce = async () => { askedAt = Date.now() - t0; b._apiSteps = (b._apiSteps || 0) + steps; return '已沉淀'; };
+    b.clear = async () => { b._cleared = true; return { ok: true, reason: 'x', droppedUsrMsgs: 0 }; };
+    b._captureRecentTurns = () => {};
+    b.askedAt = () => askedAt;
+    return b;
+  };
+  const a = mk({ runningMs: 600 });
+  const r1 = await a.doClearWithSediment('退出 butler', 60000, { skipWake: true, keepContextOnSedimentFail: true, hardCapMs: 5000 });
+  ok(a.askedAt() >= 550, `在跑的那轮收尾后才提交存档(提交于 ${a.askedAt()}ms, 那轮跑到 600ms)`);
+  ok(r1.sediment.ok === true && r1.sediment.waitedMs >= 550 && r1.sediment.waitGaveUp === false && r1.sediment.apiSteps === 1,
+     `结果里带等待记录与存档轮调用数 (${JSON.stringify({ w: r1.sediment.waitedMs, g: r1.sediment.waitGaveUp, s: r1.sediment.apiSteps })})`);
+
+  const z = mk({ runningMs: 0, steps: 0 });
+  const r2 = await z.doClearWithSediment('退出 butler', 60000, { skipWake: true, keepContextOnSedimentFail: true });
+  ok(r2.sediment.ok === false && /没调用过模型/.test(r2.sediment.error), '存档轮零次模型调用 → 判失败');
+  ok(r2.keptContext === true && z._cleared !== true, '  …且没清空, 草稿还在上下文里');
+
+  const stuck = mk({ runningMs: 1e9 });
+  stuck._lastOutputAt = Date.now();
+  const r3 = await stuck.doClearWithSediment('退出 butler', 60000, { skipWake: true, keepContextOnSedimentFail: true, hardCapMs: 5000, idleKillMs: 400 });
+  ok(stuck.askedAt() === 0 && r3.sediment.ok === false && r3.sediment.waitGaveUp === true, '在跑的那轮停手不收尾 → 放弃等待, 不提交存档、判失败');
+  ok(r3.keptContext === true, '  …上下文留着');
 }
 
 console.log('\n[2.57] 🔴 还在干活就不许判死 —— 只有停止活动了才认超时');
@@ -125,12 +160,13 @@ console.log('\n[2.57] 🔴 还在干活就不许判死 —— 只有停止活动
   const mk = ({ busyMs, replyAtMs }) => {
     const b = mkAgent();
     b.sessionId = 's'; b._q = {};
-    let n = 1; const t0 = Date.now();
+    let n = 1; let t0 = 0;   // 从提交存档那刻起算(提交前没有在跑的回合)
     b.memory = { hot: () => Array.from({ length: n }, (_, i) => ({ id: i })) };
-    b.isRunning = () => Date.now() - t0 < busyMs;
+    b.isRunning = () => t0 > 0 && Date.now() - t0 < busyMs;
     b.askOnce = () => new Promise((res) => {
+      t0 = Date.now();
       if (replyAtMs === null) return;                       // 永远不回 = 卡住
-      setTimeout(() => { n += 1; res('已沉淀'); }, replyAtMs);
+      setTimeout(() => { n += 1; b._apiSteps = (b._apiSteps || 0) + 1; res('已沉淀'); }, replyAtMs);
     });
     b.clear = async () => ({ ok: true, reason: 'x', droppedUsrMsgs: 0 });
     b._captureRecentTurns = () => {};
@@ -163,12 +199,14 @@ console.log('\n[2.58] 🔴 首字之后要另起一段计时 —— 一段式上
     b.sessionId = 's'; b._q = {};
     let n = 1;
     b.memory = { hot: () => Array.from({ length: n }, (_, i) => ({ id: i })) };
-    b.isRunning = () => true;   // 真实现场就是这样: 干等首字期间 isRunning() 一直为真, deadline 一次都不触发
+    let asked = false;
+    b.isRunning = () => asked;   // 真实现场就是这样: 提交后干等首字期间 isRunning() 一直为真, deadline 一次都不触发
     b.askOnce = () => {
+      asked = true;
       const p = new Promise((res) => {
         if (firstAtMs !== null) setTimeout(() => { b._firstOutputAt = Date.now(); b._lastOutputAt = Date.now(); }, firstAtMs);
         if (workTillMs) { const iv = setInterval(() => { b._lastOutputAt = Date.now(); }, 100); setTimeout(() => clearInterval(iv), workTillMs); }
-        if (replyAtMs !== null) setTimeout(() => { n += 1; res('已沉淀'); }, replyAtMs);
+        if (replyAtMs !== null) setTimeout(() => { n += 1; b._apiSteps = (b._apiSteps || 0) + 1; res('已沉淀'); }, replyAtMs);
       });
       return p;
     };

@@ -1,4 +1,4 @@
-// query({ prompt, options }) → Query: 一个 async iterator, 外加 interrupt() / getContextUsage()。
+// query({ prompt, options }) → Query: 一个 async iterator, 外加 interrupt() / getContextUsage() / setThinking()。
 // 与 Claude Agent SDK 一样是长连接: prompt 是持续推消息的 async iterable, 一条(或攒着的几条)
 // 消息跑完一轮发一个 result, 然后等下一条; prompt 结束或 abortController 中止才退出。
 
@@ -69,6 +69,12 @@ export class Query implements AsyncIterableIterator<any> {
     const done = this.turnDone;
     this.turnAc.abort();
     if (done) await done;
+  }
+
+  // 换思考开关(人格设置 / 顶栏勾选): 不打断, 下一次请求模型起生效; 传 null 回到服务端默认
+  async setThinking(t: any): Promise<void> {
+    await this.ready;
+    this.s.setThinking(t);
   }
 
   async getContextUsage(): Promise<any> {

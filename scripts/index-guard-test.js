@@ -124,6 +124,27 @@ console.log('\n=== T4: 只附一眼, 绝不拦人 ===');
   fs.utimesSync(path.join(dir, 'hooks.json'), new Date(), new Date(Date.now() + 1000));
   t('改完 hooks.json 不用重启', (gReload.decide('Bash', { command: 'versionone' }) || '').includes('reference_db_env_list'));
 
+  console.log('\n=== T8: 查空的钩子不挡后面的(11-27 老黄管家) ===');
+  writeMine([
+    { key: 'wide_dud', trigger: 'Bash:.*', query: 'zzq nothing matches this zzq' },
+    { key: 'db_after', trigger: 'Bash:\\bpsql\\b', query: 'database connection environment credentials' },
+  ]);
+  fs.utimesSync(path.join(dir, 'hooks.json'), new Date(), new Date(Date.now() + 2000));
+  const gDud = new IndexGuard(g, { cfg, log: quiet, memoryDir: dir });
+  t('排前面的宽钩子查空 → 名额让给后面查得到的', (gDud.decide('Bash', { command: 'psql -h db01' }) || '').includes('reference_db_env_list'));
+  gDud.resetTurn();
+  t('全都查空 → 照旧一个字不说', gDud.decide('Bash', { command: 'ls -la' }) === null);
+
+  console.log('\n=== T9: Windows 路径按 / 写触发词就能命中 ===');
+  writeMine([{ key: 'win_path', trigger: 'Write:backtest/exp_', query: 'deploy script one-click server' }]);
+  fs.utimesSync(path.join(dir, 'hooks.json'), new Date(), new Date(Date.now() + 3000));
+  const gWin = new IndexGuard(g, { cfg, log: quiet, memoryDir: dir });
+  t('E:\\Agent\\backtest\\exp_1.py 命中 backtest/exp_', (gWin.decide('Write', { file_path: 'E:\\Agent\\backtest\\exp_1.py', content: 'x' }) || '').includes('reference_deploy_script'));
+  writeMine([{ key: 'win_old', trigger: 'Write:backtest[/\\\\]+exp_', query: 'deploy script one-click server' }]);
+  fs.utimesSync(path.join(dir, 'hooks.json'), new Date(), new Date(Date.now() + 4000));
+  const gOld = new IndexGuard(g, { cfg, log: quiet, memoryDir: dir });
+  t('老写法 [/\\\\]+ 照样命中', (gOld.decide('Write', { file_path: 'E:\\Agent\\backtest\\exp_1.py', content: 'x' }) || '').includes('reference_deploy_script'));
+
   fs.rmSync(path.join(dir, 'hooks.json'), { force: true });
   const gGone = new IndexGuard(g, { cfg, log: quiet, memoryDir: dir });
   t('没有 hooks.json → 只用出厂钩子, 不报错',

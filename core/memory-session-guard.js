@@ -18,7 +18,8 @@ const txt = (t) => ({ content: [{ type: 'text', text: t }] });
 
 // 命题行永远印在最前: 召回提示只给 slug("not shown — memory_section these"), 而自长节点大多正文为空 ——
 // 只回 "(x body is empty)" 时规矩本身一个字都没到模型眼前(10-11 行业版 G2: 召回命中「数值用输入框」却照样纯文字问)。
-const claimLine = (w) => (w.claim ? `claim: ${w.claim}\n` : '');
+// keywords 一并印出: 钩子和检索只看 title/claim/keywords, 人格自查「这条为什么查不到」时得能看见它(11-27 老黄管家没法核)。
+const claimLine = (w) => (w.claim ? `claim: ${w.claim}\n` : '') + (w.keywords ? `keywords: ${w.keywords}\n` : '');
 
 /** wholeBody: (node) => { slug, claim, content, hash, lang }; agent 允许 null(纯函数调用不走判重). */
 function sectionOne(agent, wholeBody, node, force) {

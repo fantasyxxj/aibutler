@@ -203,22 +203,25 @@ console.log('\n[keywords] 新建必须带 keywords —— 检索只看 title/cla
   const noKw = await up({ id: 'feedback_kw_missing', claim: '命题: 设定改了要连系统一起改', type: 'feedback' });
   ok(/keywords/.test(noKw) && !g.resolve('feedback_kw_missing'), '🔴 新建不带 keywords → 退回写法要求, 一个字都没落库');
   ok(/next time this applies/.test(noKw), '退回文案说清了该写什么(下次会怎么说, 不是这次的例子)');
-  const blank = await up({ id: 'feedback_kw_missing', claim: '命题: 设定改了要连系统一起改', keywords: '   ' });
+  const blank = await up({ id: 'feedback_kw_missing', type: 'feedback', claim: '命题: 设定改了要连系统一起改', keywords: '   ' });
   ok(!g.resolve('feedback_kw_missing'), '只有空格也算没填');
-  const noLink = await up({ id: 'feedback_kw_missing', claim: '命题: 设定改了要连系统一起改', keywords: '改设定 营业时间 定休日 价格 调整' });
+  const noLink = await up({ id: 'feedback_kw_missing', type: 'feedback', claim: '命题: 设定改了要连系统一起改', keywords: '改设定 营业时间 定休日 价格 调整' });
   ok(/links/.test(noLink) && !g.resolve('feedback_kw_missing'), '🔴 新建不带 links → 退回让它想清楚连到哪, 一个字都没落库');
   ok(/memory_query/.test(noLink) && /ask the person/.test(noLink) && !/pass `links="none"`/.test(noLink),
      '退回文案给了出路: 先查出相关节点再连, 不知道用在哪就问用户 —— 不再给 none 这个口子(作者 10-14)');
-  const fake = await up({ id: 'feedback_kw_missing', claim: '命题: 设定改了要连系统一起改', keywords: '改设定 营业时间', links: 'shop_rules_made_up' });
+  const fake = await up({ id: 'feedback_kw_missing', type: 'feedback', claim: '命题: 设定改了要连系统一起改', keywords: '改设定 营业时间', links: 'shop_rules_made_up' });
   ok(/None of these exist/.test(fake) && !g.resolve('feedback_kw_missing'), '🔴 links 全是编的名字 → 退回(否则静默丢掉, 照样零连线)');
-  const withKw = await up({ id: 'feedback_kw_missing', claim: '命题: 设定改了要连系统一起改', keywords: '改设定 营业时间 定休日 价格 调整', links: 'reference_gate' });
+  const noType = await up({ id: 'project_score_1205', claim: '命题: 12/5 敬语 8 题对 4 题', keywords: '敬语 成绩 keigo score', links: 'reference_gate' });
+  ok(/`type` is empty/.test(noType) && /next week/.test(noType) && !g.resolve('project_score_1205'),
+    '🔴 新建不带 type → 退回按「下周还成立吗」选一次, 一个字都没落库(12-05 老师: 省了 type 就按前缀推成 user)');
+  const withKw = await up({ id: 'feedback_kw_missing', type: 'feedback', claim: '命题: 设定改了要连系统一起改', keywords: '改设定 营业时间 定休日 价格 调整', links: 'reference_gate' });
   ok(/saved to memory/.test(withKw) && !!g.resolve('feedback_kw_missing'), '带了 keywords 和 links → 正常新建');
   const nb = g.store.db.all('select count(*) c from edges where src=? or dst=?', [g.resolve('feedback_kw_missing'), g.resolve('feedback_kw_missing')])[0].c;
   ok(nb > 0, 'links 真的连成了边');
-  const alone = await up({ id: 'feedback_kw_alone', claim: '命题: 孤立的一条', keywords: '孤立 测试', links: 'none' });
+  const alone = await up({ id: 'feedback_kw_alone', type: 'feedback', claim: '命题: 孤立的一条', keywords: '孤立 测试', links: 'none' });
   ok(/saved to memory/.test(alone) && !!g.resolve('feedback_kw_alone'), 'links="none" 放行(真孤立的不卡死)');
   ok(!g.resolve('none'), '「none」不会被当成一个节点名去连');
-  const noted = await up({ id: 'feedback_kw_noted', claim: '命题: 设定改了要连系统一起改', keywords: '改设定 定休日', links: 'none',
+  const noted = await up({ id: 'feedback_kw_noted', type: 'feedback', claim: '命题: 设定改了要连系统一起改', keywords: '改设定 定休日', links: 'none',
     body: '设定改了要连系统一起改' });
   ok(/📌/.test(noted) && /not for the person you are talking to/.test(noted.split('📌')[0]),
     '🔴 附带 📌 提示时先声明「只给你看, 别跟对方提」(店小二曾把它当店主的话回了)');

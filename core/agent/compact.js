@@ -53,6 +53,21 @@ class CompactMixin {
     }
   }
 
+  // 存档前先等在跑的那一轮收尾。🔴 不等就提交的话, 存档那句会作为插话并进正在跑的那一轮(submit 是软插话),
+  // 那一轮的 result 就把存档的等待解开 —— 存档轮其实没跑, 却被判成功, 接着清空(老黄管家 12-01 丢草稿)。
+  // 只要它还在产出就接着等; 停手超过 idleKillMs 或总时长到 maxMs 才放弃。返回 { waitedMs, gaveUp }。
+  async _waitTurnEnd(maxMs, idleKillMs = 0, onAlive) {
+    const t0 = Date.now();
+    while (this.isRunning()) {
+      const waited = Date.now() - t0;
+      const quietFor = Date.now() - Math.max(this._lastOutputAt || 0, t0);
+      if (waited >= maxMs || (idleKillMs && quietFor >= idleKillMs)) return { waitedMs: waited, gaveUp: true };
+      if (onAlive) { try { onAlive({ waited, lastOutputAt: this._lastOutputAt, running: true, tool: this._lastToolName || '', memWrites: this._turnMemoryWrites || 0, waitingTurn: true }); } catch (_) {} }
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    return { waitedMs: Date.now() - t0, gaveUp: false };
+  }
+
   // 带"活体检测"的等待。
   // 🔴 作者 2026-08-25:「如果真在干活, 不能强制啊, 要是死了才能强制吧」。
   // askOnce 自带的 deadline 是到点就 reject —— 它分不清「卡死了」和「正在认真干活」,
@@ -148,7 +163,16 @@ class CompactMixin {
       if (this.sessionId && this._q) {
         sediment.ran = true;
         let reply = '';
-        try {
+        // ⓪ 撞上在跑的回合: 先等它收尾, 存档单独成一轮。等不到就不提交、判失败(上下文按调用方要求留着)。
+        if (this.isRunning()) {
+          console.log(`[clearSediment] ${this.name} 有一轮正在跑 → 等它收尾再单独提交存档`);
+          const w = await this._waitTurnEnd(opts.hardCapMs || deadlineMs, opts.idleKillMs || 0, opts.onAlive);
+          sediment.waitedMs = w.waitedMs; sediment.waitGaveUp = w.gaveUp;
+          console.log(`[clearSediment] ${this.name} ${w.gaveUp ? '放弃等待' : '已收尾'} · 等了 ${Math.round(w.waitedMs / 1000)}s`);
+          if (w.gaveUp) { sediment.ok = false; sediment.error = `在跑的那一轮 ${Math.round(w.waitedMs / 1000)}s 没收尾, 存档没提交`; }
+        }
+        const steps0 = this._apiSteps || 0;
+        if (sediment.ok) try {
           // 沉淀是机器对自己说话, 界面不该看见 —— 尤其是约定好的 "nothing to save"
           // 那句口令, 它是给代码读的协议不是给人读的文案(所以也不该翻译成各国语言)。
           // 🔴 静音靠 askOpts 里的 `_mute`, 它只静**这一次提交自己那一轮**(见 agent.js 那段):
@@ -161,6 +185,13 @@ class CompactMixin {
           sediment.ok = false;
           sediment.error = String((e && e.message) || e);
           console.error(`[clearSediment] ${this.name} 沉淀超时/失败: ${sediment.error}`);
+        }
+        // 存档轮必须真调过模型: 零次调用 = 那句存档没被单独处理过(被并进别的回合或被吞), 判失败
+        sediment.apiSteps = (this._apiSteps || 0) - steps0;
+        if (sediment.ok && sediment.apiSteps <= 0) {
+          sediment.ok = false;
+          sediment.error = '存档那一轮没调用过模型 —— 存档没有真正发生';
+          console.error(`[clearSediment] ${this.name} ${sediment.error}`);
         }
         if (sediment.ok) {
           // 🔴 必须等它**真的闲下来**再清空。askOnce 是被"下一个 result"解开的, 它分不清

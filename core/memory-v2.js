@@ -40,9 +40,11 @@ function mixin(target, ...fragments) {
 }
 
 class MemoryGraphV2 {
-  constructor(memoryDir) {
+  // opts.store: 宿主可递进一个现成的存储(须与 MemoryStoreV2 同接口、同步调用)。不给就照旧在
+  // memoryDir 下开 SQLite。企业版用它换成「内存工作库 + PostgreSQL 落盘」(enterprise/server/lib/pg-memory-store.js)。
+  constructor(memoryDir, opts = {}) {
     this.dir = memoryDir;
-    this.store = new MemoryStoreV2(memoryDir);
+    this.store = opts.store || new MemoryStoreV2(memoryDir);
     this._embed = null;
     this._queryVec = null;
     this._idx = null;
@@ -82,6 +84,8 @@ mixin(MemoryGraphV2,
   require('./memory-v2/pinned'),
   require('./memory-v2/write'),
   require('./memory-v2/doctor'),
+  require('./memory-v2/cheatsheets'),
+  require('./memory-v2/aspect-recall'),
 );
 
 // 🔴 这几个档位值是【模块加载时的快照】, 与拆包前一致 —— 拆包前它们是 let, reloadTuning()

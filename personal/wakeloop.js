@@ -26,7 +26,7 @@ const CURSOR_FILE = path.join(HOME, '.wakeloop-cursor.json');
 
 // 人格的 TG 绑定(tg.json: {chat_ids:[...], self_mention:"@xxx_bot", title, messages_file?}); 无则不收 TG。
 function loadTg() {
-  for (const p of [path.join(HOME, 'tg.json'), path.join(HOME, '.claude/memory/tg.json')]) {
+  for (const p of [path.join(HOME, 'tg.json'), path.join(HOME, '.memory/tg.json'), path.join(HOME, '.claude/memory/tg.json')]) {
     try { if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (_) {}
   }
   return null;

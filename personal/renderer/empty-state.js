@@ -23,7 +23,7 @@
       modelLabel: '模型', modelInherit: '跟随默认(推荐)',
       modelCustom: '其它(手填)', modelPh: '模型 id', modelLoading: '正在拉清单…', needModel: '用 API Key 要选一个模型。',
       srcLive: '{n} 个 · 刚从 {from} 拉到', srcBuiltin: '{n} 个 · 内置清单',
-      adv: '高级', engineLabel: '引擎', dirLabel: '人格资料放在', pick: '换个位置',
+      adv: '高级', dirLabel: '人格资料放在', pick: '换个位置',
       hintTakeover: '这个目录里已经有人格资料了 —— 创建就是把它接过来接着用, 不会重新开始。',
       hintInstallRoot: '这个位置在程序的安装目录里, 不能放人格: 每次升级重装都会把它清空。换一个位置。',
       whyNow: '引擎和目录在人格出生那一刻就定了, 之后改要重开。',
@@ -39,7 +39,7 @@
       modelLabel: '模型', modelInherit: '跟隨預設(建議)',
       modelCustom: '其他(手填)', modelPh: '模型 id', modelLoading: '正在拉清單…', needModel: '用 API Key 要選一個模型。',
       srcLive: '{n} 個 · 剛從 {from} 拉到', srcBuiltin: '{n} 個 · 內建清單',
-      adv: '進階', engineLabel: '引擎', dirLabel: '人格資料放在', pick: '換個位置',
+      adv: '進階', dirLabel: '人格資料放在', pick: '換個位置',
       hintTakeover: '這個目錄裡已經有人格資料了 —— 建立就是把它接過來繼續用, 不會重新開始。',
       hintInstallRoot: '這個位置在程式的安裝目錄裡, 不能放人格: 每次升級重裝都會把它清空。換一個位置。',
       whyNow: '引擎和目錄在人格出生那一刻就定了, 之後改要重開。',
@@ -55,7 +55,7 @@
       modelLabel: 'モデル', modelInherit: '既定に従う(おすすめ)',
       modelCustom: 'その他(手入力)', modelPh: 'モデル id', modelLoading: 'リスト取得中…', needModel: 'API キーを使う場合はモデルを選んでください。',
       srcLive: '{n} 件 · {from} から取得', srcBuiltin: '{n} 件 · 内蔵リスト',
-      adv: '詳細設定', engineLabel: 'エンジン', dirLabel: '人格データの保存先', pick: '場所を変える',
+      adv: '詳細設定', dirLabel: '人格データの保存先', pick: '場所を変える',
       hintTakeover: 'このフォルダには既に人格データがあります —— 作成するとそれを引き継ぎます。最初からにはなりません。',
       hintInstallRoot: 'この場所はアプリのインストール先の中なので人格を置けません。アップデートのたびに消えます。別の場所を選んでください。',
       whyNow: 'エンジンと保存先は人格が生まれた時点で決まり、あとから変えるには開き直しが必要です。',
@@ -71,7 +71,7 @@
       modelLabel: 'Model', modelInherit: 'Default (recommended)',
       modelCustom: 'Other (type it)', modelPh: 'model id', modelLoading: 'fetching list…', needModel: 'With an API key you need to pick a model.',
       srcLive: '{n} · fetched from {from}', srcBuiltin: '{n} · built-in list',
-      adv: 'Advanced', engineLabel: 'Engine', dirLabel: 'Persona files go in', pick: 'Change location',
+      adv: 'Advanced', dirLabel: 'Persona files go in', pick: 'Change location',
       hintTakeover: 'This folder already holds persona data — creating takes it over and continues, not a fresh start.',
       hintInstallRoot: "This location is inside the app's install folder and gets wiped on every update. Pick another place.",
       whyNow: 'Engine and folder are fixed when the persona is born; changing them later needs a reopen.',
@@ -216,7 +216,6 @@
         <div class="es-note es-model-src"></div>
         </details>
         <details class="es-adv"><summary data-t="adv"></summary>
-          <div class="es-engine-wrap"><div class="es-field" data-t="engineLabel"></div><select class="es-sdk"></select></div>
           <div class="es-field" data-t="dirLabel"></div>
           <div class="es-row"><span class="es-path"></span><button class="es-pick" data-t="pick"></button></div>
           <div class="es-dir-note"></div>
@@ -350,13 +349,6 @@
       if (!chosen || (chosen === 'subscription' && !usable(chosen))) chosen = 'api';
       ov.querySelectorAll('.es-opt').forEach((o) => o.classList.toggle('on', o.dataset.acc === chosen));
       q('.es-next').disabled = !chosen || !usable(chosen);
-      // 引擎: 装了 Claude SDK 才有得选, 只在用 key 时出现(订阅固定走 Claude Code)
-      const engines = acc.cc ? ['butler', 'claude-code'] : ['butler'];
-      if (q('.es-sdk').dataset.list !== engines.join()) {
-        q('.es-sdk').dataset.list = engines.join();
-        q('.es-sdk').innerHTML = engines.map((k) => `<option value="${k}">${esc(S[k === 'butler' ? 'mgr_sdk_butler' : 'mgr_sdk_claude_code'] || k)}</option>`).join('');
-      }
-      q('.es-engine-wrap').style.display = 'none';   // 引擎跟着接入方式定死(作者 11-07)
       // 只在"接入方式/凭据"真的变了才重拉, 否则轮询会把下拉一直重置
       // 同一条 key 改了地址(比如补上少打的 h)也要重拉 —— 只认 id 的话会一直留着地址错时那份空清单
       const cur = acc.creds.find((c) => c.id === q('.es-cred').value) || {};
@@ -439,7 +431,6 @@
           name, avatar: avatar || undefined, homeDir: dir || undefined, isButler: true,
           accessMode: useApi() ? 'api' : 'subscription',
           credentialId: useApi() ? (q('.es-cred').value || undefined) : undefined,
-          sdk: useApi() ? 'butler' : undefined,
           model,
         });
         if (r && r.ok === false) throw new Error(r.error || '');

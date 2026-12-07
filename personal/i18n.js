@@ -249,10 +249,6 @@ const UI = {
     mgr_access: '接入方式',
     mgr_access_sub: '用订阅账号',
     mgr_access_api: '用系统设置里存的 key',
-    mgr_sdk: '引擎',
-    mgr_sdk_claude_code: 'Claude Code',
-    mgr_sdk_butler: 'Butler 引擎(多模型)',
-    mgr_sdk_sub_only: '用订阅时只能跑在 Claude Code 上',
     mgr_access_sub_locked: 'Claude 订阅还没开通: 要在系统设置 →「Claude 订阅」里开启并登录 Claude 才能用。不用订阅就选 API Key',
     mgr_access_hint: '这个人格的 AI 从哪儿来。系统设置里存的凭据只是存着, 在这儿选中哪条才用哪条。改完要重开这个人格才生效',
     mgr_cred_none: '系统设置里还没存凭据 —— 存一条才能选「用 key」',
@@ -616,10 +612,6 @@ const UI = {
     mgr_access: 'Access',
     mgr_access_sub: 'Use the subscription account',
     mgr_access_api: 'Use the key saved in system settings',
-    mgr_sdk: 'Engine',
-    mgr_sdk_claude_code: 'Claude Code',
-    mgr_sdk_butler: 'Butler engine (multi-model)',
-    mgr_sdk_sub_only: 'A subscription runs on Claude Code only',
     mgr_access_sub_locked: 'The Claude subscription is not set up yet: turn it on and log in to Claude under System settings → "Claude subscription". Otherwise choose API key',
     mgr_access_hint: 'Where this persona\'s AI comes from. Credentials in system settings are only stored — the one you pick here is the one it uses. Reopen this persona for a change to take effect',
     mgr_cred_none: 'No credentials stored in system settings yet — add one before picking “use a key”',
@@ -983,10 +975,6 @@ const UI = {
     mgr_access: '接続方法',
     mgr_access_sub: 'サブスクのアカウントを使う',
     mgr_access_api: 'システム設定に保存した key を使う',
-    mgr_sdk: 'エンジン',
-    mgr_sdk_claude_code: 'Claude Code',
-    mgr_sdk_butler: 'Butler エンジン(マルチモデル)',
-    mgr_sdk_sub_only: 'サブスクは Claude Code でのみ動きます',
     mgr_access_sub_locked: 'Claude サブスクはまだ使えません。システム設定の「Claude サブスクリプション」でオンにして Claude にログインしてください。使わない場合は API Key を選んでください',
     mgr_access_hint: 'この人格の AI をどこから取るか。システム設定の認証情報は保存してあるだけで、ここで選んだものが使われます。変更後はこの人格を開き直すと反映されます',
     mgr_cred_none: 'システム設定にまだ認証情報がありません —— 1 つ保存してから「key を使う」を選んでください',
@@ -1131,7 +1119,7 @@ const UI = {
     sys_saved_restart: '保存しました · アプリを再起動すると反映されます。それまでは元の設定のままです',
   },
 };
-UI['zh-TW'] = require('./i18n-zh-TW'); require('./i18n-quit')(UI); require('./i18n-search')(UI); require('./i18n-ccsdk')(UI); require('./i18n-theme')(UI); require('./i18n-modelswitch')(UI);   // 別ファイル(同じ理由: 500 行規則の行数門番)。quit/search は 4 言語ぶんを各ロケールに混ぜ込む
+UI['zh-TW'] = require('./i18n-zh-TW'); require('./i18n-quit')(UI); require('./i18n-search')(UI); require('./i18n-ccsdk')(UI); require('./i18n-theme')(UI); require('./i18n-modelswitch')(UI); require('./i18n-modellimits')(UI);   // 別ファイル(同じ理由: 500 行規則の行数門番)。quit/search は 4 言語ぶんを各ロケールに混ぜ込む
 
 const LANG_NAMES = { 'zh-CN': '简体中文', 'zh-TW': '繁體中文', en: 'English', ja: '日本語' };
 

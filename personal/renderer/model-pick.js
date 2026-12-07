@@ -49,11 +49,8 @@
     return r && r.ok ? r.model : '';
   }
 
-  // 引擎跟着接入方式定死(作者 11-07): 换了接入方式才跟着换, 只改别的不动老人格原来的引擎
-  const sdkFor = (p, access) => (access !== accessOf(p) ? (access === 'api' ? 'butler' : 'claude-code') : (p.sdk || 'claude-code'));
-
   // id 不在 label 里就补上 —— 手写清单的 label 只有中文描述, 走网关时 id 才是关键信息
   const label = (o) => (!o.id || String(o.label || '').includes(o.id) ? (o.label || o.id) : `${o.label || o.id} — ${o.id}`);
 
-  window.ModelPick = { load, peek, accessOf, lastModelFor, rememberModel, choose, probeDaily, sdkFor, label };
+  window.ModelPick = { load, peek, accessOf, lastModelFor, rememberModel, choose, probeDaily, label };
 })();

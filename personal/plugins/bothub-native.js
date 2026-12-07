@@ -26,7 +26,7 @@ function isSilentMsg(m) {
 }
 
 // —— 分级唤醒过滤 (v1 2026-07-17 只给 worker_ant; v2 2026-08-20 作者拍板对所有 endpoint 一视同仁) ——
-// silent: 只推 offset 不唤醒 (服务端未读游标不动, 下次真唤醒时无参拉 inbox 一起带出, 不丢)
+// silent: 不唤醒; 除心跳外照样落收件箱, 随下次唤醒一起交给人格 (2026-12-04 修: 原先不落盘只推游标, reply 件就此丢了)
 // immediate: 立即唤醒 — 仅 [P0- (狂人确认: P1 值班协议本义"记录不打扰", 同 wf 15min 再来才升 P0, 立即唤醒反违协议)
 // debounce: 其余全部 — 攒 10 分钟或 5 条 (先到为准) 合并成一次 submit
 // 兜底: 静默堆积且 6h 无任何唤醒 → 发一次扫尾唤醒
@@ -39,6 +39,12 @@ const WAKE_FILTER = {
   debounceMax: 5,
   sweepAfterMs: 6 * 3600 * 1000,
 };
+// 心跳: 静默件里唯一不落收件箱的 —— 一天几百条, 交给人格只是噪音
+function isHeartbeat(m) {
+  const kind = String((m.payload && m.payload.kind) || '').toLowerCase();
+  return kind === 'heartbeat' || isSilentMsg(m);
+}
+
 // 规则按序: 先静默 → 再立即 → 其余 debounce
 function classifyBusMsg(m) {
   const kind = String((m.payload && m.payload.kind) || '').toLowerCase();
@@ -167,7 +173,7 @@ class BothubNativeChannel {
   // 一批新消息落地: 先写进收件箱, 再推 offset+落盘, 再走分级唤醒。
   // 🔴 顺序不能反: 游标一推, 服务端就不会再给这批; 收件箱写失败就抛, BusPoller 不推游标、退避后重拉。
   _process(ep, idx, msgs) {
-    if (this.inbox) this.inbox.add(this._epKey(idx), msgs.filter((m) => classifyBusMsg(m) !== 'silent'));
+    if (this.inbox) this.inbox.add(this._epKey(idx), msgs.filter((m) => !isHeartbeat(m)));
     for (const m of msgs) {
       this.offsets.set(idx, Math.max(this.offsets.get(idx) || 0, m.id || 0));
       this.msgCounts.set(idx, (this.msgCounts.get(idx) || 0) + 1);
@@ -195,8 +201,9 @@ class BothubNativeChannel {
     } catch (e) {
       this.onLog(`[bothub:${this.personaName}#${idx}]⚠ 首启补收失败: ${e.message} — 已拉到的 ${msgs.length} 条照常交付`);
     }
+    const kept = msgs.filter((m) => !isHeartbeat(m));
     const live = msgs.filter((m) => classifyBusMsg(m) !== 'silent');
-    if (this.inbox && live.length) this.inbox.add(this._epKey(idx), live);
+    if (this.inbox && kept.length) this.inbox.add(this._epKey(idx), kept);
     if (cur) { this.offsets.set(idx, cur); this._saveOffsets(); }
     this.onLog(`[bothub:${this.personaName}#${idx}] 首启补收积压 ${msgs.length} 条(要交给人格 ${live.length} 条) → offset=${cur}`);
     if (!live.length || this.stopped) return;
@@ -248,7 +255,7 @@ class BothubNativeChannel {
       }
       return;
     }
-    // 纯静默批: 堆积且长时间无任何唤醒 → 扫尾唤醒兜底 (无实体 msgs, 只发 count 提示)
+    // 纯静默批: 堆积且长时间无任何唤醒 → 扫尾唤醒兜底 (有收件箱时带上没交出去的静默件, 只剩心跳就不叫醒)
     if (silent && st.silentCount > 0 && Date.now() - st.lastWakeAt >= this.tuning.sweepAfterMs) {
       this._flush(ep, idx, st.silentCount, `${Math.round(this.tuning.sweepAfterMs / 3600000)}h 扫尾`, 'sweep', []);
     }
@@ -262,7 +269,7 @@ class BothubNativeChannel {
     st.pending = 0; st.pendingMsgs = []; st.silentCount = 0; st.lastWakeAt = Date.now();
     // 有收件箱时交付的是收件箱里**所有**还没交出去的, 不只是内存里攒的这批 —— 上次失败放回去的也一起带上。
     let ack = () => {};
-    if (this.inbox && kind !== 'sweep') {
+    if (this.inbox) {
       const key = this._epKey(idx);
       msgs = this.inbox.pending(key);
       if (!msgs.length) return;

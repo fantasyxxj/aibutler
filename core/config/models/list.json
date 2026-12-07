@@ -6,7 +6,8 @@
     { "id": "claude-opus-5[1m]",         "label": "Opus 5 · 1M(上一代 opus 旗舰, 2026-07-24 发)" },
     { "id": "claude-opus-4-7[1m]",       "label": "Opus 4.7 · 1M(稳定回退)" },
     { "id": "claude-sonnet-4-6",         "label": "Sonnet 4.6(均衡, 日常)" },
-    { "id": "claude-haiku-4-5-20251001", "label": "Haiku 4.5(快省, 走量)" },
+    { "id": "claude-haiku-5-5",          "label": "Haiku 5.5(快省, 走量 · 个人版默认便宜档)" },
+    { "id": "claude-haiku-4-5-20251001", "label": "Haiku 4.5(上一代便宜档)" },
     { "id": "opus",                      "label": "opus 别名(跟 Claude Code 定义走, 不锁版本)" },
     { "id": "sonnet",                    "label": "sonnet 别名" },
     { "id": "haiku",                     "label": "haiku 别名" }
