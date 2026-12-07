@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大数据智能化开发和管理（十九）：知识的生命周期——失效、取代与归并 · 数据与AI</title>
+<link rel="icon" type="image/png" href="../../../assets/logo.png">
+<style>:root{color-scheme:dark;--bg:#0b1022;--card:#161f3d;--line:#26305a;--ink:#e6ebff;--ink2:#c3cbef;--mute:#8c97c2;--r:#7c8cff;--m:#38d3e8;--c:#f5b84b;--p:#f472b6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.85 -apple-system,"PingFang SC","Segoe UI","Microsoft YaHei",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+.wrap{max-width:760px;margin:0 auto;padding:0 24px}
+h1{font-size:30px;line-height:1.35;margin:56px 0 10px}
+.sub{color:var(--mute);font-size:14px;margin-bottom:34px}
+.grad{background:linear-gradient(90deg,var(--c),var(--p));-webkit-background-clip:text;background-clip:text;color:transparent}
+article p{margin:0 0 1.1em;color:var(--ink2)}
+article b{color:var(--ink)}
+article h2{font-size:22px;line-height:1.4;margin:2em 0 .7em}
+article h3{font-size:18px;line-height:1.4;margin:1.6em 0 .6em}
+article h4{font-size:16px;margin:1.4em 0 .5em}
+article ul,article ol{margin:0 0 1.1em 1.4em;color:var(--ink2)}
+article li{margin:.3em 0}
+article blockquote{margin:0 0 1.2em;padding:10px 16px;border-left:3px solid var(--r);background:var(--card);border-radius:0 8px 8px 0;color:var(--ink2)}
+article hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+article figure{margin:1.4em 0}
+article figure img{border-radius:12px;border:1px solid var(--line);background:#fff}
+article figcaption{color:var(--mute);font-size:13.5px;text-align:center;margin-top:8px}
+article .tbl{overflow-x:auto;margin:0 0 1.2em}
+article table{border-collapse:collapse;font-size:14.5px;min-width:100%}
+article th,article td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;color:var(--ink2)}
+article th{background:var(--card);color:var(--ink);white-space:nowrap}
+article td:first-child{white-space:nowrap}
+code{font:14px ui-monospace,Menlo,monospace;background:var(--card);padding:1px 6px;border-radius:5px}
+.cover{border-radius:14px;overflow:hidden;border:1px solid var(--line);margin:0 0 28px}
+audio{width:100%;margin:0 0 30px}
+.list a{display:block;padding:22px 0;border-bottom:1px solid var(--line)}
+.list+footer{border-top:0}
+.list a:hover h2{color:var(--m)}
+.list h2{font-size:20px;margin-bottom:4px}
+.list p{color:var(--mute);font-size:14.5px}
+.back{display:inline-block;margin:40px 0 70px;color:var(--m)}
+footer{color:var(--mute);font-size:13px;padding:30px 0 60px;border-top:1px solid var(--line);margin-top:40px}</style>
+</head>
+<body>
+<nav></nav><script src="../../../assets/nav.js"></script>
+<main class="wrap">
+<h1>大数据智能化开发和管理（十九）：知识的生命周期——失效、取代与归并</h1>
+<div class="sub">2026-12-07 · 规则写下来之后会过期、被取代、被上游变化连带失效；这一篇讲知识怎样失效、怎样被取代、上游一变哪些规则要复核，以及怎样定期归并零碎命题 · 狂人</div>
+
+
+<article>
+<blockquote>前面几篇反复提到一件事：口径、裁决、事故经验、迁移结论，都要当场写成可以单独引用的命题，动手时再被召回。写下来只是开始。平台在变，上游在变，人的判断也会被推翻；一条去年正确的规则，今天可能已经失效，却仍然被检索出来、被采信、被执行。这一篇讲知识写下来之后的事：它怎样过期，怎样被取代，上游一变哪些规则要跟着复核，以及怎样定期把零碎的命题归并成可用的知识。</blockquote>
+<h2>一、知识为什么会过期</h2>
+<h3>1.1 世界在变，知识不跟着变</h3>
+<p>Phil Karlton 那句流传很广的话说，计算机科学里只有两件难事：缓存失效和命名[1]。知识库本质上就是一份关于世界的缓存。表结构、字段语义、指标口径、调度依赖、谁负责哪条链路，这些都是对某个时刻现实的记录，现实改了，记录不会自己更新。</p>
+<p>Lehman 研究软件演化时总结过「持续变化」定律：一个在真实环境里使用的系统，必须持续调整，否则会越来越不令人满意[2]。数据平台上的知识也一样，而且变化来得更碎：上游加了一个枚举值，某个渠道换了归因方式，一张表的分区保留期缩短了，每一件都小到不值得写一篇文档，合起来却足以让一半规则悄悄失效。</p>
+<h3>1.2 三种过期</h3>
+<p>细分开来，一条规则失效有三种原因，处理方式不同：</p>
+<ol><li><b>事实变了</b>。规则当时是对的，后来现实改了。例如某字段过去只有两个取值，现在多了第三个；按旧取值写的清洗规则从变更那天起不再完整。这类规则应当<b>关闭有效期</b>，保留它在旧时段内的正确性。</li><li><b>作用域变了</b>。规则本身没错，但它原本只适用于某个端、某段时间或某类数据，后来被不加限定地推广了，或者适用范围扩大了而规则没跟上。这类问题靠<b>补作用域</b>解决，而不是推翻。</li><li><b>本来就错</b>。规则写下时就是误判，比如把巧合当成了规律，或把推断当成了事实。这类规则要<b>撤回</b>，并且要查清它曾被哪些判断用过。</li></ol>
+<p>三种情况的区别在于：「当时按这条规则算的结果对不对」。事实变了，旧结果在旧时段内是对的；本来就错，旧结果也要复核。只有分清这一点，才知道一条规则失效之后要不要回头重算。</p>
+<h2>二、失效：不删除，关闭有效期</h2>
+<h3>2.1 两条时间轴</h3>
+<p>数据库领域早就有一套处理「事实会变」的办法：双时态建模。每条记录有两条时间轴，一条是<b>有效时间</b>，事实在现实中成立的时段；一条是<b>记录时间</b>，系统知道这条事实的时段[3][4]。有了两条轴，就能同时回答「当时现实是什么」和「当时我们以为是什么」。</p>
+<p>知识命题也需要这两条轴。一条口径从哪天起生效、到哪天被取代，是有效时间；它是哪天写进知识库、哪天被标为失效，是记录时间。补数和对账时最常问的问题恰好依赖前者：「十月份那批数据是按哪个口径算的？」如果失效就是删除，这个问题就没有答案了。</p>
+<h3>2.2 成熟的做法都不删</h3>
+<p>公开的知识体系在这件事上惊人地一致。Wikidata 给陈述分优先、普通、弃用三个等级，弃用的陈述不删除，仍然留在条目里[5]。Nygard 提出架构决策记录时写道：决策被推翻时，旧记录保留，只标为「已被取代」[6]，后来的模板进一步要求在旧记录上写明被哪一条取代[7]。互联网标准 RFC 一经发布不再修改，新文档在头部声明自己「更新」或「废止」了哪些旧文档[8]。dbt 给模型版本加了弃用日期，过了日期才下线[9]。AI 代理的记忆系统里也有同样的做法：开源的 aibutler 在两条命题冲突、裁决之后，把输的一方标为被推翻，来龙去脉完整保留，不删除[26]。</p>
+<p>这些做法有三个共同点：<b>旧条目保留</b>，<b>状态显式标注</b>，<b>新旧之间有一条可追溯的边</b>。知识库里的命题也应当如此：失效不是删除，而是把状态改为「被取代」或「已撤回」，关闭有效时间窗，并连到取代它的那条命题。</p>
+<figure><img src="./fig1_proposition_states.svg" alt="图1 命题的状态与两条时间轴：临时 → 有效 → 被取代 / 已撤回 / 已过期；失效不删除，只关闭有效期并指向替代者" loading="lazy"><figcaption>图1 命题的状态与两条时间轴：临时 → 有效 → 被取代 / 已撤回 / 已过期；失效不删除，只关闭有效期并指向替代者</figcaption></figure>
+<h3>2.3 状态要少而清楚</h3>
+<p>状态设计宁少勿多。实践中够用的是五个：<b>临时</b>（有依据但未验证）、<b>有效</b>、<b>被取代</b>（事实或口径变了，有替代者）、<b>已撤回</b>（本来就错）、<b>已过期</b>（不再适用且无替代，例如所描述的链路已下线）。召回时，有效的正常参与排序；临时的标注出来，提醒使用者核实；被取代的只在问到历史时出现；已撤回的默认不出现，但要能沿着它找到当时引用过它的结论。</p>
+<p>AI 在这里的作用是做那件人最不愿做的事：每次写入新命题时，先检索与它冲突或重叠的旧命题，起草「这条新命题取代了哪几条」的建议，交人确认。人往往只记得写新的，很少回头改旧的。aibutler 把这一步做成写入时的强制检查：每写一条命题，先检查它是否可证伪、该挂在哪里、与已有记忆是否重复，重复度高的会被拦下，要求说明这是一个新角度，还是对旧条目的更新[26]。检查放在写入路径上而不是靠自觉，是因为「只记得写新的」恰恰是在写的那一刻发生的。</p>
+<h2>三、取代：冲突怎么裁</h2>
+<h3>3.1 「新的覆盖旧的」不够用</h3>
+<p>两条命题冲突时，最省事的规则是保留新的。法学里确实有这条原则，后法优于前法；但同时还有另一条，特别法优于一般法[10][11]。两条原则可能指向相反的结论：一条新的全局规则，并不自动推翻一条更早的、只针对某个端的特殊规则。</p>
+<p>知识库面对的冲突大多属于这种情况。两条关于「日活」的命题措辞矛盾，常见原因是它们分属不同的端或不同的统计对象，补上作用域就能共存；只有作用域完全重合、结论又相反，才是真冲突。真冲突也不能按时间先后裁，要先看哪一条有可核验的证据：查询结果、源头记录、负责人的明确决定。没有证据的推断，不应该取代有证据的旧结论，哪怕它更新。</p>
+<h3>3.2 最小改动与依赖追踪</h3>
+<p>信念修正理论把「接受新信息时如何调整已有信念」形式化，核心要求之一是最小改动：为了容纳新信息，只放弃必须放弃的旧信念[12]。Doyle 1979 年提出的真值维护系统更进一步：系统为每个结论记下它的依据，某条依据被撤销时，依赖它的结论自动失去支撑，被重新标记[13]。</p>
+<p>这两条思想合起来，就是知识库仲裁的操作规范：裁决只动冲突的那一条，不顺手改写一片；每条派生结论记下它依据了哪几条命题，依据被取代或撤回时，派生结论自动转为「待复核」。</p>
+<h2>四、连带失效：上游一变，哪些规则跟着动</h2>
+<h3>4.1 涟漪</h3>
+<p>大模型知识编辑的研究里有一个说法叫「涟漪效应」：改动一条事实，往往意味着还有一批相关事实需要跟着改，而现有编辑方法常常只改了被点名的那一条[14]。数据平台上的知识也是如此。一个上游字段的语义变了，受影响的不只是直接引用它的清洗规则，还有两三层之外的派生指标口径、基于这些指标的告警阈值、写在事故复盘里的处置经验。</p>
+<p>机器学习系统技术债那篇著名论文列举过同类风险：边界侵蚀、纠缠、未声明的消费者、外部世界的变化[15]。其中「未声明的消费者」最难办：你不知道谁在依赖你，就不知道改动会影响谁。</p>
+<h3>4.2 影响面回溯</h3>
+<p>应对连带失效，靠的是图上的两类边：数据血缘（字段、表、指标之间的推导关系）[16]，和命题之间的依赖边（这条结论依据了哪几条命题）。上游发生变更时，回溯分三步：</p>
+<ol><li><b>定位起点</b>：变更事件涉及哪些实体，例如某张表的某个字段、某个枚举值；</li><li><b>沿边扩散</b>：从这些实体出发，沿血缘向下游走，沿命题依赖边向派生结论走，收集所有挂在这些节点上的命题；</li><li><b>分级标注</b>：直接描述被改实体的命题标为「待复核」，必须人看；间接受影响的命题按距离和关联强度排序，列成复核清单。</li></ol>
+<figure><img src="./fig2_ripple_impact.svg" alt="图2 连带失效的影响面回溯：从变更实体出发，沿血缘和命题依赖边扩散，直接相关的标待复核，间接相关的进复核清单" loading="lazy"><figcaption>图2 连带失效的影响面回溯：从变更实体出发，沿血缘和命题依赖边扩散，直接相关的标待复核，间接相关的进复核清单</figcaption></figure>
+<p>这里 AI 的价值最明显。人做影响面分析，通常只想到直接引用的那一两处；AI 可以把整张图走一遍，并为每条候选命题起草一句理由，说明它为什么可能受影响。判断哪些真的失效，仍然由人确认。</p>
+<p>复核要便宜，回溯才做得下去。aibutler 给描述代码的命题挂上「路径:行号」形式的代码锚点，上游一变，核实一条命题只需要读一行代码，不必重新排查一遍[26]。</p>
+<h2>五、归并：零碎的命题怎样变成知识</h2>
+<h3>5.1 为什么要归并</h3>
+<p>知识的注入是零碎的：一次排障得到一条结论，一次对账发现一个差异模式，一次口头纠正修正一个误解。时间一长，同一主题下会积累一批近似命题：措辞不同、各自只覆盖一个侧面，有的已被后来的覆盖却没有标注。检索时它们一起被召回，互相稀释，甚至互相矛盾。</p>
+<p>人脑解决这个问题的机制是巩固。新记忆先由海马体快速记录，再经过反复重放，逐渐整合进新皮层的长期知识结构，睡眠在其中起重要作用[17]。再巩固研究进一步发现，记忆被提取后会重新进入可修改状态[18]。也就是说，人脑并不是一次写好就不动，而是在使用和休息中反复重组。</p>
+<p>AI 代理的记忆研究走到了同一个方向。Generative Agents 定期对记忆流做「反思」，把零散观察综合成更高层的结论[19]；Mem0 在写入时判断新信息应当新增、更新、删除还是不动[20]；A-MEM 让新记忆触发旧记忆的属性更新，称之为记忆演化[21]；Zep 用带时间的知识图在吸收新事实的同时保留历史关系[22]。aibutler 的做法是把记忆单元定为命题，命题之间用有类型的边相连（支撑、细化、推翻），后台定期体检，找出疑似矛盾、长期无进展的项目和过期结论，交给仲裁；召回时把词面匹配、语义向量和沿图边的扩散激活三路信号融合排序[26]。</p>
+<h3>5.2 怎样归并</h3>
+<p>归并是一个周期性的整理过程，而不是写入时顺手做的事。一次归并做四件事：</p>
+<ol><li><b>聚类</b>：按涉及的实体和主题，把近似命题找出来，类似记录链接里把指向同一对象的记录配对[23]；</li><li><b>改写</b>：把一组命题合成一条，作用域写全，证据合并，措辞精确到可以被证伪；</li><li><b>标注</b>：原来的命题标为「被取代」，指向新命题，不删；</li><li><b>复核</b>：新命题交人确认，尤其是合并过程中发现的矛盾，不能由归并者自行裁决。</li></ol>
+<figure><img src="./fig3_consolidation_cycle.svg" alt="图3 周期性归并：聚类近似命题 → 改写成一条带作用域的命题 → 原件标被取代并指向新命题 → 人复核" loading="lazy"><figcaption>图3 周期性归并：聚类近似命题 → 改写成一条带作用域的命题 → 原件标被取代并指向新命题 → 人复核</figcaption></figure>
+<p>归并的难点在于<b>不能丢信息</b>。合并时最容易被抹掉的，是那些看似琐碎的作用域限定和例外条件，而它们往往正是当初付出代价才得到的。所以改写后的命题要能逐条覆盖原件的结论；覆盖不了的部分，宁可保留为独立命题。</p>
+<h3>5.3 热度不能代替有效性</h3>
+<p>很多知识系统用访问频率决定什么该保留、什么该淡出：常被用的排前面，久未访问的降权。对知识的有效性，这个信号是错的。</p>
+<p>Ebbinghaus 的遗忘曲线描述的是记忆强度随时间衰减[24]，衰减的是能否想起，不是对不对。提取诱发遗忘研究更说明问题：反复提取同一类中的部分条目，会压低其余条目以后被想起的概率[25]。放到知识库里，一条被频繁召回的旧口径会越来越容易被召回，而刚写入的新口径反而被挤到后面。热度反映的是过去被用得多，与现在是否成立无关。</p>
+<p>所以排序要分开两个维度：<b>相关性和热度决定先给谁看，状态决定能不能信</b>。被取代的命题再热也要降权；红线规则平时很少触发，却必须在相关动作发生时一定出现，不能因为久未访问而淡出。aibutler 用「动作钩子」解决这个问题：每个 AI 人格维护一张映射，写明「要调用某个工具时，此刻需要哪条记忆」，规则在动手那一刻送到，与它平时被召回得多不多无关[26]。</p>
+<h2>六、方法：七条原则</h2>
+<ol><li><b>失效不删除</b>：关闭有效期，标注状态，连到替代者，保留「当时按什么算」的答案。</li><li><b>区分三种过期</b>：事实变了关有效期，作用域变了补作用域，本来就错要撤回并追查引用。</li><li><b>状态少而清楚</b>：临时、有效、被取代、已撤回、已过期，召回时按状态区别对待。</li><li><b>仲裁先看作用域，再看证据，最后才看时间</b>：没有证据的新推断不能取代有证据的旧结论。</li><li><b>派生结论记下依据</b>：依据失效时，派生结论自动转为待复核。</li><li><b>上游变更触发影响面回溯</b>：沿血缘和命题依赖边扩散，直接相关的必须人看。</li><li><b>定期归并，热度与有效性分开</b>：近似命题合并成带作用域的一条，原件标被取代；排序看热度，采信看状态。</li></ol>
+<h2>七、结语</h2>
+<p>知识库最常见的失败，不是没写下来，而是写下来之后没人维护：旧口径和新口径并排躺着，检索时一样被找出、一样被采信。第三篇提出用命题作为知识的最小单元、写入时仲裁，这一篇补上的是之后的部分：知识有生命周期，要失效、要被取代、要归并，每一步都要留下可追溯的痕迹。</p>
+<p>AI 改变的是这件事的成本。过去，回溯一次影响面、归并一批近似命题，是没人愿意排进日程的苦活；现在 AI 可以把图走完、把候选列全、把改写稿起草好，人只负责裁决。前提是知识本来就以命题和关系的形式存在，并带着状态和时间。</p>
+<h2>参考资料</h2>
+<ol><li>M. Fowler. <a href="https://martinfowler.com/bliki/TwoHardThings.html" target="_blank" rel="noopener" style="color:var(--m)">TwoHardThings</a>. 2009（引 P. Karlton）.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Lehman%27s_laws_of_software_evolution" target="_blank" rel="noopener" style="color:var(--m)">Lehman's laws of software evolution</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Bitemporal_modeling" target="_blank" rel="noopener" style="color:var(--m)">Bitemporal modeling</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Temporal_database" target="_blank" rel="noopener" style="color:var(--m)">Temporal database</a>.</li><li>Wikidata. <a href="https://www.wikidata.org/wiki/Help:Ranking" target="_blank" rel="noopener" style="color:var(--m)">Help:Ranking</a>.</li><li>M. Nygard. <a href="https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions" target="_blank" rel="noopener" style="color:var(--m)">Documenting Architecture Decisions</a>. 2011.</li><li>ADR GitHub Organization. <a href="https://adr.github.io/" target="_blank" rel="noopener" style="color:var(--m)">Architectural Decision Records</a>.</li><li>H. Flanagan, S. Ginoza. <a href="https://www.rfc-editor.org/rfc/rfc7322" target="_blank" rel="noopener" style="color:var(--m)">RFC 7322: RFC Style Guide</a>（Updates and Obsoletes）. 2014.</li><li>dbt Labs. <a href="https://docs.getdbt.com/docs/mesh/govern/model-versions" target="_blank" rel="noopener" style="color:var(--m)">Model versions</a>（deprecation_date）.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Lex_posterior_derogat_priori" target="_blank" rel="noopener" style="color:var(--m)">Lex posterior derogat priori</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Lex_specialis" target="_blank" rel="noopener" style="color:var(--m)">Lex specialis</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Belief_revision" target="_blank" rel="noopener" style="color:var(--m)">Belief revision</a>（AGM 理论与最小改动）.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Reason_maintenance" target="_blank" rel="noopener" style="color:var(--m)">Reason maintenance</a>（J. Doyle, A Truth Maintenance System, 1979）.</li><li>R. Cohen, E. Biran, O. Yoran, A. Globerson, M. Geva. <a href="https://arxiv.org/abs/2307.12976" target="_blank" rel="noopener" style="color:var(--m)">Evaluating the Ripple Effects of Knowledge Editing in Language Models</a>. TACL 2024.</li><li>D. Sculley, G. Holt, D. Golovin et al. <a href="https://papers.nips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html" target="_blank" rel="noopener" style="color:var(--m)">Hidden Technical Debt in Machine Learning Systems</a>. NeurIPS 2015.</li><li>OpenLineage. <a href="https://openlineage.io/docs/" target="_blank" rel="noopener" style="color:var(--m)">Documentation</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Memory_consolidation" target="_blank" rel="noopener" style="color:var(--m)">Memory consolidation</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Memory_reconsolidation" target="_blank" rel="noopener" style="color:var(--m)">Memory reconsolidation</a>.</li><li>J. S. Park, J. C. O'Brien, C. J. Cai et al. <a href="https://arxiv.org/abs/2304.03442" target="_blank" rel="noopener" style="color:var(--m)">Generative Agents: Interactive Simulacra of Human Behavior</a>. UIST 2023.</li><li>P. Chhikara, D. Khant, S. Aryan et al. <a href="https://arxiv.org/abs/2504.19413" target="_blank" rel="noopener" style="color:var(--m)">Mem0: Building Production-Ready AI Agents with Scalable Long-Term Memory</a>. arXiv:2504.19413, 2025.</li><li>W. Xu, Z. Liang, K. Mei et al. <a href="https://arxiv.org/abs/2502.12110" target="_blank" rel="noopener" style="color:var(--m)">A-MEM: Agentic Memory for LLM Agents</a>. arXiv:2502.12110, 2025.</li><li>P. Rasmussen, P. Paliychuk, T. Beauvais et al. <a href="https://arxiv.org/abs/2501.13956" target="_blank" rel="noopener" style="color:var(--m)">Zep: A Temporal Knowledge Graph Architecture for Agent Memory</a>. arXiv:2501.13956, 2025.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Record_linkage" target="_blank" rel="noopener" style="color:var(--m)">Record linkage</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Forgetting_curve" target="_blank" rel="noopener" style="color:var(--m)">Forgetting curve</a>（H. Ebbinghaus, 1885）.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Retrieval-induced_forgetting" target="_blank" rel="noopener" style="color:var(--m)">Retrieval-induced forgetting</a>（M. C. Anderson, R. A. Bjork, E. L. Bjork, 1994）.</li><li>aibutler. <a href="https://fantasyxxj.github.io/aibutler/README.zh-CN.html" target="_blank" rel="noopener" style="color:var(--m)">aibutler 中文说明：面向长期运行智能体的桌面运行时（图记忆引擎与记忆治理）</a>；源码 <a href="https://github.com/fantasyxxj/aibutler" target="_blank" rel="noopener" style="color:var(--m)">github.com/fantasyxxj/aibutler</a>.</li></ol>
+</article>
+<a class="back" href="../../">← 所有文章</a>
+</main>
+</body>
+</html>
