@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大数据智能化开发和管理（十八）：存储分层与迁移——换个地方放，含义不能变 · 数据与AI</title>
+<link rel="icon" type="image/png" href="../../../assets/logo.png">
+<style>:root{color-scheme:dark;--bg:#0b1022;--card:#161f3d;--line:#26305a;--ink:#e6ebff;--ink2:#c3cbef;--mute:#8c97c2;--r:#7c8cff;--m:#38d3e8;--c:#f5b84b;--p:#f472b6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.85 -apple-system,"PingFang SC","Segoe UI","Microsoft YaHei",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+.wrap{max-width:760px;margin:0 auto;padding:0 24px}
+h1{font-size:30px;line-height:1.35;margin:56px 0 10px}
+.sub{color:var(--mute);font-size:14px;margin-bottom:34px}
+.grad{background:linear-gradient(90deg,var(--c),var(--p));-webkit-background-clip:text;background-clip:text;color:transparent}
+article p{margin:0 0 1.1em;color:var(--ink2)}
+article b{color:var(--ink)}
+article h2{font-size:22px;line-height:1.4;margin:2em 0 .7em}
+article h3{font-size:18px;line-height:1.4;margin:1.6em 0 .6em}
+article h4{font-size:16px;margin:1.4em 0 .5em}
+article ul,article ol{margin:0 0 1.1em 1.4em;color:var(--ink2)}
+article li{margin:.3em 0}
+article blockquote{margin:0 0 1.2em;padding:10px 16px;border-left:3px solid var(--r);background:var(--card);border-radius:0 8px 8px 0;color:var(--ink2)}
+article hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+article figure{margin:1.4em 0}
+article figure img{border-radius:12px;border:1px solid var(--line);background:#fff}
+article figcaption{color:var(--mute);font-size:13.5px;text-align:center;margin-top:8px}
+article .tbl{overflow-x:auto;margin:0 0 1.2em}
+article table{border-collapse:collapse;font-size:14.5px;min-width:100%}
+article th,article td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;color:var(--ink2)}
+article th{background:var(--card);color:var(--ink);white-space:nowrap}
+article td:first-child{white-space:nowrap}
+code{font:14px ui-monospace,Menlo,monospace;background:var(--card);padding:1px 6px;border-radius:5px}
+.cover{border-radius:14px;overflow:hidden;border:1px solid var(--line);margin:0 0 28px}
+audio{width:100%;margin:0 0 30px}
+.list a{display:block;padding:22px 0;border-bottom:1px solid var(--line)}
+.list+footer{border-top:0}
+.list a:hover h2{color:var(--m)}
+.list h2{font-size:20px;margin-bottom:4px}
+.list p{color:var(--mute);font-size:14.5px}
+.back{display:inline-block;margin:40px 0 70px;color:var(--m)}
+footer{color:var(--mute);font-size:13px;padding:30px 0 60px;border-top:1px solid var(--line);margin-top:40px}</style>
+</head>
+<body>
+<nav></nav><script src="../../../assets/nav.js"></script>
+<main class="wrap">
+<h1>大数据智能化开发和管理（十八）：存储分层与迁移——换个地方放，含义不能变</h1>
+<div class="sub">2026-12-07 · 数据要换地方放时，问题往往出在语义上；这一篇讲冷热分层、明细归档和跨引擎迁移，重点是怎样证明迁移前后含义没变，以及出错时怎样退回去 · 狂人</div>
+
+
+<article>
+<blockquote>前面十七篇讲的都是数据在一个地方怎么定义、怎么跑、怎么证明是对的。平台跑久了会遇到另一类事：数据要换地方放。旧分区太占钱，要挪到便宜的存储；表格式或计算引擎要升级，整条链路要迁走。这类事听上去只是运维操作，出问题却往往出在语义上：挪走的分区回补时读不到，换了引擎的表在某些行上算出了不同的数。这一篇讲冷热分层、明细归档和跨引擎迁移，重点放在怎样证明迁移前后数据含义没变，以及怎样在出错时退回去。</blockquote>
+<h2>一、分层：按访问分，不按年龄分</h2>
+<h3>1.1 访问随时间衰减</h3>
+<p>存储一直是分层的。从寄存器、缓存、内存到磁盘、磁带，越往下越便宜、越慢、越大[1]。1985 年，Gray 和 Putzolu 在 Tandem 提出「五分钟法则」：一个随机访问的磁盘页，如果每五分钟内会被再访问一次，就值得常驻内存[2]。这条法则的价值不在「五分钟」这个数字，而在它给出的算法：用访问间隔乘以存储单价，和换入成本比较。Graefe 2007 年按当时的硬件价格重算，磁盘到内存的间隔变成了约 90 分钟，SSD 到内存约 15 分钟[2]。硬件价格一变，分界线就跟着变。</p>
+<p>数据仓库里的访问也有同样的规律：新分区被反复读，旧分区很少被读。Facebook 在 f4 论文里把照片等二进制对象按访问热度分成热、温两类，温数据单独放进 f4，有效副本系数从 Haystack 的 3.6 降到 2.8 或 2.1，当时已存了超过 65 PB 逻辑数据[3]。对象存储服务直接把这种分层做成了产品：AWS S3 的智能分层会把连续 30 天未访问的对象挪到低频层，90 天未访问挪到归档即时访问层[4]。</p>
+<h3>1.2 分层的三种代价</h3>
+<p>便宜的存储都有代价，而且是写在合同里的代价。以 S3 为例，低频访问层最短计费 30 天、按取回量另收费；灵活取回的归档层最短 90 天、取回要几分钟到几小时；深度归档层最短 180 天、取回在 12 小时内完成[4]。概括起来是三项：<b>取回延迟</b>、<b>最短存期</b>、<b>取回费用</b>。生命周期规则可以按对象年龄自动转层或删除[5]，也就是分层存储管理（HSM）[6]和信息生命周期管理（ILM）[7]在云上的形态。</p>
+<figure><img src="./fig1_tiering_cost.svg" alt="图1 分层：热层、低频层、归档层越往下越便宜，取回延迟、最短存期、取回费用越多；降层前先问还有哪些计算会读它" loading="lazy"><figcaption>图1 分层：热层、低频层、归档层越往下越便宜，取回延迟、最短存期、取回费用越多；降层前先问还有哪些计算会读它</figcaption></figure>
+<h3>1.3 分层是语义问题</h3>
+<p>决定一个分区该不该降层，看的不是它有多老，而是<b>还有哪些计算会读它</b>。这正是数据仓库与对象存储的差别：对象存储只知道最近有没有人访问，不知道下周会不会有人回补。</p>
+<p>第十一篇讲过，累积表和留存类指标在回补时会连锁读取很早的历史分区；审计和对账也会突然要求翻出几个月前的明细。按年龄降层，平时看不出问题，真要回补时，要么取回等半天，要么在最短存期内反复转层白交钱。所以降层规则要从血缘和调度声明推导：哪些作业的输入窗口覆盖这个分区，哪些指标的口径依赖它（比如「历史累计」「首次付费」），在这些依赖之外的分区才算冷。</p>
+<p>分层之后还有一件事常被忽略：<b>元数据不能跟着降层</b>。表还在目录里，分区还在，只是标成冷；查询碰到冷分区，应该得到「该分区已归档、取回约需多久」的明确提示，而不是返回空结果。空结果比报错更危险，因为下游会把它当成「这一天没有数据」照常算下去。</p>
+<h2>二、归档：备份不算数，能恢复才算</h2>
+<h3>2.1 归档什么、保留什么</h3>
+<p>明细归档一般遵循一个分工：明细层降层或归档，汇总层长期在线。前提是汇总层能独立回答业务问题，不需要回头读明细。如果某个汇总口径仍需要从明细重算（比如去重人数不能从日汇总相加得到，第四篇讲过），那么覆盖这个口径的明细就不能归档到取不回的层级，至少要保留到口径允许重算的最长窗口。</p>
+<h3>2.2 能恢复才算数</h3>
+<p>Google SRE 讲数据完整性时有一句话：「没有人真正想要备份，人们想要的是恢复。」[8] 归档也是一样。归档动作完成，不能证明数据可用；只有定期抽取已归档分区、真正取回、跑一次核查，并与归档前记录的行数和校验和对得上，才算证明了可恢复。SRE 那一章还强调带外校验：在业务链路之外独立跑校验管道，早发现、早恢复，以免损坏扩散[8]。</p>
+<p>所以每次归档都应留下三样东西：归档前的分区行数与字段级摘要、归档位置与取回方式、最近一次恢复演练的结果。三样都在，归档才算完成。</p>
+<h2>三、迁移：数据换地方放的四个阶段</h2>
+<h3>3.1 两种迁移</h3>
+<p>湖仓架构把数据放在对象存储上的开放格式里，再用一层元数据提供事务、版本和时间旅行[9]。在这类表格式之间迁移，有两条路。Iceberg 文档把它们说得很清楚：<b>全量数据迁移</b>把数据文件复制到新表，新旧完全隔离，但慢且占双倍空间；<b>原地元数据迁移</b>保留原有数据文件，只在上面建新元数据，快且不复制数据，代价是新旧表不完全隔离，源表一旦清理文件，新表也会受影响[10]。</p>
+<p>隔离性决定了能不能退回。全量迁移期间旧表原封不动，随时可以切回；原地迁移省下了空间，却让「退回」不再是零成本的动作。表格式自带的快照与时间旅行[12][13]能退回到某个版本，但只在快照过期清理之前有效，不能代替一条完整保留的旧链路；格式本身支持的模式演进与分区演进[11]，也只覆盖同一格式内部的变化。跨引擎迁移（比如加工从一个计算引擎换到另一个，表从一种格式换到另一种）通常只能走全量这条路，因为两边的计算语义本身就不同。</p>
+<h3>3.2 四个阶段</h3>
+<p>Stripe 公开过他们在线迁移数亿条订阅对象的做法，分四步：先<b>双写</b>新旧两张表（数据平台里常用变更数据捕获把源头变更同时送往新旧两边[22]），再把<b>所有读</b>切到新表，再把<b>所有写</b>切到新表，最后<b>删除旧数据</b>；切读之前用 GitHub 的 Scientist 库同时跑新旧两条读路径、比对结果[17]。Scientist 的做法是：旧路径为「对照组」，新路径为「实验组」，两条都跑，只返回对照组的结果，把不一致记录下来[18][19]。Fowler 把这类做法称为并行变更：先扩展、再迁移、最后收缩，任一时刻新旧都能用[15]；更大的系统替换则用「绞杀者无花果」模式，逐块替换，而不是一夜切换[14]。蓝绿部署则把「切换」和「回退」都缩成一次路由变更[16]。替换旧系统的模式集还特别提醒，迁移期间的过渡架构（影子表、比对作业、双写通道）本身也是要设计、要下线的东西[26]。</p>
+<p>搬到数据仓库，四个阶段对应为：</p>
+<ol><li><b>影子并行</b>：新链路按正式调度一起跑，写影子表，不对外。旧链路照常，对外数据全来自旧链路。</li><li><b>逐分区核平</b>：每个数据日在新旧之间做核查，差异要么修掉，要么解释清楚并登记。</li><li><b>按读方切换</b>：下游读方一个个切到新表，切一个、观察一个；旧链路继续跑，作为回退。</li><li><b>下线旧链路</b>：所有读方切完、观察期内无未解释差异，才停旧链路；旧表再保留一段时间才删。</li></ol>
+<p>每个阶段都有明确的回退点：第一、二阶段直接停新链路即可；第三阶段把读方切回旧表；只有第四阶段之后，回退才需要重跑数据。所以<b>第四阶段的门槛要最高</b>，下线不是「新链路跑通了」，而是「旧链路不再有任何读方，且观察期内新旧没有未解释差异」。</p>
+<figure><img src="./fig2_migration_phases.svg" alt="图2 迁移四阶段与回退点：影子并行、逐分区核平、按读方切换、下线旧链路；历史按窗口接力、写入幂等" loading="lazy"><figcaption>图2 迁移四阶段与回退点：影子并行、逐分区核平、按读方切换、下线旧链路；历史按窗口接力、写入幂等</figcaption></figure>
+<h3>3.3 历史怎么接上</h3>
+<p>影子链路通常从某一天开始跑，此前的历史要补。补历史有两个容易出错的地方。第一，<b>累积与状态类表不能从中间开始</b>：第八、十一篇讲过，拉链表和累积表的每一天依赖前一天，补历史只能从一个已核平的起点按日期顺序往后推。第二，<b>补数和正常调度要隔离</b>：补数窗口不能抢占正常调度的资源，也不能覆写正常调度刚写好的分区。</p>
+<p>稳妥的做法是把历史切成窗口，一个窗口一个窗口接力：每个窗口跑完先过验收（分区齐全、行数在区间内、与旧链路核平），通过才进入下一个；失败则停在原处，修好后从断点续跑。这要求每个窗口的写入是<b>幂等</b>的[23]：同一窗口重跑多少次，结果都一样。</p>
+<h2>四、核平：先粗后细，差异要分类</h2>
+<h3>4.1 从行数到逐行</h3>
+<p>第十二篇把核查分成总数、逐字段、勾稽、溯源四层。迁移核平用的是同一套层次，只是对比对象从「数据与源头」变成「新表与旧表」。</p>
+<p>数据量大时，不可能把两边的明细全部拉出来逐行比。data-diff 的跨库比对给了一个好办法：把表按主键切成若干段，两边各算每段的校验和；校验和相同的段跳过，不同的段再细分，直到定位到具体的行。差异少时，它的耗时与 <code>count(*)</code> 在一个数量级内[21]。这其实就是默克尔树的思路：用分层的哈希快速确认「大部分一样」，只在不一样的地方下钻[20]。（data-diff 开源版已于 2024 年停止维护，但思路本身不受影响。）</p>
+<p>落到分区表上，顺序是：分区是否齐全 → 每分区行数 → 每分区按业务主键分桶的字段摘要 → 摘要不同的桶下钻到行 → 差异行分类。前三步代价很低，可以每天对所有迁移中的表全量跑；后两步只在出现差异时才跑。</p>
+<figure><img src="./fig3_reconcile_drilldown.svg" alt="图3 逐分区核平：分区齐全、行数、分桶摘要每天全量跑，有差异才下钻到行；差异分为已修复、容忍、旧链路缺陷、未解释四类" loading="lazy"><figcaption>图3 逐分区核平：分区齐全、行数、分桶摘要每天全量跑，有差异才下钻到行；差异分为已修复、容忍、旧链路缺陷、未解释四类</figcaption></figure>
+<h3>4.2 差异不全是错误</h3>
+<p>跨引擎迁移的差异，相当一部分来自引擎语义本身：空值的排序位置、浮点聚合的累加顺序、时间戳的会话时区、字符串比较时是否忽略尾部空格、整数除法、去重发生在 join 之前还是之后。这些差异有的需要修（时区错了就是错了），有的只需要声明容忍度（浮点在小数点后若干位以内视为一致）。</p>
+<p>还有一类差异，说明的是旧链路有问题。迁移经常顺带暴露旧口径的毛病：旧链路把某个异常值当成空串处理，新链路如实保留了它。这时不能简单地「以旧为准」把新链路改回去，要把它当成口径问题，按第三篇的裁决流程决定以哪边为准。</p>
+<p>所以核平的产出不是「一致」或「不一致」，而是一张差异分类表：<b>已修复</b>、<b>容忍</b>（附容忍度和理由）、<b>旧链路缺陷</b>（附裁决结论）、<b>未解释</b>。只有未解释为零，才能进入切换。</p>
+<h2>五、AI 在迁移里做什么</h2>
+<h3>5.1 起草迁移计划</h3>
+<p>迁移计划最难的部分是「找全」：一张表有哪些读方、哪些写方，哪些调度依赖它，哪些指标口径引用它。漏一个读方，下线旧链路那天它就断了。这件事 AI 适合做：沿血缘边从被迁移的表出发，向下游找全读方，向上游找全输入，再对照调度声明核对执行顺序，起草一份切换清单，每个读方附上它依赖的分区窗口。</p>
+<p>大规模代码迁移已经有了公开的工程经验。Google 报告过他们在内部用大模型做代码迁移：12 个月里的 39 次迁移，提交的代码变更中 74.45% 由模型生成，开发者估计总耗时比以往人工迁移减少约 50%[25]；另一篇经验报告的结论是，大模型主要降低了迁移的启动门槛和收尾成本，但验证仍要依靠已有的测试和评审流程[24]。数据迁移同理：把 SQL 从一个引擎方言改写到另一个，AI 能做大部分；改写得对不对，要交给核平来证明。</p>
+<h3>5.2 逐分区核平与差异归因</h3>
+<p>核平的前三步是机械的，后两步需要判断。AI 拿到一批差异行，可以按上一节的引擎语义差异逐条比对：是不是空值排序？是不是时区？是不是浮点？能对上已知模式的直接归类，对不上的才交给人。这一步的关键在于，<b>已知模式要从记忆里召回，而不是每次重新推理</b>。第一次花两小时查清「新引擎把空串和空值分开计数」这件事，应该写成一条带作用域的命题，挂在相关的表和字段上；第二个月再出现同样的差异，AI 召回这条命题，几秒钟就能完成归类。</p>
+<h3>5.3 按窗口接力</h3>
+<p>历史补数要连续跑几天甚至几周，中间会断：资源被抢、源头分区缺失、某个窗口核平不过。AI 可以承担接力的角色：每个窗口跑完读运行记录与目标表，按验收标准判断能否进入下一窗口；不能就停下，起草诊断和恢复步骤，交给人确认（第十篇讲过，补数命令只用验证过的那几条）。</p>
+<h3>5.4 为什么离不开记忆</h3>
+<p>迁移是典型的长周期任务，它的知识一点一点到来，也一点一点失效：这周切了三个读方，下周发现一个隐藏读方；某种差异上周判为容忍，这周发现其实是时区错误；旧链路的某个缺陷已裁决以新为准，但另一张表沿用了同一段旧逻辑。这些知识零碎、频繁变化，写不成一篇完整的迁移文档，写了也会很快过时。</p>
+<p>能撑住这种任务的，是第三篇以来一直在讲的那套机制：每个结论随手<b>沉淀</b>成命题（哪个读方已切、哪种差异是什么性质、哪个窗口停在哪里），按表、字段、读方这些实体<b>召回</b>，动手前<b>判断</b>当前结论是否仍然有效。迁移结束时，这些命题大部分会失效（旧链路下线了，「某读方仍读旧表」不再成立），失效要显式标记，而不是任其留在库里误导下一次召回。</p>
+<h2>六、方法：七条原则</h2>
+<ol><li><b>降层看依赖，不看年龄</b>：从血缘和调度声明推导哪些分区仍会被回补、重算、审计读取，依赖之外的才算冷。</li><li><b>元数据不降层</b>：冷分区仍在目录中，查询碰到冷分区返回明确提示，不返回空结果。</li><li><b>归档以恢复演练为准</b>：每次归档留下归档前摘要、取回方式和最近一次恢复演练结果。</li><li><b>迁移走四阶段</b>：影子并行 → 逐分区核平 → 按读方切换 → 下线旧链路；下线的门槛最高。</li><li><b>历史按窗口接力</b>：从已核平的起点按日期顺序推进，每窗口验收后才进入下一窗口，写入幂等，失败停在断点。</li><li><b>核平先粗后细，差异必须分类</b>：已修复、容忍、旧链路缺陷、未解释四类，未解释为零才切换。</li><li><b>每个迁移结论当场写成命题，迁移结束时显式失效</b>：已知差异模式供下次召回，过时的状态不留在库里。</li></ol>
+<h2>七、结语</h2>
+<p>迁移最容易被当成搬运工作：数据从这里复制到那里，作业从这个引擎改写到那个引擎。真正的工作量在搬运之外：找全依赖，证明含义没变，保留退回的路。忒修斯之船的问题在数据平台里每天都在发生，存储、格式、引擎换了一遍又一遍，人们关心的是这张表是不是还是原来那张表[27]。回答这个问题的不是迁移脚本，而是核平记录和差异分类表。</p>
+<p>AI 让迁移的改写部分快了很多，也让「找全依赖」和「差异归因」这两件过去最耗人的事变得可行。但它能做好这些，前提是迁移过程中零碎、频繁变化的知识被及时沉淀、按实体准确召回，并且在失效时被显式标记。</p>
+<h2>参考资料</h2>
+<ol><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Memory_hierarchy" target="_blank" rel="noopener" style="color:var(--m)">Memory hierarchy</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Five-minute_rule" target="_blank" rel="noopener" style="color:var(--m)">Five-minute rule</a>（J. Gray, G. Putzolu, 1985；G. Graefe, 2007）.</li><li>S. Muralidhar, W. Lloyd, S. Roy et al. <a href="https://www.usenix.org/conference/osdi14/technical-sessions/presentation/muralidhar" target="_blank" rel="noopener" style="color:var(--m)">f4: Facebook's Warm BLOB Storage System</a>. OSDI 2014.</li><li>AWS. <a href="https://aws.amazon.com/s3/storage-classes/" target="_blank" rel="noopener" style="color:var(--m)">Amazon S3 Storage Classes</a>.</li><li>AWS. <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html" target="_blank" rel="noopener" style="color:var(--m)">Managing the lifecycle of objects</a>. Amazon S3 User Guide.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Hierarchical_storage_management" target="_blank" rel="noopener" style="color:var(--m)">Hierarchical storage management</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Information_lifecycle_management" target="_blank" rel="noopener" style="color:var(--m)">Information lifecycle management</a>.</li><li>R. Blum, R. Singh（Google）. <a href="https://sre.google/sre-book/data-integrity/" target="_blank" rel="noopener" style="color:var(--m)">Data Integrity: What You Read Is What You Wrote</a>. <i>Site Reliability Engineering</i>, O'Reilly, 2016.</li><li>M. Armbrust, A. Ghodsi, R. Xin, M. Zaharia. <a href="https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf" target="_blank" rel="noopener" style="color:var(--m)">Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics</a>. CIDR 2021.</li><li>Apache Iceberg. <a href="https://iceberg.apache.org/docs/latest/table-migration/" target="_blank" rel="noopener" style="color:var(--m)">Table Migration</a>.</li><li>Apache Iceberg. <a href="https://iceberg.apache.org/docs/latest/evolution/" target="_blank" rel="noopener" style="color:var(--m)">Evolution</a>（模式演进与分区演进）.</li><li>Apache Paimon. <a href="https://paimon.apache.org/docs/master/" target="_blank" rel="noopener" style="color:var(--m)">Documentation</a>（快照、时间旅行与快照过期）.</li><li>Delta Lake. <a href="https://docs.delta.io/latest/delta-batch.html" target="_blank" rel="noopener" style="color:var(--m)">Table batch reads and writes</a>（时间旅行）.</li><li>M. Fowler. <a href="https://martinfowler.com/bliki/StranglerFigApplication.html" target="_blank" rel="noopener" style="color:var(--m)">Strangler Fig Application</a>. 2004/2024.</li><li>D. Sato（martinfowler.com）. <a href="https://martinfowler.com/bliki/ParallelChange.html" target="_blank" rel="noopener" style="color:var(--m)">Parallel Change</a>. 2014.</li><li>M. Fowler. <a href="https://martinfowler.com/bliki/BlueGreenDeployment.html" target="_blank" rel="noopener" style="color:var(--m)">Blue Green Deployment</a>. 2010.</li><li>J. Xu（Stripe）. <a href="https://stripe.com/blog/online-migrations" target="_blank" rel="noopener" style="color:var(--m)">Online migrations at scale</a>. 2017.</li><li>GitHub. <a href="https://github.com/github/scientist" target="_blank" rel="noopener" style="color:var(--m)">Scientist: A Ruby library for carefully refactoring critical paths</a>.</li><li>V. Martí（GitHub）. <a href="https://github.blog/developer-skills/application-development/move-fast/" target="_blank" rel="noopener" style="color:var(--m)">Move fast and fix things</a>. 2015.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Merkle_tree" target="_blank" rel="noopener" style="color:var(--m)">Merkle tree</a>.</li><li>Datafold. <a href="https://github.com/datafold/data-diff/blob/master/docs/technical-explanation.md" target="_blank" rel="noopener" style="color:var(--m)">data-diff: Technical explanation</a>（2024 年起停止维护）.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Change_data_capture" target="_blank" rel="noopener" style="color:var(--m)">Change data capture</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Idempotence" target="_blank" rel="noopener" style="color:var(--m)">Idempotence</a>.</li><li>S. Nikolov, D. Codecasa, A. Sjovall et al. <a href="https://arxiv.org/abs/2501.06972" target="_blank" rel="noopener" style="color:var(--m)">How is Google using AI for internal code migrations?</a> arXiv:2501.06972, 2025.</li><li>C. Ziftci, S. Nikolov, A. Sjövall et al. <a href="https://arxiv.org/abs/2504.09691" target="_blank" rel="noopener" style="color:var(--m)">Migrating Code At Scale With LLMs At Google</a>. arXiv:2504.09691, 2025.</li><li>I. Cartwright, R. Horn, J. Lewis（martinfowler.com）. <a href="https://martinfowler.com/articles/patterns-legacy-displacement/" target="_blank" rel="noopener" style="color:var(--m)">Patterns of Legacy Displacement</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Ship_of_Theseus" target="_blank" rel="noopener" style="color:var(--m)">Ship of Theseus</a>.</li></ol>
+</article>
+<a class="back" href="../../">← 所有文章</a>
+</main>
+</body>
+</html>
