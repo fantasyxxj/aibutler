@@ -21,9 +21,11 @@
 
 'use strict';
 
-// 命名空间前缀可有可无、可以坏掉, 所以只要求它长得像个前缀, 不认具体是哪个词。
+// 命名空间前缀可有可无、可以坏掉, 所以只要求它长得像个前缀, 不认具体是哪个词;
+// DeepSeek 系模型用自己的「｜DSML｜」前缀(全角或半角竖线, 后面可带空格, 12-03 狂小弟实测)。
 // 两个标签之间只允许空白 —— 中间一旦插进人话, 那就是在讨论而不是在调用。
-const CALL_BODY = /<(?:[A-Za-z][\w.-]*:)?invoke\s+name\s*=\s*"([^"\n]{1,120})"\s*>\s*<(?:[A-Za-z][\w.-]*:)?parameter\s+name\s*=/g;
+const NS = '(?:[A-Za-z][\\w.-]*:|[｜|]DSML[｜|]\\s*)?';
+const CALL_BODY = new RegExp(`<${NS}invoke\\s+name\\s*=\\s*"([^"\\n]{1,120})"\\s*>\\s*<${NS}parameter\\s+name\\s*=`, 'g');
 
 const CMD_MARK = /\{\{cmd:([A-Za-z][\w.-]{0,80})\s*(?:\||\}\})/g;
 

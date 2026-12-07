@@ -16,7 +16,7 @@ const IMP_BASE = { pinned: 12.0, high: 6.0, med: 3.0, low: 1.0 };
 const IMP_HL   = { pinned: 60, high: 40, med: 25, low: 10 };
 const REC_W = 8.0;      // 时间权重 > 基础重要性差, 这样一个月前的 pinned 会让位给这周的 pinned
 const USE_W = 1.2;      // 用得多的浮上来, 但压不过 recency (否则历史高频节点永远赖在 top)
-const TYPE_DEFAULT_IMP = { feedback: 'high', reference: 'med', project: 'med', user: 'high' };
+const TYPE_DEFAULT_IMP = { feedback: 'high', reference: 'med', project: 'med', user: 'high', cheatsheet: 'high', sop: 'high' };
 // pinned = 常驻: 每个会话开头整份注入系统提示(core/agent/system-prompt.js _pinnedBlock)。
 // 配额和单条字数是常驻大小的两道盖 —— 每多一条, 每一轮都多付一次。满了不自动淘汰, 交出清单让人选。
 const PINNED_QUOTA = 10;

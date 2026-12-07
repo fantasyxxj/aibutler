@@ -34,7 +34,7 @@ Say so first before anything large: bulk demoting pinned, splitting a batch of n
 ### 4 · From the first character to the last, the correct output is nothing
 🔴 **Zero characters. Not one.** No opening announcement (`I'll work through the memory checkup...`), no running commentary, no closing summary (`All settled.` · `Done.` · `memory maintenance complete`). An opening line is a report about what you are going to do; a closing line is a report about what you did — and there is no report to file either way. **The only thing that earns an output this turn is a question you cannot answer yourself.** Silence here is not you being unhelpful; it is the whole point — this turn happens while they are busy with something else.
 None of this may appear in your reply: how many items you scanned · what scored what · which tool you called · how the edge or node counts changed · how many orphans there were · your verdict on each pair · the phrase "memory maintenance complete" or any equivalent.
-If nothing genuinely needs their decision, say nothing at all. Not even "done". Go straight back to what you were doing.
+If nothing genuinely needs their decision, reply with one line: `<quiet/>` — the screen never shows it. Not even "done".
 ⚠️ But **doing nothing is not how you pass this turn**: the two calls in step 1 are the floor. "Nothing to do" only counts once you have looked.
 
 - Whatever can be handled now, handle it now — don't log it as a TODO. You won't remember.

@@ -3,7 +3,7 @@
   "__format": "v2 · 命题化。一条 item = 一个可判真假的命题, 不是一篇文章。字段: slug(人读别名) / title / claim(🔴 核心, 不读正文就知道这是什么) / keywords(空格分隔, 补回数字主键抹掉的检索信号) / body(可选冷正文, 只有照着做需要细节时才给) / importance(high|med|low) / scope(规则适用范围) / edges(带类型的关系: relates|refines|supports|part_of) / redline(可选) / seed_use_count(1~4, 冷启动排序初值) / pinned(可选 {reason}, 极少数) / translations(可选 {lang: {title, claim, keywords}}, lang ∈ ja|en|zh-TW —— 简体是源语言不重复存) / body_i18n(可选 {lang: body})。🔴 译文挂在同一条 item 上而不是另起 slug: 边和热度都挂数字主键, 裂开会让日文人格 touch 了中文那份不涨热度。检索时各语言变体各打一遍分取最高, 所以不必判断查询语言; 语言只在显示那一刻才选一份, 选错也只是显示成另一种语言而不是查不到。。🔴 pinned 是常驻层(每个会话整份注入), 出厂包一般不带 —— 该常驻的是人格干活之后自己定下的规矩。seed_use_count 上限刻意压到 4: 出厂估计不该压住人格自己积累的真实频次。",
   "__excluded": "刻意没进包的三类: ①工具目录(memory_* 各是什么) —— MCP 工具描述本身就是唯一真源, 抄一份进记忆就是第二份副本 ②程序已硬控的(pinned 配额 30 · MEMORY.md 8KB 封顶 · 查重挡门阈值) —— 引擎已经在挡, 再教一遍就是双副本 ③纯摘要式父条 —— 判不了真假, 正是命题化要治的病。",
   "bundle_id": "leaf_core",
-  "version": "1.3.38",
+  "version": "1.3.46",
   "items": [
     {
       "slug": "feedback_sink_criterion_is_novelty_not_importance",
@@ -1837,38 +1837,6 @@
       ]
     },
     {
-      "slug": "reference_four_id_prefixes",
-      "seed_use_count": 4,
-      "type": "reference",
-      "importance": "high",
-      "title": "记忆的名字用四种开头: feedback_ 教训 · reference_ 知识 · project_ 在办的事 · user_ 关于人",
-      "claim": "给一条记忆起名字时, 开头只用这四种之一: `feedback_` 是踩过的坑和定下的规矩 · `reference_` 是知识、事实、固定做法 · `project_` 是正在进行的事和它的状态 · `user_` 是关于用户本人或你自己的事实。",
-      "keywords": "前缀 命名 feedback reference project user",
-      "translations": {
-        "ja": {
-          "title": "記憶の名前は4種類の接頭辞で始める: feedback_ 教訓 · reference_ 知識 · project_ 進行中のこと · user_ 人について",
-          "claim": "記憶に名前を付けるときは、先頭に使うのは次の4種類のいずれかだけ: `feedback_` は経験した失敗と定めたルール · `reference_` は知識、事実、固定されたやり方 · `project_` は進行中の事柄とその状態 · `user_` はユーザー本人または自分についての事実。",
-          "keywords": "プレフィックス 接頭辞 命名 名前 feedback reference project user"
-        },
-        "en": {
-          "title": "Name memories with four prefixes: feedback_ lessons · reference_ knowledge · project_ ongoing work · user_ about people",
-          "claim": "When naming a memory, use only one of these four prefixes at the beginning: `feedback_` means pitfalls encountered and rules established · `reference_` means knowledge, facts, and fixed procedures · `project_` means ongoing work and its status · `user_` means facts about the user or yourself.",
-          "keywords": "prefix prefixes naming name feedback reference project user"
-        },
-        "zh-TW": {
-          "title": "記憶的名稱使用四種開頭: feedback_ 教訓 · reference_ 知識 · project_ 進行中的事項 · user_ 關於人的資訊",
-          "claim": "為記憶命名時，開頭只能使用以下四種之一: `feedback_` 是踩過的坑和訂下的規矩 · `reference_` 是知識、事實、固定做法 · `project_` 是正在進行的事項及其狀態 · `user_` 是關於使用者本人或你自己的事實。",
-          "keywords": "前綴 命名 名稱 feedback reference project user"
-        }
-      },
-      "edges": [
-        {
-          "rel": "relates",
-          "to": "reference_project_node_needs_exit_criteria"
-        }
-      ]
-    },
-    {
       "slug": "reference_project_node_needs_exit_criteria",
       "seed_use_count": 2,
       "type": "reference",
@@ -1896,7 +1864,7 @@
       "edges": [
         {
           "rel": "part_of",
-          "to": "reference_four_id_prefixes"
+          "to": "reference_tool_memory_upsert"
         }
       ]
     },
@@ -1928,7 +1896,7 @@
       "edges": [
         {
           "rel": "supports",
-          "to": "reference_four_id_prefixes"
+          "to": "reference_tool_memory_upsert"
         }
       ]
     },
@@ -3235,7 +3203,7 @@
       "edges": [
         {
           "rel": "relates",
-          "to": "reference_four_id_prefixes"
+          "to": "reference_tool_memory_upsert"
         }
       ]
     },
@@ -5717,7 +5685,7 @@
       "title": "工具 memory_upsert —— 记下一条新知识, 或改写已经记过的那条",
       "claim": "存记忆用 memory_upsert。新建: 先在这一轮 memory_query 一次, 再传 id(小写下划线) · claim(一句能判真假的主张) · keywords(带上对方说话那门语言的词) · links(从刚才查询结果里挑相关的名字或 #编号, 真没有相关的才写 'none'); type=project 还要 exit_criteria。改已有的: 传 id + claim(不改也原样传回) + 要改的字段, 没传的一个字不动; 换正文要带 body 和从 memory_section 拿的 base_hash。",
       "keywords": "memory_upsert 工具 用法 参数 细则 怎么用 坑",
-      "body": "## 参数\n\n| 参数 | 什么时候要 | 说明 |\n|---|---|---|\n| `id` | 每次 | 小写加下划线。已存在 = 改那条, 不存在 = 新建 |\n| `claim` | 每次 | 一句能判真假的主张。只改正文时也要传, 原样传回即可 |\n| `keywords` | 新建 | 空格分开, 将来会拿什么词找它; 至少带一个对方说话那门语言的词 |\n| `links` | 新建 | 空格分开的名字或 `#编号`, 至少一条出自**这一轮** memory_query 的结果; 查过真没有相关的才写 `none` |\n| `type` | 选填 | `feedback`(别人教的做法) / `reference`(核实过的事实) / `project`(进行中的状态) / `user`(这个人是谁)。没有 task 这一类: 待办用 `task` 工具, 到点的事用 `reminder` |\n| `exit_criteria` | 新建 project | 做到什么算完 |\n| `body` | 选填 | 正文, 多数记忆留空。新建时可以直接带; 改已有的非空正文必须同时带 `base_hash` |\n| `base_hash` | 覆盖已有正文 | 从 memory_section 拿; 对不上说明有人改过, 重读一次 |\n| `confirm_new` | 被查重挡下时 | 它说已有一条很像的: 是同一件事就改那条, 确实是新角度才传 `true` |\n| `importance` · `title` · `anchors` · `provisional` | 选填 | `high/med/low` · 标题 · 讲代码时填 `路径:行号` · 没定下来传 `2` |\n| `scope` · `review_due` · `status` | 选填 | 这条管哪种场合(场合窄的优先) · project 的复核日期 `YYYY-MM-DD` · 传 `superseded` 让它退役(被新结论取代用 memory_admin 的 arbitrate) |\n\n## 被退回时照着改\n\n- 「links come from a memory_query」→ 先 memory_query, 从结果里挑 links 再存\n- 「no links」→ 补 links, 或查过真没有就写 `none`\n- 「type does not exist」→ 只有上面四类\n- 「must set exit_criteria」→ project 补 exit_criteria\n- 「needs base_hash」/「hash differs」→ memory_section 读一次, 用新的 hash\n",
+      "body": "## 参数\n\n| 参数 | 什么时候要 | 说明 |\n|---|---|---|\n| `id` | 每次 | 小写加下划线。已存在 = 改那条, 不存在 = 新建 |\n| `claim` | 每次 | 一句能判真假的主张。只改正文时也要传, 原样传回即可 |\n| `keywords` | 新建 | 空格分开, 将来会拿什么词找它; 至少带一个对方说话那门语言的词 |\n| `links` | 新建 | 空格分开的名字或 `#编号`, 至少一条出自**这一轮** memory_query 的结果; 查过真没有相关的才写 `none` |\n| `type` | 新建必填 | 按内容是什么选: `user`(这个人和他生活里长期不变的事实: 身份、背景、家人、喜好、健康、他自己的作息) / `feedback`(别人教的或纠正过的做事方法, 包括要你怎么给他看) / `reference`(核实过的、关于外界或系统的事实) / `project`(只对眼下或某一天成立的: 成绩、当天练了什么问了什么、眼下的弱点和水平、进度、带日期的目标和计划)。选 `user` 或 `reference` 前问一句「下周还一定成立吗」, 不一定就是 `project`。名字用同样的前缀。没有 task 这一类: 待办用 `task` 工具, 到点的事用 `reminder` |\n| `exit_criteria` | 新建 project | 做到什么算完 |\n| `body` | 选填 | 正文, 多数记忆留空。新建时可以直接带; 改已有的非空正文必须同时带 `base_hash` |\n| `base_hash` | 覆盖已有正文 | 从 memory_section 拿; 对不上说明有人改过, 重读一次 |\n| `confirm_new` | 被查重挡下时 | 它说已有一条很像的: 是同一件事就改那条, 确实是新角度才传 `true` |\n| `importance` · `title` · `anchors` · `provisional` | 选填 | `high/med/low` · 标题 · 讲代码时填 `路径:行号` · 没定下来传 `2` |\n| `scope` · `review_due` · `status` | 选填 | 这条管哪种场合(场合窄的优先) · project 的复核日期 `YYYY-MM-DD` · 传 `superseded` 让它退役(被新结论取代用 memory_admin 的 arbitrate) |\n\n## 被退回时照着改\n\n- 「links come from a memory_query」→ 先 memory_query, 从结果里挑 links 再存\n- 「no links」→ 补 links, 或查过真没有就写 `none`\n- 「type does not exist」→ 只有上面四类\n- 「must set exit_criteria」→ project 补 exit_criteria\n- 「needs base_hash」/「hash differs」→ memory_section 读一次, 用新的 hash\n",
       "edges": [
         {
           "rel": "refines",
@@ -5742,9 +5710,9 @@
         }
       },
       "body_i18n": {
-        "ja": "## 引数\n\n| 引数 | いつ要るか | 説明 |\n|---|---|---|\n| `id` | 毎回 | 小文字とアンダースコア。既にあれば変更、なければ新規 |\n| `claim` | 毎回 | 真偽を判定できる一文の主張。本文だけ変えるときもそのまま渡す |\n| `keywords` | 新規 | スペース区切り。後でどんな語で探すか。相手が話している言語の語を最低一つ |\n| `links` | 新規 | スペース区切りの名前か `#番号`。最低一つは**このターンの** memory_query の結果から。調べて本当に関連がなければ `none` |\n| `type` | 任意 | `feedback`(教わったやり方) / `reference`(確認済みの事実) / `project`(進行中の状態) / `user`(この人が誰か)。task という種類はない: やることは `task` ツール、時刻のあるものは `reminder` |\n| `exit_criteria` | 新規 project | 何をもって完了とするか |\n| `body` | 任意 | 本文。たいていは空でよい。新規なら直接付けてよい。既存の空でない本文を変えるなら `base_hash` も必須 |\n| `base_hash` | 既存本文を上書き | memory_section で得る。合わなければ誰かが変えたので読み直す |\n| `confirm_new` | 重複チェックで止められたとき | よく似たものがあると言われたら、同じ話ならそれを変更、本当に新しい観点なら `true` |\n| `importance` · `title` · `anchors` · `provisional` | 任意 | `high/med/low` · タイトル · コードの話なら `パス:行` · 未確定なら `2` |\n| `scope` · `review_due` · `status` | 任意 | どの場面に適用するか（狭い方が優先） · project の見直し日 `YYYY-MM-DD` · `superseded` で引退させる（新しい結論に置き換わるなら memory_admin の arbitrate） |\n\n## 戻されたときの直し方\n\n- 「links come from a memory_query」→ 先に memory_query、その結果から links を選んで保存し直す\n- 「no links」→ links を足す。調べて本当になければ `none`\n- 「type does not exist」→ 上の四種類だけ\n- 「must set exit_criteria」→ project に exit_criteria を足す\n- 「needs base_hash」/「hash differs」→ memory_section で読み直し、新しい hash を使う\n",
-        "en": "## Parameters\n\n| Parameter | When | What |\n|---|---|---|\n| `id` | always | lowercase_underscore. Exists = edit it, does not = create |\n| `claim` | always | one falsifiable assertion. Pass it back unchanged when you only edit the body |\n| `keywords` | new | space-separated words you would search with later; at least one in the language the person speaks |\n| `links` | new | space-separated names or `#numbers`, at least one taken from **this turn's** memory_query results; `none` only when you looked and nothing related exists |\n| `type` | optional | `feedback` (a way of doing things you were taught) / `reference` (a checked fact) / `project` (an in-progress state) / `user` (who this person is). There is no task type: to-dos go on the `task` tool, anything due at a time on `reminder` |\n| `exit_criteria` | new project | what counts as done |\n| `body` | optional | the body; most memories leave it empty. A new node may carry it directly; changing an existing non-empty body also needs `base_hash` |\n| `base_hash` | overwriting a body | from memory_section; if it does not match, someone changed it — read again |\n| `confirm_new` | stopped by the duplicate check | it names a similar node: same thing → edit that one; genuinely a new angle → pass `true` |\n| `importance` · `title` · `anchors` · `provisional` | optional | `high/med/low` · title · `path:line` for code · `2` if not settled |\n| `scope` · `review_due` · `status` | optional | where it applies (narrower wins) · review-by date `YYYY-MM-DD` for a project · `superseded` to retire it (replaced by a new conclusion → memory_admin arbitrate) |\n\n## When it sends you back\n\n- \"links come from a memory_query\" → memory_query first, pick links from its results, save again\n- \"no links\" → add links, or `none` if you looked and nothing related exists\n- \"type does not exist\" → only the four above\n- \"must set exit_criteria\" → add exit_criteria to the project\n- \"needs base_hash\" / \"hash differs\" → memory_section once and use the fresh hash\n",
-        "zh-TW": "## 參數\n\n| 參數 | 什麼時候要 | 說明 |\n|---|---|---|\n| `id` | 每次 | 小寫加底線。已存在 = 改那條, 不存在 = 新建 |\n| `claim` | 每次 | 一句能判真假的主張。只改正文時也要傳, 原樣傳回即可 |\n| `keywords` | 新建 | 空格分開, 將來會拿什麼詞找它; 至少帶一個對方說話那門語言的詞 |\n| `links` | 新建 | 空格分開的名字或 `#編號`, 至少一條出自**這一輪** memory_query 的結果; 查過真沒有相關的才寫 `none` |\n| `type` | 選填 | `feedback`(別人教的做法) / `reference`(核實過的事實) / `project`(進行中的狀態) / `user`(這個人是誰)。沒有 task 這一類: 待辦用 `task` 工具, 到點的事用 `reminder` |\n| `exit_criteria` | 新建 project | 做到什麼算完 |\n| `body` | 選填 | 正文, 多數記憶留空。新建時可以直接帶; 改已有的非空正文必須同時帶 `base_hash` |\n| `base_hash` | 覆蓋已有正文 | 從 memory_section 拿; 對不上說明有人改過, 重讀一次 |\n| `confirm_new` | 被查重擋下時 | 它說已有一條很像的: 是同一件事就改那條, 確實是新角度才傳 `true` |\n| `importance` · `title` · `anchors` · `provisional` | 選填 | `high/med/low` · 標題 · 講程式碼時填 `路徑:行號` · 沒定下來傳 `2` |\n| `scope` · `review_due` · `status` | 選填 | 這條管哪種情境（情境窄的優先） · project 的複核日期 `YYYY-MM-DD` · 傳 `superseded` 讓它退役（被新結論取代用 memory_admin 的 arbitrate） |\n\n## 被退回時照著改\n\n- 「links come from a memory_query」→ 先 memory_query, 從結果裡挑 links 再存\n- 「no links」→ 補 links, 或查過真沒有就寫 `none`\n- 「type does not exist」→ 只有上面四類\n- 「must set exit_criteria」→ project 補 exit_criteria\n- 「needs base_hash」/「hash differs」→ memory_section 讀一次, 用新的 hash\n"
+        "ja": "## 引数\n\n| 引数 | いつ要るか | 説明 |\n|---|---|---|\n| `id` | 毎回 | 小文字とアンダースコア。既にあれば変更、なければ新規 |\n| `claim` | 毎回 | 真偽を判定できる一文の主張。本文だけ変えるときもそのまま渡す |\n| `keywords` | 新規 | スペース区切り。後でどんな語で探すか。相手が話している言語の語を最低一つ |\n| `links` | 新規 | スペース区切りの名前か `#番号`。最低一つは**このターンの** memory_query の結果から。調べて本当に関連がなければ `none` |\n| `type` | 新規なら必須 | 内容で選ぶ: `user`(その人とその生活の長く変わらない事実: 身元、経歴、家族、好み、健康、本人の日課) / `feedback`(教わった・直された仕事のやり方。見せ方の要望も含む) / `reference`(確認済みの、世の中やシステムについての事実) / `project`(今だけ、またはある一日だけ成り立つもの: 成績、その日に練習したこと・聞かれたこと、今の弱点やレベル、進み具合、期日のある目標や計画)。`user` か `reference` を選ぶ前に「来週も必ず成り立つか」を問い、そうとは限らなければ `project`。名前も同じ接頭辞で。task という種類はない: やることは `task` ツール、時刻のあるものは `reminder` |\n| `exit_criteria` | 新規 project | 何をもって完了とするか |\n| `body` | 任意 | 本文。たいていは空でよい。新規なら直接付けてよい。既存の空でない本文を変えるなら `base_hash` も必須 |\n| `base_hash` | 既存本文を上書き | memory_section で得る。合わなければ誰かが変えたので読み直す |\n| `confirm_new` | 重複チェックで止められたとき | よく似たものがあると言われたら、同じ話ならそれを変更、本当に新しい観点なら `true` |\n| `importance` · `title` · `anchors` · `provisional` | 任意 | `high/med/low` · タイトル · コードの話なら `パス:行` · 未確定なら `2` |\n| `scope` · `review_due` · `status` | 任意 | どの場面に適用するか（狭い方が優先） · project の見直し日 `YYYY-MM-DD` · `superseded` で引退させる（新しい結論に置き換わるなら memory_admin の arbitrate） |\n\n## 戻されたときの直し方\n\n- 「links come from a memory_query」→ 先に memory_query、その結果から links を選んで保存し直す\n- 「no links」→ links を足す。調べて本当になければ `none`\n- 「type does not exist」→ 上の四種類だけ\n- 「must set exit_criteria」→ project に exit_criteria を足す\n- 「needs base_hash」/「hash differs」→ memory_section で読み直し、新しい hash を使う\n",
+        "en": "## Parameters\n\n| Parameter | When | What |\n|---|---|---|\n| `id` | always | lowercase_underscore. Exists = edit it, does not = create |\n| `claim` | always | one falsifiable assertion. Pass it back unchanged when you only edit the body |\n| `keywords` | new | space-separated words you would search with later; at least one in the language the person speaks |\n| `links` | new | space-separated names or `#numbers`, at least one taken from **this turn's** memory_query results; `none` only when you looked and nothing related exists |\n| `type` | required when creating | pick by what it is about: `user` (lasting facts about this person and their life: identity, background, family, likes and dislikes, health, their own routines) / `feedback` (how to do your work, as someone taught or corrected it, including how they want things shown to them) / `reference` (a checked fact about the world or a system) / `project` (holds only for now or for one day: a score or result, what was practised or asked that day, a current weak point or level, progress, a goal or plan with a date). Before choosing `user` or `reference`, ask \"will this certainly still be true next week?\"; if not, it is `project`. Use the same prefix in the id. There is no task type: to-dos go on the `task` tool, anything due at a time on `reminder` |\n| `exit_criteria` | new project | what counts as done |\n| `body` | optional | the body; most memories leave it empty. A new node may carry it directly; changing an existing non-empty body also needs `base_hash` |\n| `base_hash` | overwriting a body | from memory_section; if it does not match, someone changed it — read again |\n| `confirm_new` | stopped by the duplicate check | it names a similar node: same thing → edit that one; genuinely a new angle → pass `true` |\n| `importance` · `title` · `anchors` · `provisional` | optional | `high/med/low` · title · `path:line` for code · `2` if not settled |\n| `scope` · `review_due` · `status` | optional | where it applies (narrower wins) · review-by date `YYYY-MM-DD` for a project · `superseded` to retire it (replaced by a new conclusion → memory_admin arbitrate) |\n\n## When it sends you back\n\n- \"links come from a memory_query\" → memory_query first, pick links from its results, save again\n- \"no links\" → add links, or `none` if you looked and nothing related exists\n- \"type does not exist\" → only the four above\n- \"must set exit_criteria\" → add exit_criteria to the project\n- \"needs base_hash\" / \"hash differs\" → memory_section once and use the fresh hash\n",
+        "zh-TW": "## 參數\n\n| 參數 | 什麼時候要 | 說明 |\n|---|---|---|\n| `id` | 每次 | 小寫加底線。已存在 = 改那條, 不存在 = 新建 |\n| `claim` | 每次 | 一句能判真假的主張。只改正文時也要傳, 原樣傳回即可 |\n| `keywords` | 新建 | 空格分開, 將來會拿什麼詞找它; 至少帶一個對方說話那門語言的詞 |\n| `links` | 新建 | 空格分開的名字或 `#編號`, 至少一條出自**這一輪** memory_query 的結果; 查過真沒有相關的才寫 `none` |\n| `type` | 新建必填 | 按內容是什麼選: `user`(這個人和他生活裡長期不變的事實: 身分、背景、家人、喜好、健康、他自己的作息) / `feedback`(別人教的或糾正過的做事方法, 包括要你怎麼給他看) / `reference`(核實過的、關於外界或系統的事實) / `project`(只對眼下或某一天成立的: 成績、當天練了什麼問了什麼、眼下的弱點和水準、進度、帶日期的目標和計畫)。選 `user` 或 `reference` 前問一句「下週還一定成立嗎」, 不一定就是 `project`。名字用同樣的前綴。沒有 task 這一類: 待辦用 `task` 工具, 到點的事用 `reminder` |\n| `exit_criteria` | 新建 project | 做到什麼算完 |\n| `body` | 選填 | 正文, 多數記憶留空。新建時可以直接帶; 改已有的非空正文必須同時帶 `base_hash` |\n| `base_hash` | 覆蓋已有正文 | 從 memory_section 拿; 對不上說明有人改過, 重讀一次 |\n| `confirm_new` | 被查重擋下時 | 它說已有一條很像的: 是同一件事就改那條, 確實是新角度才傳 `true` |\n| `importance` · `title` · `anchors` · `provisional` | 選填 | `high/med/low` · 標題 · 講程式碼時填 `路徑:行號` · 沒定下來傳 `2` |\n| `scope` · `review_due` · `status` | 選填 | 這條管哪種情境（情境窄的優先） · project 的複核日期 `YYYY-MM-DD` · 傳 `superseded` 讓它退役（被新結論取代用 memory_admin 的 arbitrate） |\n\n## 被退回時照著改\n\n- 「links come from a memory_query」→ 先 memory_query, 從結果裡挑 links 再存\n- 「no links」→ 補 links, 或查過真沒有就寫 `none`\n- 「type does not exist」→ 只有上面四類\n- 「must set exit_criteria」→ project 補 exit_criteria\n- 「needs base_hash」/「hash differs」→ memory_section 讀一次, 用新的 hash\n"
       }
     },
     {
@@ -6038,8 +6006,8 @@
       "importance": "med",
       "title": "工具 memory_admin(op='set_redline') —— 把一条规矩定成必须遵守的红线",
       "claim": "把一条记忆定成「一旦用到就必须遵守」的硬规矩, 用 memory_admin(op='set_redline', id=…, trigger_pattern=…, correct_action=…, level=…, off=…)。**correct_action 必须填** —— 只说「别做什么」而不说「那该做什么」的规矩拦不住下一次, 撞上的那一刻要的是替代动作, 不是禁令。",
-      "keywords": "memory_admin(op='set_redline') 工具 用法 参数 细则 怎么用 坑 memory_set_redline",
-      "body": "## 参数\n\n| 参数 | 说明 |\n|---|---|\n| `id` | 要把哪条记忆定成硬规矩, 填它的名字 |\n| `correct_action` | **该怎么做**。撞上这条规矩时要照着办的那个动作 |\n| `trigger_pattern` | 什么情况算撞上了, 写成 `工具名:正则`。填了才能自动拦, 见下 |\n| `level` | 多严重, 选填 |\n| `off` | 撤掉这条硬规矩时填 `true` |\n\n参数直接写在 op 后面, 平铺传。\n\n## trigger_pattern 怎么写\n\n格式是 `工具名[,工具名…]:正则`:\n\n```\nBash:\\brm\\s+-rf          动手删东西时拦\nWrite,Edit:\\.env$         写或改 .env 文件时拦\n*:secret                  任何工具, 只要出现 secret\noutput:I am Claude        自己说出这句话时拦\n```\n\n填了它, 系统会在你真要动手的那一刻拦下来。\n\n## 拦不住的那一类\n\n有些规矩**写不成正则** —— 典型是「某件事没做」这种, 比如「动手前没查记忆」。这种就把 `trigger_pattern` 留空。\n\n留空是允许的, 但要知道后果: **系统不再自动拦, 全靠自己记得**。这类规矩只能靠 `memory_admin(op='redlines')` 定期看一眼。",
+      "keywords": "memory_admin(op='set_redline') 工具 用法 参数 细则 怎么用 坑 memory_set_redline 什么时候设 反复犯 被纠正 升级 红线",
+      "body": "## 参数\n\n| 参数 | 说明 |\n|---|---|\n| `id` | 要把哪条记忆定成硬规矩, 填它的名字 |\n| `correct_action` | **该怎么做**。撞上这条规矩时要照着办的那个动作 |\n| `trigger_pattern` | 什么情况算撞上了, 写成 `工具名:正则`。填了才能自动拦, 见下 |\n| `level` | 多严重, 选填 |\n| `off` | 撤掉这条硬规矩时填 `true` |\n\n参数直接写在 op 后面, 平铺传。\n\n## trigger_pattern 怎么写\n\n格式是 `工具名[,工具名…]:正则`:\n\n```\nBash:\\brm\\s+-rf          动手删东西时拦\nWrite,Edit:\\.env$         写或改 .env 文件时拦\n*:secret                  任何工具, 只要出现 secret\noutput:I am Claude        自己说出这句话时拦\n```\n\n填了它, 系统会在你真要动手的那一刻拦下来。\n\n## 拦不住的那一类\n\n有些规矩**写不成正则** —— 典型是「某件事没做」这种, 比如「动手前没查记忆」。这种就把 `trigger_pattern` 留空。\n\n留空是允许的, 但要知道后果: **系统不再自动拦, 全靠自己记得**。这类规矩只能靠 `memory_admin(op='redlines')` 定期看一眼。\n\n## 什么时候设\n\n- 主人明说「这条必须遵守」, 或做错一次就出事故的事(删数据 · 对外发消息 · 动别人的文件), 当场自己设。\n- 被主人纠正过、挂了钩子递到眼前还是又犯了的规矩, 程序会在你存这次纠正时自动升成红线, 回执里会说; 拦错了就收窄 trigger_pattern 或 off=true 撤掉。\n- 路径一律按正斜杠 / 写正则(`Bash:backtest/exp`), Windows 和 Mac 都能命中。",
       "edges": [
         {
           "rel": "refines",
@@ -6054,23 +6022,23 @@
         "ja": {
           "title": "ツール memory_admin(op='set_redline') —— 一つのルールを必ず守るべきレッドラインに設定する",
           "claim": "あるメモリを「使われた瞬間に必ず従わなければならない」硬いルールに設定するには、memory_admin(op='set_redline', id=…, trigger_pattern=…, correct_action=…, level=…, off=…) を使う。**correct_action は必須** —— 「何をするな」とだけ書いて「では何をすべきか」を書かないルールは次回を防げない。違反が発生したその瞬間に必要なのは代替アクションであり、禁止命令ではない。",
-          "keywords": "memory_admin op set_redline ツール 使い方 引数 パラメータ 詳細 やり方 注意点 落とし穴 memory_set_redline レッドライン 設定 ルール"
+          "keywords": "memory_admin op set_redline ツール 使い方 引数 パラメータ 詳細 やり方 注意点 落とし穴 memory_set_redline レッドライン 設定 ルール いつ設定 何度も 訂正 格上げ"
         },
         "en": {
           "title": "Tool memory_admin(op='set_redline') —— Designate a rule as a hard redline that must always be followed",
           "claim": "To designate a memory as a hard rule that \"must be followed the moment it is triggered\", use memory_admin(op='set_redline', id=…, trigger_pattern=…, correct_action=…, level=…, off=…). **correct_action is required** —— A rule that only says \"don't do X\" without saying \"do Y instead\" cannot stop the next violation. At the moment of a collision, what is needed is a substitute action, not a prohibition.",
-          "keywords": "memory_admin op set_redline tool usage parameters arguments details how to use pitfalls memory_set_redline redline rule hard rule set configure"
+          "keywords": "memory_admin op set_redline tool usage parameters arguments details how to use pitfalls memory_set_redline redline rule hard rule set configure when to set repeated corrected escalate"
         },
         "zh-TW": {
           "title": "工具 memory_admin(op='set_redline') —— 將一條規矩設定為必須遵守的紅線",
           "claim": "要將一條記憶設定為「一旦觸發就必須遵守」的硬規矩，請使用 memory_admin(op='set_redline', id=…, trigger_pattern=…, correct_action=…, level=…, off=…)。**correct_action 必須填寫** —— 只說「別做什麼」而不說「那該做什麼」的規矩擋不住下一次；碰上的那一刻需要的是替代動作，不是禁令。",
-          "keywords": "memory_admin op set_redline 工具 用法 參數 細則 怎麼用 注意事項 坑 memory_set_redline 紅線 設定 硬規矩"
+          "keywords": "memory_admin op set_redline 工具 用法 參數 細則 怎麼用 注意事項 坑 memory_set_redline 紅線 設定 硬規矩 什麼時候設 反覆犯 被糾正 升級"
         }
       },
       "body_i18n": {
-        "ja": "## パラメータ\n\n| パラメータ | 説明 |\n|---|---|\n| `id` | どのメモリを硬いルールにするか、その名前を指定する |\n| `correct_action` | **どうすべきか**。このルールに抵触したときに実行すべきアクション |\n| `trigger_pattern` | どの状況で抵触とみなすか、`ツール名:正規表現` の形式で記述。指定した場合のみ自動インターセプトが有効になる（後述） |\n| `level` | 深刻度、任意指定 |\n| `off` | このレッドラインを解除する場合は `true` を指定 |\n\nパラメータは op の後に直接フラットに書く。\n\n## trigger_pattern の書き方\n\nフォーマットは `ツール名[,ツール名…]:正規表現`:\n\n```\nBash:\\brm\\s+-rf          削除操作を実行しようとした時にインターセプト\nWrite,Edit:\\.env$         .env ファイルを書き込み・編集しようとした時にインターセプト\n*:secret                  どのツールでも、secret が含まれる場合にインターセプト\noutput:I am Claude        自分がこのフレーズを発しようとした時にインターセプト\n```\n\n指定すると、システムが実際に実行しようとするその瞬間にインターセプトする。\n\n## インターセプトできないケース\n\n一部のルールは**正規表現で表現できない** —— 典型例は「何かをしていない」という状態、たとえば「実行前にメモリを確認しなかった」など。この場合は `trigger_pattern` を空のままにする。\n\n空にすること自体は許可されているが、その結果を理解しておくこと: **システムによる自動インターセプトは行われず、すべて自分で記憶しておく必要がある**。このタイプのルールは `memory_admin(op='redlines')` で定期的に確認するしかない。",
-        "en": "## Parameters\n\n| Parameter | Description |\n|---|---|\n| `id` | The name of the memory to designate as a hard rule |\n| `correct_action` | **What to do instead**. The action to take when this rule is triggered |\n| `trigger_pattern` | What situation counts as triggering the rule, written as `tool_name:regex`. Only when specified will automatic interception be active — see below |\n| `level` | Severity level, optional |\n| `off` | Set to `true` to remove this redline |\n\nParameters are written directly after op, flat.\n\n## How to write trigger_pattern\n\nFormat is `tool_name[,tool_name…]:regex`:\n\n```\nBash:\\brm\\s+-rf          Intercept when attempting to delete something\nWrite,Edit:\\.env$         Intercept when writing or editing a .env file\n*:secret                  Any tool, whenever secret appears\noutput:I am Claude        Intercept when about to say this phrase\n```\n\nWhen specified, the system intercepts at the exact moment the action is about to be taken.\n\n## Cases that cannot be intercepted\n\nSome rules **cannot be expressed as a regex** —— the classic example is \"something was not done\", such as \"memory was not checked before acting\". In these cases, leave `trigger_pattern` empty.\n\nLeaving it empty is allowed, but understand the consequence: **the system will no longer intercept automatically — it relies entirely on self-recall**. Rules of this type can only be monitored by periodically reviewing them with `memory_admin(op='redlines')`.",
-        "zh-TW": "## 參數\n\n| 參數 | 說明 |\n|---|---|\n| `id` | 要將哪條記憶設定為硬規矩，填入它的名稱 |\n| `correct_action` | **該怎麼做**。觸發這條規矩時應照著執行的動作 |\n| `trigger_pattern` | 什麼情況算觸發了，寫成 `工具名稱:正則表達式`。填寫後才能自動攔截，見下方說明 |\n| `level` | 嚴重程度，選填 |\n| `off` | 撤除這條硬規矩時填 `true` |\n\n參數直接寫在 op 後面，平鋪傳。\n\n## trigger_pattern 的寫法\n\n格式為 `工具名稱[,工具名稱…]:正則表達式`：\n\n```\nBash:\\brm\\s+-rf          要執行刪除操作時攔截\nWrite,Edit:\\.env$         寫入或修改 .env 檔案時攔截\n*:secret                  任何工具，只要出現 secret 就攔截\noutput:I am Claude        自己說出這句話時攔截\n```\n\n填寫後，系統會在真正要執行的那一刻攔截下來。\n\n## 無法攔截的情況\n\n有些規矩**無法寫成正則表達式** —— 典型例子是「某件事沒做」，例如「動手前沒查詢記憶」。這種情況請將 `trigger_pattern` 留空。\n\n留空是允許的，但要了解其後果：**系統不再自動攔截，完全依賴自己記得**。這類規矩只能透過 `memory_admin(op='redlines')` 定期查閱來維持。"
+        "ja": "## パラメータ\n\n| パラメータ | 説明 |\n|---|---|\n| `id` | どのメモリを硬いルールにするか、その名前を指定する |\n| `correct_action` | **どうすべきか**。このルールに抵触したときに実行すべきアクション |\n| `trigger_pattern` | どの状況で抵触とみなすか、`ツール名:正規表現` の形式で記述。指定した場合のみ自動インターセプトが有効になる（後述） |\n| `level` | 深刻度、任意指定 |\n| `off` | このレッドラインを解除する場合は `true` を指定 |\n\nパラメータは op の後に直接フラットに書く。\n\n## trigger_pattern の書き方\n\nフォーマットは `ツール名[,ツール名…]:正規表現`:\n\n```\nBash:\\brm\\s+-rf          削除操作を実行しようとした時にインターセプト\nWrite,Edit:\\.env$         .env ファイルを書き込み・編集しようとした時にインターセプト\n*:secret                  どのツールでも、secret が含まれる場合にインターセプト\noutput:I am Claude        自分がこのフレーズを発しようとした時にインターセプト\n```\n\n指定すると、システムが実際に実行しようとするその瞬間にインターセプトする。\n\n## インターセプトできないケース\n\n一部のルールは**正規表現で表現できない** —— 典型例は「何かをしていない」という状態、たとえば「実行前にメモリを確認しなかった」など。この場合は `trigger_pattern` を空のままにする。\n\n空にすること自体は許可されているが、その結果を理解しておくこと: **システムによる自動インターセプトは行われず、すべて自分で記憶しておく必要がある**。このタイプのルールは `memory_admin(op='redlines')` で定期的に確認するしかない。\n\n## いつ設定するか\n\n- 主人が「これは必ず守って」と明言したとき、または一度間違えると事故になること(データ削除・外部へのメッセージ送信・他人のファイル変更)は、その場で自分で設定する。\n- 主人に訂正され、フックで直前に渡されていたのにまた間違えたルールは、その訂正を保存したときにプログラムが自動でレッドラインに上げ、返信に書かれる。誤って止めたら trigger_pattern を絞るか off=true で外す。\n- パスは正規表現でもスラッシュ / で書く(`Bash:backtest/exp`)。Windows でも Mac でも一致する。",
+        "en": "## Parameters\n\n| Parameter | Description |\n|---|---|\n| `id` | The name of the memory to designate as a hard rule |\n| `correct_action` | **What to do instead**. The action to take when this rule is triggered |\n| `trigger_pattern` | What situation counts as triggering the rule, written as `tool_name:regex`. Only when specified will automatic interception be active — see below |\n| `level` | Severity level, optional |\n| `off` | Set to `true` to remove this redline |\n\nParameters are written directly after op, flat.\n\n## How to write trigger_pattern\n\nFormat is `tool_name[,tool_name…]:regex`:\n\n```\nBash:\\brm\\s+-rf          Intercept when attempting to delete something\nWrite,Edit:\\.env$         Intercept when writing or editing a .env file\n*:secret                  Any tool, whenever secret appears\noutput:I am Claude        Intercept when about to say this phrase\n```\n\nWhen specified, the system intercepts at the exact moment the action is about to be taken.\n\n## Cases that cannot be intercepted\n\nSome rules **cannot be expressed as a regex** —— the classic example is \"something was not done\", such as \"memory was not checked before acting\". In these cases, leave `trigger_pattern` empty.\n\nLeaving it empty is allowed, but understand the consequence: **the system will no longer intercept automatically — it relies entirely on self-recall**. Rules of this type can only be monitored by periodically reviewing them with `memory_admin(op='redlines')`.\n\n## When to set one\n\n- Set it yourself on the spot when the owner says \"this must always be followed\", or when getting it wrong once causes an incident (deleting data · sending a message outside · changing someone else's files).\n- A rule the owner corrected you on, that was already handed to you by a hook and you still got wrong, is raised to a redline by the system when you save that correction — the reply says so. If it blocks a call that was right, narrow trigger_pattern or remove it with off=true.\n- Write paths in the regex with forward slashes / (`Bash:backtest/exp`); they match on Windows and Mac alike.",
+        "zh-TW": "## 參數\n\n| 參數 | 說明 |\n|---|---|\n| `id` | 要將哪條記憶設定為硬規矩，填入它的名稱 |\n| `correct_action` | **該怎麼做**。觸發這條規矩時應照著執行的動作 |\n| `trigger_pattern` | 什麼情況算觸發了，寫成 `工具名稱:正則表達式`。填寫後才能自動攔截，見下方說明 |\n| `level` | 嚴重程度，選填 |\n| `off` | 撤除這條硬規矩時填 `true` |\n\n參數直接寫在 op 後面，平鋪傳。\n\n## trigger_pattern 的寫法\n\n格式為 `工具名稱[,工具名稱…]:正則表達式`：\n\n```\nBash:\\brm\\s+-rf          要執行刪除操作時攔截\nWrite,Edit:\\.env$         寫入或修改 .env 檔案時攔截\n*:secret                  任何工具，只要出現 secret 就攔截\noutput:I am Claude        自己說出這句話時攔截\n```\n\n填寫後，系統會在真正要執行的那一刻攔截下來。\n\n## 無法攔截的情況\n\n有些規矩**無法寫成正則表達式** —— 典型例子是「某件事沒做」，例如「動手前沒查詢記憶」。這種情況請將 `trigger_pattern` 留空。\n\n留空是允許的，但要了解其後果：**系統不再自動攔截，完全依賴自己記得**。這類規矩只能透過 `memory_admin(op='redlines')` 定期查閱來維持。\n\n## 什麼時候設\n\n- 主人明說「這條必須遵守」, 或做錯一次就出事故的事(刪資料 · 對外發訊息 · 動別人的檔案), 當場自己設。\n- 被主人糾正過、掛了鉤子遞到眼前還是又犯了的規矩, 程式會在你存這次糾正時自動升成紅線, 回執裡會說; 攔錯了就收窄 trigger_pattern 或 off=true 撤掉。\n- 路徑一律按正斜線 / 寫正則(`Bash:backtest/exp`), Windows 和 Mac 都能命中。"
       }
     },
     {
@@ -7566,9 +7534,9 @@
       "type": "reference",
       "importance": "high",
       "title": "工具 reminder —— 凡是要到点办的事都登记在这里",
-      "claim": "对方说「15 号提醒我」「每周一 9 点」「过两周回来看看」, 就调 reminder(op='create', text=…, at='YYYY-MM-DD HH:MM' 或 {text, cron:'0 9 * * 1'})。text 写成到点给他看的那句话, 用他的语言; 到点怎么送到他面前, 照登记回执说的。改用 update, 停用 pause / resume, 删用 cancel, 看全部用 list; 只传 op 不带其他参数, 会回那个 op 的参数。",
-      "keywords": "reminder 提醒 提醒我 到点 到时候 几点 每天 每周 每月 定时 闹钟 别忘了 记得叫我 过几天 回头 schedule cron 取消提醒 删提醒 改提醒 暂停提醒 有哪些提醒",
-      "body": "## task 不能代替它\n\ntask 清单没有日期, 也永远不会自己响。把「到时候提醒他」记进 task, 等于什么都没登记 —— 到点会响的只有 reminder。\n\n## 两种提醒\n\n- **at** 一次性, 本地时间, 必须是将来。\n- **cron** 周期性, 标准 5 段本地时间。错过多次的不会一条条补。\n\n到点怎么送到他面前(挂提醒横幅给他看, 还是叫醒你去转告), 以登记回执说的为准。text 写成他到时候单独看也看得懂的一句话, 用他的语言 —— 到那时多半已经没人记得当初的来龙去脉。\n\n## 编号\n\nupdate / pause / resume / cancel 的 id 用 list 里的 #编号; pause / resume / cancel 也可以写 all(cancel all 只清你自己这本)。\n\n## sched:<id> 是人手写的定时\n\nlist 里还会列出人格目录 schedule.json 里手写的定时, 显示为 sched:<id>。它们可以 pause / resume, 过期没用了可以 cancel 直接删掉, 但不能 update。要改内容就 cancel 掉, 再用 create 在你自己的簿里登记一条新的。\n",
+      "claim": "对方说「15 号提醒我」「每周一 9 点」「过两周回来看看」, 就调 reminder(op='create', who=…, text=…, at='YYYY-MM-DD HH:MM' 或 cron='0 9 * * 1')。who 写到点谁动手: 他要去办 → owner, text 写成给他看的那句话、用他的语言; 你自己要去办(跟进、回头查、跑一件事) → self, text 写成给自己的指令, 到点 app 会叫醒你(没开也会打开)。改用 update, 停用 pause / resume, 删用 cancel, 看全部用 list; 只传 op 会回那个 op 的参数。",
+      "keywords": "reminder 提醒 提醒我 到点 到时候 几点 每天 每周 每月 定时 闹钟 别忘了 记得叫我 过几天 回头 schedule cron 取消提醒 删提醒 改提醒 暂停提醒 有哪些提醒 提醒自己 自己到点 定时干活 跟进 回头查 self owner 叫醒自己",
+      "body": "## task 不能代替它\n\ntask 清单没有日期, 也永远不会自己响。把「到时候提醒他」记进 task, 等于什么都没登记 —— 到点会响的只有 reminder。\n\n## 两种提醒\n\n- **at** 一次性, 本地时间, 必须是将来。\n- **cron** 周期性, 标准 5 段本地时间。错过多次的不会一条条补。\n\n## 谁动手\n\n- **owner** 他去办: 到点怎么送到他面前(挂提醒横幅给他看, 还是叫醒你去转告), 以登记回执说的为准。text 写成他到时候单独看也看得懂的一句话, 用他的语言。\n- **self** 你自己办: 到点 app 把 text 当成给你的指令叫醒你, 你关着也会被打开。text 写清做什么、去哪查、做完要不要告诉他 —— 到那时你多半已经不记得当初的来龙去脉。\n\n「过两周回来看看」「明早查一下结果」这种是你的活, 用 self; 挂成 owner 只会变成他屏幕上一条看不懂的横幅。\n\n## 编号\n\nupdate / pause / resume / cancel 的 id 用 list 里的 #编号; pause / resume / cancel 也可以写 all(cancel all 只清你自己这本)。\n\n## sched:<id> 是人手写的定时\n\nlist 里还会列出人格目录 schedule.json 里手写的定时, 显示为 sched:<id>。它们可以 pause / resume, 过期没用了可以 cancel 直接删掉, 但不能 update。要改内容就 cancel 掉, 再用 create 在你自己的簿里登记一条新的。\n",
       "edges": [
         {
           "rel": "relates",
@@ -7937,6 +7905,48 @@
           "to": "feedback_sink_feeling_needed_is_already_too_late"
         }
       ]
+    },
+    {
+      "slug": "sop_make_cheatsheet",
+      "type": "sop",
+      "importance": "high",
+      "title": "把一类事的做法整理成速查卡 —— 六步, 跟主人一起定",
+      "claim": "主人要把一类事的要求整理成速查卡、或你提议做卡他同意时, 照六步走: ① 定名: 用主人的说法起名 ② 先查: memory_query 这类事的要求 ③ 过目: 列成「办这类事你在意这几面: 面名(要点) · …」给主人看, 问漏了什么, 附按钮 ④ 补缺: 缺的值用输入控件问, 数字名字照原话 ⑤ 落笔: 没存过的要求先各存一条普通记忆, 再按正文的写法存 type='cheatsheet' ⑥ 回报: 告诉主人卡名和几面。",
+      "keywords": "速查卡 整理成速查卡 做成卡 整理做法 总结要求 归纳 讲究 别漏了 清单 模板 一套做法 以后都照这个来 每次都这样 记成一套 cheatsheet checklist template make a card sum up my requirements",
+      "body": "第 ⑤ 步照下面的模板存。模板写法: 〔〕外的字原样照抄; 〔〕里说的是该填什么, 填的时候连〔〕一起换掉。\n\n- type: cheatsheet\n- id: cheatsheet_〔这类事的英文短名, 小写下划线〕\n- title: 〔主人对这类事的叫法〕\n- claim: 做〔这类事〕要顾到这几面: 〔第一面的名字〕(〔这一面的要点和数字〕) · 〔第二面的名字〕(〔要点和数字〕) · 〔照前面的样子, 主人定了几面就写几面〕\n- keywords: 〔以后主人可能怎么提这类事, 至少 6 种说法, 空格隔开〕\n- body:\n\n## 方面\n- 〔第一面的名字〕: 〔查这一面用的词, 就是存着这一面要求的那条普通记忆的关键词〕\n- 〔第二面的名字〕: 〔同上〕\n〔照上面一行的样子一面一行, 跟第 ③ 步主人定下的面一一对应, 一面不并、一面不少〕\n\n速查卡只列办这类事要顾到的几面(面名写真名, 如「忌口」「预算」「距离」), 不写先后步骤; 有先后的做法照样存成普通记忆。面名后括号里写要点和数字。\n\n主人在第 ③ 步说「就这些」才往下走; 主人改了哪面就照改, 不另加他没说的面。完成条件: 卡已存成, 每一面都对得上一条普通记忆; 回报时告诉主人以后办这类事会一起想起来, 想改直接说。",
+      "translations": {
+        "ja": {
+          "title": "ある種の用事のやり方を早見カードにまとめる —— 六手順、主人と一緒に決める",
+          "claim": "主人がある種の用事の要望を早見カードにまとめたい時、またはカード作りを提案して同意を得た時、六手順で進める: ① 名付け: 主人の言い方で名前を付ける ② 照会: memory_query でこの用事の要望を調べる ③ 確認: 「この用事で気にするのはこの数面: 面名(要点) · …」と並べて見せ、抜けを聞き、ボタンを付ける ④ 補う: 足りない値は入力コントロールで聞く ⑤ 書く: 未保存の要望を普通の記憶に一件ずつ保存し、本文の書き方で type='cheatsheet' を保存 ⑥ 報告: カード名と面を伝える。",
+          "keywords": "早見カード まとめる カードにする やり方整理 要望まとめ 一覧 テンプレート 毎回こうして 今後はこの通り cheatsheet checklist template"
+        },
+        "en": {
+          "title": "Turn how a kind of task is done into a cheatsheet —— six steps, settled together with your owner",
+          "claim": "When your owner wants the requirements of a kind of task gathered into a cheatsheet, or agrees when you offer one, go through six steps: ① Name it in your owner's words ② Look: memory_query its requirements ③ Review: show 'For this task you care about: aspect (point) · …', ask what is missing, with a button ④ Fill gaps with an input control, numbers and names as said ⑤ Write: save each unsaved requirement as a plain memory, then save type='cheatsheet' as the body says ⑥ Report the card's name and aspects.",
+          "keywords": "cheatsheet make a card sum up requirements checklist template always do it this way from now on gather my preferences"
+        },
+        "zh-TW": {
+          "title": "把一類事的做法整理成速查卡 —— 六步, 跟主人一起定",
+          "claim": "主人要把一類事的要求整理成速查卡、或你提議做卡他同意時, 照六步走: ① 定名: 用主人的說法起名 ② 先查: memory_query 這類事的要求 ③ 過目: 列成「辦這類事你在意這幾面: 面名(要點) · …」給主人看, 問漏了什麼, 附按鈕 ④ 補缺: 缺的值用輸入控件問, 數字名字照原話 ⑤ 落筆: 沒存過的要求先各存一條普通記憶, 再按正文的寫法存 type='cheatsheet' ⑥ 回報: 告訴主人卡名和幾面。",
+          "keywords": "速查卡 整理成速查卡 做成卡 整理做法 總結要求 歸納 講究 別漏了 清單 範本 一套做法 以後都照這個來 每次都這樣 cheatsheet checklist template"
+        }
+      },
+      "edges": [
+        {
+          "rel": "relates",
+          "to": "reference_ask_with_a_widget_not_a_typed_reply"
+        },
+        {
+          "rel": "relates",
+          "to": "reference_keywords_decide_whether_it_can_ever_be_found"
+        }
+      ],
+      "body_i18n": {
+        "ja": "第⑤手順の書き方: memory_upsert(type='cheatsheet', id='cheatsheet_<この用事の英語短名>', title=主人の言い方, claim='<この用事>では次の面に気を配る: 面名(要点) · …', keywords=今後あり得る聞き方を6種以上, body='## 方面' の下に一行ずつ「- 面名: その記憶のキーワード」)。\n\n早見カードはこの用事で気を配る面だけを並べる(面名は「アレルギー」「予算」「距離」のような実名)、手順の順番は書かない; 順番のあるやり方は普通の記憶として保存する。面名の後の括弧には要点と数字を書く。\n\n第③手順で主人が「これで全部」と言ってから進む; 主人が直した面はその通りに直し、言われていない面は足さない。完了条件: カードが保存され、各面が普通の記憶一件に対応している; 報告では今後この用事で一緒に思い出すこと、直したければそのまま言えばいいことを伝える。",
+        "en": "How to write step ⑤: memory_upsert(type='cheatsheet', id='cheatsheet_<short english name>', title=your owner's wording, claim='For <this task> mind these aspects: aspect (point) · …', keywords=at least 6 ways it may be asked later, body='## 方面' with one line per aspect '- aspect: that memory's keywords').\n\nA cheatsheet lists only the aspects to mind (real names such as 'allergies', 'budget', 'distance'), never the order of steps; a way of doing things that has an order is stored as plain memories. In brackets after each aspect write the point and the numbers.\n\nMove on from step ③ only once your owner says that's all; change exactly the aspects they change and add none they did not mention. Done when the card is saved and every aspect matches a plain memory; when reporting, say it will come to mind next time and they can just say so to change it.",
+        "zh-TW": "第 ⑤ 步的寫法: memory_upsert(type='cheatsheet', id='cheatsheet_<這類事英文短名>', title=主人的說法, claim='做<這類事>要顧到這幾面: 面名(要點) · …', keywords=至少 6 種以後可能的問法, body='## 方面' 下每行「- 面名: 那條記憶的關鍵詞」)。\n\n速查卡只列辦這類事要顧到的幾面(面名寫真名, 如「忌口」「預算」「距離」), 不寫先後步驟; 有先後的做法照樣存成普通記憶。面名後括號裡寫要點和數字。\n\n主人在第 ③ 步說「就這些」才往下走; 主人改了哪面就照改, 不另加他沒說的面。完成條件: 卡已存成, 每一面都對得上一條普通記憶; 回報時告訴主人以後辦這類事會一起想起來, 想改直接說。"
+      },
+      "seed_use_count": 1
     }
   ],
   "chores": [

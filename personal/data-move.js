@@ -40,7 +40,7 @@ function filesWithPaths(dir) {
   const app_ = path.join(dir, 'app');
   const out = ['personas.json', '.opentabs.json', 'board-state.json'].map((f) => path.join(app_, f));
   try {
-    for (const p of fs.readdirSync(path.join(dir, 'personas'))) out.push(path.join(dir, 'personas', p, '.claude', 'memory', 'persona.md'));
+    for (const p of fs.readdirSync(path.join(dir, 'personas'))) for (const m of ['.memory', '.claude/memory']) out.push(path.join(dir, 'personas', p, m, 'persona.md'));
   } catch (_) {}
   return out.filter((f) => fs.existsSync(f));
 }

@@ -1,0 +1,1 @@
+💬 You saved this after already writing your reply above. If that reply is complete, end the turn here: no closing line, no recap, no second copy of its buttons — they would only arrive as a second message saying it again.

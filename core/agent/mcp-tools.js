@@ -9,7 +9,7 @@ const registry = require('../registry');
 const registerMemoryToolsV2 = require('../memory-tools-v2').registerMemoryToolsV2;
 const { cfg } = require('../host');
 const { registerPluginTools } = require('./plugin-tools');
-const { guardEmptyArgs, loadSdk, isSdkKind, withTimeout } = require('./util');
+const { guardEmptyArgs, loadSdk, withTimeout } = require('./util');
 // 任务清单的参数表 —— 逻辑在 consume.js 的 taskOp 上, 这里只拿参数表拼 schema。
 const { TASK_OPS } = require('./tasks');
 const { looseShape, opsShape, paramsField, gather } = require('./flat-args');
@@ -197,7 +197,9 @@ class McpToolsMixin {
       D.run_script,
       looseShape(z, { name: z.string().optional().describe('脚本名; 不填就列出这台机器上有哪些能跑。脚本的参数直接写在后面, 如 run_script(name=…, x=…)'), params: paramsField(z) }),
       async (input) => ({ content: [{ type: 'text', text:
-        await require('./scripts.js').runScript(input.name, gather(input, ['name']), { homeDir: this.homeDir }) }] })
+        await require('./scripts.js').runScript(input.name, gather(input, ['name']),
+          { homeDir: this.homeDir, personaOps: this.personaOps, dirs: typeof this._scriptDirs === 'function' ? this._scriptDirs() : [],
+            ownDir: typeof this._ownScriptDir === 'function' ? this._ownScriptDir() : null }) }] })
     );
     tools.push(runScript);
     // —— persona_tune (v6 keepalive · 2026-07-22): 让人格调 keepalive/compact 参数. 任何人格都可调自己或他人.
@@ -209,7 +211,6 @@ class McpToolsMixin {
       'compactHardcapSoftTok',    // 硬顶软化下限 (默认 150k · 到此紧一档"停手1min就压")
       'compactHardcapIdleMin',    // 硬顶软化 idle 门 (默认 1min)
       'skills',                   // 技能白名单(字符串数组; [] = 一条不留)。⚠️ 与上面几个不同: 建流那刻定死, 要重新建流才生效
-      'sdk',                      // 走 key 时用哪个引擎: "claude-code" | "butler"; null = 装了 Claude Code 就用它。同 skills, 重新建流才生效
     ]);
     // 技能分档取自 registry —— 界面建人格那条路(create-persona-ui)也读同一份, 定义两处必然漂开。
     const { BASE_SKILLS, DEV_SKILLS } = registry;
@@ -236,15 +237,14 @@ class McpToolsMixin {
           const r = await this.personaOps.open(a.ref);
           return r && r.ok ? `✅ Opened persona "${r.name}" (${r.homeDir})` : `⚠️ Open failed: ${(r && r.error) || 'persona not found: ' + a.ref}`;
         } },
-      create: { butlerOnly: true, req: ['name'], opt: ['avatar', 'onboardingExtra', 'homeDir', 'wakePhrase', 'isButler', 'dev', 'accessMode', 'credentialId', 'model', 'sdk'],
-        hint: `avatar 收一个 emoji; onboardingExtra 写这个人格是干什么的(出生时落成它的领域记忆)。homeDir 缺省=数据目录/personas/<slug>; isButler=true 会顶替当前管家。\ndev=true 给写代码那批技能; 缺省只给 ${BASE_SKILLS.join('/')} —— 建人格时问一句用户要不要开发能力。\naccessMode / credentialId / model / sdk 缺省沿用你自己的。`,
+      create: { butlerOnly: true, req: ['name'], opt: ['avatar', 'onboardingExtra', 'homeDir', 'wakePhrase', 'isButler', 'dev', 'accessMode', 'credentialId', 'model'],
+        hint: `avatar 收一个 emoji; onboardingExtra 写这个人格是干什么的(出生时落成它的领域记忆)。homeDir 缺省=数据目录/personas/<slug>; isButler=true 会顶替当前管家。\ndev=true 给写代码那批技能; 缺省只给 ${BASE_SKILLS.join('/')} —— 建人格时问一句用户要不要开发能力。\naccessMode / credentialId / model 缺省沿用你自己的。`,
         run: async (a) => {
           if (!this.personaOps || !this.personaOps.create) return '⚠️ Create-persona capability not ready';
           // 接入方式 / 凭据 / 模型 / 引擎缺省沿用创建者: 不给的话新人格落成「订阅 + 空模型」,
           // 没有订阅的机器(开源包)上它第一句话就起不来。建完再改要重开, 出生教育已经烧掉了, 所以在这一刻定。
           const own = { accessMode: this.accessMode, credentialId: this.credentialId || undefined,
-            model: this.preferredModel || (this.accessMode === 'api' && this.model) || undefined,
-            sdk: (this.accessMode === 'api' && this.sdkKind) || this.sdk || undefined };   // 引擎与模型都取自己此刻实际在跑的那个
+            model: this.preferredModel || (this.accessMode === 'api' && this.model) || undefined };
           const r = await this.personaOps.create({ ...own, ...a, skills: a.dev ? DEV_SKILLS : BASE_SKILLS });
           return r && r.ok ? `✅ Created and opened persona "${r.name}"\nDir: ${r.homeDir}\nid: ${r.id}` : `⚠️ Create failed: ${(r && r.error) || 'unknown'}`;
         } },
@@ -271,12 +271,10 @@ class McpToolsMixin {
           let value = a.value;
           if (isSkills && value === 'dev') value = registry.DEV_SKILLS;
           if (isSkills && value === 'base') value = registry.BASE_SKILLS;
-          const isSdk = field === 'sdk';
           const bad = isSkills
             ? !(value === null || (Array.isArray(value) && value.every((s) => typeof s === 'string')))
-            : isSdk ? !(value === null || isSdkKind(value))
-              : !(value === null || (Number.isFinite(value) && value >= 0));
-          if (bad) return `⚠️ ${isSkills ? 'skills 收字符串数组, 或字面量 "dev"(写代码那批) / "base"(只留定时轮询查资料); [] = 一条不留' : isSdk ? 'sdk 只收 "claude-code" / "butler" / null' : 'value must be a number ≥0'}, got: ${JSON.stringify(value)}`;
+            : !(value === null || (Number.isFinite(value) && value >= 0));
+          if (bad) return `⚠️ ${isSkills ? 'skills 收字符串数组, 或字面量 "dev"(写代码那批) / "base"(只留定时轮询查资料); [] = 一条不留' : 'value must be a number ≥0'}, got: ${JSON.stringify(value)}`;
           const before = entry[field];
           registry.upsert({ id: entry.id, homeDir: entry.homeDir, [field]: value });
           // upsert 用 Object.assign — 传 undefined/null 都会覆盖; 明确 null 时删掉
@@ -286,7 +284,7 @@ class McpToolsMixin {
             if (cur) { delete cur[field]; registry.saveRegistry(reg); }
           }
           const show = (v) => (v == null ? '(default)' : JSON.stringify(v));
-          return `✅ persona_admin(op='tune') "${entry.name}" ${field}: ${show(before)} → ${show(value)}\n${isSkills || isSdk
+          return `✅ persona_admin(op='tune') "${entry.name}" ${field}: ${show(before)} → ${show(value)}\n${isSkills
             ? '⚠️ 建流那刻定死 —— 本次会话仍是旧清单, 要重新建流(关掉重开 / 拆流重建)才换上新的。'
             : 'Takes effect on next decideActions cycle (≤30s)'}`;
         } },
@@ -424,6 +422,9 @@ class McpToolsMixin {
     // 顺序反过来的话, 同名工具会两份一起进 SDK, 而 SDK 见到重名直接抛。
     const dropped = new Set(this._droppedCoreTools());
     const kept = dropped.size ? tools.filter((t) => !dropped.has(t.name)) : tools;
+    // 这一版点名常驻的, 补上 SDK 认的常驻标记(tool(..., { alwaysLoad }) 落成的就是这个 _meta 键)
+    const pinned = new Set(this._alwaysLoadedCoreTools());
+    for (const t of kept) if (pinned.has(t.name)) t._meta = { ...(t._meta || {}), 'anthropic/alwaysLoad': true };
     // 🔴 能力包はここに一つも工具を足さない。**包に「道具」という概念は無い** ——
     //    業種ごとの端点は bus_exec + 出荷時知識で届き、画面の按钮は插件自身の宣言に書いた
     //    端点を叩く。ここに足していた頃は、押されもしない宣言を毎ターン全量課金していた。

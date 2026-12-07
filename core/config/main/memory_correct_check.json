@@ -1,0 +1,4 @@
+{
+ "_note": "错题账兜底(core/memory-v2/correct-check.js, 11-30 作者定): 主人回合里改了主人教的要求(命题变了)却没带 corrected → 退回一次问是不是被纠正; arbitrate 取代主人教的要求 → 账跟着换名, 本回合没记过纠正就在回执里问一句。判断归模型, 程序只认事实。先只在个人版打开, 行业版 / 企业版 / 教育版各有一份覆盖关掉。 12-07 起还管 ④: 新建 reference / project 连着更早的同类条目 → 回执附 main/memory_supersede_note, 问是不是新值、是就 arbitrate(不退回)。",
+ "enabled": true
+}

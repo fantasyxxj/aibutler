@@ -4,15 +4,44 @@ const path = require('path');
 const { cfg } = require('./host');
 const lang = require('./memory-v2/lang');
 
-// 记忆目录候选(第一个存在的赢); 都没有则默认建第一个
-const MEM_CANDIDATES = ['.claude/memory', '.memory', 'memory'];
+// 记忆目录候选(第一个存在的赢); 都没有则默认建第一个。
+// 作者 11-28: 人格目录不再用 .claude —— 那个目录归 Claude Code 引擎(settings.json · skills · 它自己的东西), Butler 的记忆
+// 住 .memory。旧的 .claude/memory 第一次解析时整目录挪过来(migrateLegacyMemory); 1.2.2 及更早的版本候选里也有 .memory, 降级照样读得到。
+const MEM_CANDIDATES = ['.memory', '.claude/memory', 'memory'];
+const _migrated = new Set();
+
+// 旧位置 <人格目录>/.claude/memory → <人格目录>/.memory, 只挪 memory 这一个子目录, .claude 里别的东西原样不动(挪空了才删 .claude)。
+// 不挪的情况: 新位置已有 · 人格目录在 git 仓里(自己或上级有 .git; .claude/memory 可能被仓库跟踪, 挪了等于替人改仓) · 改名失败(Windows 文件被占) —— 都继续用旧位置。
+// 自己或任一上级目录有 .git(人格目录可能是仓库里的子目录, 如 butler/industry)
+function inGitRepo(dir) {
+  for (let d = path.resolve(dir); ; d = path.dirname(d)) {
+    if (fs.existsSync(path.join(d, '.git'))) return true;
+    if (path.dirname(d) === d) return false;
+  }
+}
+
+function migrateLegacyMemory(homeDir) {
+  if (_migrated.has(homeDir)) return;
+  _migrated.add(homeDir);
+  const from = path.join(homeDir, '.claude', 'memory'), to = path.join(homeDir, MEM_CANDIDATES[0]);
+  try {
+    if (!fs.statSync(from).isDirectory() || fs.existsSync(to)) return;
+  } catch (_) { return; }
+  if (inGitRepo(homeDir)) { console.log(`[memory] ${homeDir} 在 git 仓里, 记忆留在 .claude/memory`); return; }
+  try {
+    fs.renameSync(from, to);
+    console.log(`[memory] 记忆目录已迁移 ${from} → ${to}`);
+    try { fs.rmdirSync(path.join(homeDir, '.claude')); } catch (_) {}   // 只在空了时删得掉
+  } catch (e) { console.warn(`[memory] 迁移失败, 继续用旧位置 ${from}: ${e.message}`); }
+}
 
 // 起床语里没名字时的兜底称呼。那句用户看得见, 所以这个词也得跟界面语言走。
 const FALLBACK_YOU = { 'zh-CN': '你', 'zh-TW': '你', ja: 'あなた', en: 'you' };
 
-// 解析人格的记忆目录: 显式覆盖 > 候选里第一个存在的 > 默认 .claude/memory
+// 解析人格的记忆目录: 显式覆盖 > 候选里第一个存在的 > 默认 .memory
 function resolveMemoryDir(homeDir, override) {
   if (override) return path.isAbsolute(override) ? override : path.join(homeDir, override);
+  migrateLegacyMemory(homeDir);
   for (const c of MEM_CANDIDATES) {
     const p = path.join(homeDir, c);
     try { if (fs.existsSync(p) && fs.statSync(p).isDirectory()) return p; } catch (_) {}
@@ -131,4 +160,4 @@ function loadMcpServers(homeDir, memoryDir) {
   return [];
 }
 
-module.exports = { MEM_CANDIDATES, resolveMemoryDir, ensureMemory, ensureHooksFile, loadPersona, personaFile, personaName, loadMcpServers, defaultWakePhrase, ensurePersonaFile };
+module.exports = { MEM_CANDIDATES, resolveMemoryDir, migrateLegacyMemory, ensureMemory, ensureHooksFile, loadPersona, personaFile, personaName, loadMcpServers, defaultWakePhrase, ensurePersonaFile };

@@ -1,7 +1,7 @@
 // schedule.js — 通用调度器(W4 · L0): {cron, prompt_ref} 注册表 → 到点把题库条目当 prompt 注入人格会话。
 // 默认关: 人格目录没有 schedule.json 就完全不生效, 存量人格零感知(同 tg.json 的装载姿势)。
 // 引擎保持哑: 只认 cron 5段 + prompt(内联) / prompt_ref(文件整文注入); yaml#id 的编译归 pack-loader(装载时序第6步), 不在这层。
-// 注册表: HOME/schedule.json 或 HOME/.claude/memory/schedule.json
+// 注册表: HOME/schedule.json 或 HOME/.memory/schedule.json(旧位置 HOME/.claude/memory/schedule.json 也认)
 //   { "enabled": true, "entries": [ { "id": "cur_weekly", "cron": "0 10 * * 1", "prompt": "..."} ,
 //                                   { "id": "x", "cron": "*/5 * * * *", "prompt_ref": "prompts/x.md" } ] }
 // cron: 标准5段(分 时 日 月 周, 本地时区), 支持 * n a-b */s a-b/s 逗号列表; 周 0-7(0/7=日)。
@@ -50,7 +50,7 @@ function cronMatches(parsed, d) {
 // ---- 注册表 ----
 function loadRegistry(home, log = () => {}) {
   let file = null;
-  for (const p of [path.join(home, 'schedule.json'), path.join(home, '.claude/memory/schedule.json')]) {
+  for (const p of [path.join(home, 'schedule.json'), path.join(home, '.memory/schedule.json'), path.join(home, '.claude/memory/schedule.json')]) {
     if (fs.existsSync(p)) { file = p; break; }
   }
   if (!file) return null; // 默认关

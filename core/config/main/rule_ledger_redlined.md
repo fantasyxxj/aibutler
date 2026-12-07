@@ -1,0 +1,1 @@
+🔴 `{{slug}}` was handed to you before the call and you were still corrected — {{count}} times now. It is a hard rule from here on: any call matching `{{trigger}}` is refused until it follows this rule. If the refusal ever lands on a call that is actually right, narrow the trigger with memory_admin(op='set_redline', id='{{slug}}', trigger_pattern=…), or remove it with off=true.

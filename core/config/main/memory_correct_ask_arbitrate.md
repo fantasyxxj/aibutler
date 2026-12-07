@@ -1,0 +1,1 @@
+📕 `{{winner}}` now replaces `{{loser}}`, a requirement your owner taught you. If this is because your owner just corrected you, record it: memory_upsert(id='{{winner}}', claim='{{claim}}', corrected='<one line: what you got wrong>'). If not, ignore this.

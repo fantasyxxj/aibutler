@@ -63,8 +63,10 @@ async function sedimentOne(s, reason, deadlineMs = SEDIMENT_DEADLINE_MS, opts = 
     // 所以只看有没有 throw 会永远判成功 —— 那正是 2026-08-25 的病:
     // 人格回了"已沉淀"、图和便条一个字没动, 而用户看到遮罩转完就关, 手头的活悄悄没了。
     const sed = r && r.sediment;
-    if (sed && sed.ran && !sed.ok) return { ok: false, error: sed.error || '沉淀没有真正发生' };
-    return { ok: true };
+    // 等在跑回合多久 · 放没放弃 · 存档轮调了几次模型: 跟着结果往上走, 宿主落 butler_events 查得到
+    const trace = sed ? { waitedMs: sed.waitedMs || 0, waitGaveUp: !!sed.waitGaveUp, apiSteps: sed.apiSteps } : {};
+    if (sed && sed.ran && !sed.ok) return { ok: false, error: sed.error || '沉淀没有真正发生', ...trace };
+    return { ok: true, ...trace };
   } catch (e) {
     return { ok: false, error: String(e && e.message || e) };
   }

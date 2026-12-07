@@ -1,0 +1,7 @@
+{
+ "_note": "1.2.0 速查卡入口二(core/memory-v2/cheatsheet-offer.js): memory_query 够格命中里主人教的要求(非出厂 feedback/user)至少 min_shared 条, 在 window_days 天内不同的 min_days 天被一起查到过, 且没被速查卡覆盖、这组没提过、今天没提过 → 结果最前放 main/cheatsheet_offer_hint.md。11-29 先只在个人版打开验证, 行业版 / 企业版 / 教育版各有一份覆盖关掉。 11-29 关掉: 真机里 haiku / deepseek 收到这句提示都不问主人, 改由 cheatsheet_repeat 程序直接出卡片。",
+ "enabled": false,
+ "min_shared": 2,
+ "min_days": 3,
+ "window_days": 30
+}

@@ -90,7 +90,7 @@ console.log('\n=== [6.5] 真跑 buildWakePayload · 不是复刻逻辑 ===');
 // 上面 [4] 验的是"同规则复刻", 门禁全绿而真路径是废的 —— 犯过。这里起真 Butler 走真函数。
 const { Butler } = require('../core/agent');
 const realHome = fs.mkdtempSync(path.join(os.tmpdir(), 'wake-real-'));
-const realMem = path.join(realHome, '.claude', 'memory');
+const realMem = path.join(realHome, '.memory');
 fs.mkdirSync(realMem, { recursive: true });
 const fatLine = '- 🔴 一条中文在办事项, 细节全写在便条里(反面教材) → [[project_x]]';
 const fat = Array.from({ length: 400 }, (_, i) => fatLine + i).join('\n');
@@ -150,7 +150,7 @@ for (const [what, kw] of [
 
 console.log('\n=== [9] 真跑一遍: 唤醒正文确实瘦了 ===');
 const home9 = fs.mkdtempSync(path.join(os.tmpdir(), 'wake-slim-'));
-const mem9 = path.join(home9, '.claude', 'memory');
+const mem9 = path.join(home9, '.memory');
 fs.mkdirSync(mem9, { recursive: true });
 fs.writeFileSync(path.join(mem9, 'MEMORY.md'), '# 便条\n- 🔴 一件没干完的事 → [[project_x]]\n');
 const w9 = require('../core/agent').Butler ? new (require('../core/agent').Butler)(home9, { name: '瘦身测试' }).buildWakePayload() : '';

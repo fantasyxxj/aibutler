@@ -185,6 +185,12 @@ console.log('\n[🔴 确知表 models/windows.json: 不存在是正常状态, �
     b2.restore({ model: 'deepseek-v4-pro-plus' });
     ok(b2.window !== 131072, '🔴 不是精确同名就不命中(表用精确匹配, 不是正则)');
 
+    // 引擎加的协议前缀: 表里写原名, 建流后模型名是 compat/原名 —— 去前缀后仍要命中
+    const b3 = mk();
+    b3.restore({ model: 'compat/deepseek-v4-pro' });
+    eq(b3.window, 131072, '🔴 compat/ 前缀的模型名去掉前缀再查, 命中表里的原名');
+    eq(b3.usage().windowTier, W_TIER.certain, '去前缀命中也是 certain 档');
+
     // 复原
     fs.rmSync(wpath, { force: true });
     if (backup != null) fs.writeFileSync(wpath, backup);
@@ -256,6 +262,22 @@ console.log('\n[🔴 接入方式只管端点凭据, 不碰模型]');
   const back = applyAccessEnv({ ...gw }, null, null);
   eq(back.ANTHROPIC_BASE_URL, undefined, '🔴 切回订阅要清干净, 否则"改回官方"是假的');
   eq(back.ANTHROPIC_MODEL, undefined, '删的清单必须是设的超集');
+}
+
+console.log('\n[认不出厂家的网关按型号名定协议: Claude → Anthropic, 其余 → OpenAI 兼容(作者 11-25)]');
+{
+  const { modelForAccess, applyAccessEnv, accessConfig } = require('../core/agent/env.js');
+  const gw = { base_url: 'https://opencode.ai/zen/go', token: 'tok' };
+  const wire = modelForAccess('deepseek-v4.1-flash', true, gw, null, 'butler');
+  eq(wire, 'compat/deepseek-v4.1-flash', 'Butler 引擎 + 网关 + 非 Claude → compat');
+  const env = applyAccessEnv({}, accessConfig(true, gw), wire);
+  eq(env.OPENAI_BASE_URL, 'https://opencode.ai/zen/go/v1', '🔴 网关根地址补 /v1(OpenAI 兼容口要版本段)');
+  eq(env.ANTHROPIC_BASE_URL, undefined, '不再走 Anthropic 口');
+  eq(modelForAccess('claude-sonnet-4-6', true, gw, null, 'butler'), 'claude-sonnet-4-6', 'Claude 型号留在 Anthropic');
+  eq(modelForAccess('deepseek-v4.1-flash', true, gw, null, 'claude-code'), 'deepseek-v4.1-flash', '🔴 cc 引擎只会讲 Anthropic, 不换');
+  eq(modelForAccess('kimi-k3', true, { base_url: 'https://api.moonshot.cn/v1', token: 'tok' }, null, 'butler'), 'kimi-k3', '认得出的厂家不归这条管, 前缀仍由选型号那一刻定');
+  const v4 = applyAccessEnv({}, accessConfig(true, { base_url: 'https://ark.cn-beijing.volces.com/api/v3', token: 'tok' }), modelForAccess('foo', true, { base_url: 'https://gw.example/api/v3', token: 'tok' }, null, 'butler'));
+  eq(v4.OPENAI_BASE_URL, 'https://ark.cn-beijing.volces.com/api/v3', '地址已带版本段的不再补');
 }
 
 console.log('\n[🔴 宿主下发的网关必须真的走到 env —— 2026-08-29 这条线整段是死的]');

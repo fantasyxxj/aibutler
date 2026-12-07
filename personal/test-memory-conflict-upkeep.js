@@ -20,7 +20,7 @@ const DAY = 86400000;
 
 const g = new MemoryGraph(TEST_DIR);
 
-console.log('\n[1] 换词表达型冲突: jaccard 抓不到, 连边能抓到');
+console.log('\n[1] 进池只认词面相撞: 只连边的换词对不进, 词面撞了才进');
 // 这两条讲同一件事、结论相反, 但措辞几乎不重叠 —— 2026-08-09 实测 jaccard 只有 1.8~3.3%(噪声水平)。
 g.upsert({ id: 'feedback_sediment_dedupe_first', type: 'feedback', importance: 'high',
            description: '沉记忆之前必须先查重',
@@ -33,13 +33,24 @@ const tokB = arb.tokens('发现新东西立刻存, 别掂量');
 const j = arb.jaccard(tokA, tokB);
 console.log(`  (词面重叠 ${Math.round(j * 1000) / 10}% · 阈值 ${arb.SUSPECT_THRESHOLD * 100}%)`);
 assert(j < arb.SUSPECT_THRESHOLD, true, '词面筛确实抓不到这对(信噪比≈1 的那类)');
+// 2026-09-12 起(a730156b)连边不再是进池理由, 反而减分: 有边 = 写的人认定它俩该并存。
+// 所以这对换词的「真冲突」现在圈不到 —— 这是有意的取舍, 换来的是 top-N 不再被正常邻居占满。
 const c1 = g.conflictCandidates({ max: 5 });
-assert(c1.some((p) => arb.pairKey(p.a, p.b) === arb.pairKey('feedback_sediment_dedupe_first', 'feedback_sediment_no_need_check')), true,
-       '靠"已连边"信号圈到了');
-assert(/已连边/.test(c1[0].why), true, '理由里写清怎么圈中的');
+assert(c1.some((p) => arb.pairKey(p.a, p.b) === arb.pairKey('feedback_sediment_dedupe_first', 'feedback_sediment_no_need_check')), false,
+       '只连了边、词面不撞 → 不进池');
+// 词面真撞了才进池, 理由里写词面重叠
+g.upsert({ id: 'feedback_save_check_dup_first', type: 'feedback', importance: 'high',
+           description: '存记忆之前必须先查重', body: '存记忆之前必须先查重。' });
+g.upsert({ id: 'feedback_save_no_check_dup', type: 'feedback', importance: 'high',
+           description: '存记忆之前不必先查重', body: '存记忆之前不必先查重, 立刻存。' });
+const c1b = g.conflictCandidates({ max: 5 });
+assert(c1b.some((p) => arb.pairKey(p.a, p.b) === arb.pairKey('feedback_save_check_dup_first', 'feedback_save_no_check_dup')), true,
+       '词面撞了 → 圈到');
+assert(/词面重叠/.test(c1b[0].why), true, '理由里写清怎么圈中的');
+assert(/已连边/.test(c1b.map((p) => p.why).join(' ')), false, '理由里不再出现「已连边」');
 
 console.log('\n[2] 端出来的信息够不够判: 必须给双方正文路径(摘要层判不出主张)');
-const top = c1[0];
+const top = c1b[0];
 assert(fs.existsSync(top.a_path), true, 'A 的文件路径可直接 Read');
 assert(fs.existsSync(top.b_path), true, 'B 的文件路径可直接 Read');
 
@@ -49,9 +60,9 @@ g.upsert({ id: 'project_alpha_hold', type: 'project', description: 'alpha 暂缓
 const c3 = g.conflictCandidates({ max: 20 });
 assert(c3.some((p) => p.a.startsWith('project_') || p.b.startsWith('project_')), false, '候选里没有 project_*');
 
-console.log('\n[4] 同族 id 也算一路信号 (没连边也能圈到)');
-g.upsert({ id: 'reference_deploy_step_restart', type: 'reference', description: '部署后要重启', body: '改完 schema 必须重启服务。' });
-g.upsert({ id: 'reference_deploy_step_reload', type: 'reference', description: '部署后热加载即可', body: '带 --reload 的实例不用重启。' });
+console.log('\n[4] 同族 id 只加分不放行: 词面撞了才进池, 理由里写同族');
+g.upsert({ id: 'reference_deploy_step_restart', type: 'reference', description: '部署后必须重启服务', body: '部署后必须重启服务。' });
+g.upsert({ id: 'reference_deploy_step_reload', type: 'reference', description: '部署后不用重启服务', body: '部署后不用重启服务, 热加载即可。' });
 const c4 = g.conflictCandidates({ max: 20 });
 const famPair = c4.find((p) => arb.pairKey(p.a, p.b) === arb.pairKey('reference_deploy_step_restart', 'reference_deploy_step_reload'));
 assert(!!famPair, true, '同族 id 被圈到');
@@ -78,11 +89,11 @@ assert(!!revisit, true, '181 天后重新出现');
 assert(revisit.revisited, true, '标了 revisited(是回访不是首次)');
 
 console.log('\n[8] asked_user 冷却最短 —— 问了用户没回, 过几天要再提醒');
-g.conflictSettle({ a: 'feedback_sediment_dedupe_first', b: 'feedback_sediment_no_need_check', verdict: 'asked_user', note: '等作者定' });
+g.conflictSettle({ a: 'feedback_save_check_dup_first', b: 'feedback_save_no_check_dup', verdict: 'asked_user', note: '等作者定' });
 assert(arb.COOLDOWN_DAYS.asked_user, 7, 'asked_user 冷却 7 天');
 const c8 = arb.conflictCandidates(g._fresh().nodes, g._fresh().links,
   { max: 20, audit: arb.readAudit(TEST_DIR), now: Date.now() + 8 * DAY });
-assert(c8.some((p) => arb.pairKey(p.a, p.b) === arb.pairKey('feedback_sediment_dedupe_first', 'feedback_sediment_no_need_check')), true,
+assert(c8.some((p) => arb.pairKey(p.a, p.b) === arb.pairKey('feedback_save_check_dup_first', 'feedback_save_no_check_dup')), true,
        '8 天后重新端上来催答复');
 
 console.log('\n[9] 非法 verdict 弹回 (免得记进一个引擎读不懂的账)');
@@ -94,8 +105,8 @@ console.log('\n[10] arbitrate 判决即自动记账 (不必再调 settle)');
 const gd = path.join(TEST_DIR, 'sub10');
 fs.mkdirSync(gd, { recursive: true });
 const g10 = new MemoryGraph(gd);
-g10.upsert({ id: 'feedback_rule_old', type: 'feedback', description: '老口径', body: '一律走 A。\n\n## 关联\n[[feedback_rule_new]]' });
-g10.upsert({ id: 'feedback_rule_new', type: 'feedback', description: '新口径', body: '改成一律走 B。' });
+g10.upsert({ id: 'feedback_rule_old', type: 'feedback', description: '报销一律走 A 流程', body: '报销一律走 A 流程。\n\n## 关联\n[[feedback_rule_new]]' });
+g10.upsert({ id: 'feedback_rule_new', type: 'feedback', description: '报销一律走 B 流程', body: '报销一律走 B 流程。' });
 assert(g10.conflictCandidates({ max: 5 }).length > 0, true, '判之前是候选');
 g10.arbitrate({ winner: 'feedback_rule_new', loser: 'feedback_rule_old', reason: '作者当面改的口径', basis: ['user_negated'] });
 const a10 = arb.readAudit(gd);
@@ -183,9 +194,9 @@ console.log('\n[13b] 真起一个 Butler, 看普扫挪走之后两边行为对�
   // 🔴 先建 y 再建 x: v2 不再从正文正则抠边, links 要显式传, 而 links 里的目标
   // 得先存在才 resolve 得到(建 x 时 y 还没有 → 边悄悄没建成 → 三路主信号一路都不中 → 圈不出候选)。
   gm.upsert({ slug: 'feedback_my_rule_y', type: 'feedback', importance: 'high',
-              claim: '命题: 必须先请示再动手', body: '必须先请示再动手。' });
+              claim: '命题: 动手之前必须先请示', body: '动手之前必须先请示。' });
   gm.upsert({ slug: 'feedback_my_rule_x', type: 'feedback', importance: 'high',
-              claim: '命题: 一律先斩后奏', body: '一律先斩后奏。',
+              claim: '命题: 动手之前不必先请示', body: '动手之前不必先请示。',
               links: ['feedback_my_rule_y'] });
   assert(/Memory conflict checkup/.test(b.buildWakePayload()), false, '起床清单里一个字都不再提冲突(重活挪走了)');
 

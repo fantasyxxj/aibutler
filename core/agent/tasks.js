@@ -117,7 +117,7 @@ class TasksMixin {
     //    但语义原样保留: 挂起的任务仍躺在清单上给用户看, 只是 maybeContinueTasks 不再催它 ——
     //    这是"卡在人身上"唯一的结构化表达, 替掉老版那道猜"AI 上一句是不是问句"的正则门。
     if (a.blocked !== undefined) {
-      if (a.blocked === null || a.blocked === '') {
+      if (a.blocked === null || a.blocked === '' || a.blocked === 'null') {   // 工具参数可能把 null 序列化成字符串 'null'
         if (t.status === 'blocked') t.status = 'pending';
         delete t.blockedReason; delete t.blockedAt;
       } else {
@@ -173,6 +173,8 @@ class TasksMixin {
       }
       if (!moved.length) return;
       this._tasks = (this._tasks || []).filter((t) => !moved.includes(t));
+      // 挪走的常是挡住清空的最后一条: 剩下全打勾就跟 update 那里一样整份清掉, 不然旧 ✔ 永远挂在屏上(11-28 老黄管家 64 步清单)
+      if (this._tasks.every((x) => x.status === 'completed')) this._tasks = [];
       this._flushTasks();
       console.log(`[tasks] ${this.name} 挂起超一天的 ${moved.map((t) => '#' + t.id).join(' ')} 挪进待办簿`);
       this._taskSweepNote = (this._taskSweepNote || '') + `<system-reminder>\n这几条在 task 里挂起超过一天, 已挪进待办簿(plugin_call id='todo'): `

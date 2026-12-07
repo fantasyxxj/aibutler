@@ -18,6 +18,11 @@ const FORCE_SEDIMENT_TOOLS = /WebSearch|WebFetch/i;
 // 漏存真正的样子是【查了一堆、一条没存】, 不是【什么都没碰】。
 const MEMORY_WRITE_TOOLS = /^mcp__butler__memory_(upsert|write)$/;
 
+// 记账类工具: 只往自己的本子上记一笔, 不带回任何新信息, 它后面的话不会因它而改。所以它不算段落边界 ——
+// 它前面说的话照样是回答, 不退成过程(12-05 老师写完整份总结后存一笔「已发总结」, 再补一句收尾,
+// 整份总结被当过程话降级, 交出去的只剩那句收尾)。
+const BOOKKEEPING_TOOLS = /^mcp__butler__(memory_(upsert|write|touch)|task|reminder)$/;
+
 // 工具入参会整个丢成 {}。这时 MCP SDK 的 zod 逐字段报「expected string, received undefined」,
 // 读起来像"你忘了传 id" —— AI 于是照字面去补参数重试, 而参数本来就没错, 补了再丢。
 // 所以只把 zod 说不清的那个事实换成人话: 收到的是空对象, 不是缺某个字段。
@@ -119,7 +124,7 @@ function renderConflictPairs(rows) {
 //   claude-code = @anthropic-ai/claude-agent-sdk(要带 claude 二进制; 安装包不带, 用户在系统设置里自己下载)
 //   butler      = @butler/agent-sdk(仓内 agent-sdk/, 多模型, 不依赖 CLI)
 // 每个人格用哪个由 resolveSdkKind 定: 环境变量 BUTLER_AGENT_SDK=claude-code|butler 整台强制(测试用) →
-// 订阅只有 claude-code 能跑 → 走 key 的看人格的 sdk 字段 → 没填就有 claude-code 用它。
+// 订阅走 claude-code → 走 key 的一律 butler。人格上不存引擎, 不让选(作者 12-01)。
 // butler 那份在这里补上桌面内置工具和外部 MCP 的 transport —— 核心层不碰 Node API, 这两样由宿主给。
 const SDK_CLAUDE_CODE = 'claude-code';
 const SDK_BUTLER = 'butler';
@@ -136,21 +141,14 @@ async function ccAvailable() {
   try { await loadSdk(SDK_CLAUDE_CODE); _ccAvail = true; } catch (_) { _ccAvail = false; }
   return _ccAvail;
 }
-async function resolveSdkKind({ accessMode, sdk } = {}) {
+// 以前人格上存过 sdk 引擎字段, 订阅跑 cc 的狂人建 key 人格时抄成 claude-code, 狂小弟就借 CC 跑了
+// (12-01: CC 只从 message_start 取输入用量, nova 网关那里填 0, 上下文条一直 0%)。现在只看接入方式。
+async function resolveSdkKind({ accessMode } = {}) {
   const forced = sdkChoice();
   if (forced) return forced;
-  const hasCc = await ccAvailable();
-  const fallback = hasCc ? SDK_CLAUDE_CODE : SDK_BUTLER;
-  if (accessMode !== 'api') return fallback;   // 没装时订阅本就跑不了, butler 会如实报认证失败
-  if (sdk === SDK_BUTLER || (sdk === SDK_CLAUDE_CODE && hasCc)) return sdk;
-  return fallback;
-}
-// 新建 key 人格时把引擎写死成这一刻会用的那个(作者 11-05: 建人格不许留空)。空着的话装上 Claude SDK
-// 后它会悄悄从 butler 换成 claude-code。只认已探过的结果, 没探过按没有算。
-function sdkForNewPersona(accessMode) {
-  // 引擎跟着接入方式定死, 不让用户选(作者 11-07): 用 key = Butler 引擎, 订阅 = Claude Code(不用写)
-  if (accessMode !== 'api') return '';
-  return SDK_BUTLER;
+  if (accessMode === 'api') return SDK_BUTLER;
+  // 订阅: 没装时本就跑不了, butler 会如实报认证失败
+  return (await ccAvailable()) ? SDK_CLAUDE_CODE : SDK_BUTLER;
 }
 // 开发机用 node_modules 那份; 安装包不带, 用用户在系统设置里自己下载的那份(core/cc-sdk-install.js)
 async function importClaudeSdk() {
@@ -271,10 +269,17 @@ function windowFor(model, credName) {
   if (!model) return { value: DEFAULT_WINDOW, tier: W_TIER.default, why: 'no-model' };
   const known = cfg.jsonOptional('models/windows', {}) || {};
   const byCred = credName && known[credName];
-  const credHit = byCred && typeof byCred === 'object' ? byCred[model] : undefined;
-  if (Number.isFinite(credHit) && credHit > 0) return { value: credHit, tier: W_TIER.certain, why: `windows.json·${credName}` };
-  const hit = known[model];
-  if (Number.isFinite(hit) && hit > 0) return { value: hit, tier: W_TIER.certain, why: 'windows.json' };
+  // 协议前缀(`compat/` 等)是建流时 env.js modelForAccess 替引擎加的, 用户写表用的是原名 ——
+  // 带前缀的名字先精确查, 查不到再去掉前缀查一次(2026-12-02 狂小弟窗口掉回 200k 就是漏了这步)。
+  const names = [model, String(model).replace(/^(deepseek|openai|compat|anthropic)\//, '')].filter((n, i, a) => a.indexOf(n) === i);
+  for (const n of names) {
+    const credHit = byCred && typeof byCred === 'object' ? byCred[n] : undefined;
+    if (Number.isFinite(credHit) && credHit > 0) return { value: credHit, tier: W_TIER.certain, why: `windows.json·${credName}` };
+  }
+  for (const n of names) {
+    const hit = known[n];
+    if (Number.isFinite(hit) && hit > 0) return { value: hit, tier: W_TIER.certain, why: 'windows.json' };
+  }
   for (const rule of (list.windowRules || [])) {
     if (new RegExp(rule.pattern, 'i').test(model)) {
       return {
@@ -321,7 +326,7 @@ function mixin(target, ...fragments) {
 // 交出去的回复只取最后一步的话, 跟 Claude Code CLI 的 result 一样: 中间几步是边做边说的过程, 屏幕上照画,
 // 但不进回复、聊天记录和发给别的人格的答话。唯一例外: 最后一步去掉控件后没有一句话(只放了个按钮),
 // 那句说明在前一步, 一起带上(11-08 统计 273 轮里仅 1 轮如此)。cur 是整轮累加的正文, segStart 是最后一次
-// 工具调用时 cur 的长度, prevStart 是再前一次。
+// 工具调用时 cur 的长度(记账类工具不算, 见 BOOKKEEPING_TOOLS), prevStart 是再前一次。
 function deliveredText(cur, segStart = 0, prevStart = 0) {
   const s = String(cur || '');
   const at = Math.min(segStart || 0, s.length);
@@ -331,4 +336,4 @@ function deliveredText(cur, segStart = 0, prevStart = 0) {
   return [prev, last].filter(Boolean).join('\n\n') || s.trim();   // 都取不到(重试撤回了半截)宁可整段交, 空回复更糟
 }
 
-module.exports = { deliveredText, memSplitIds, CLAUDE_BIN, FORCE_SEDIMENT_TOOLS, MEMORY_WRITE_TOOLS, guardEmptyArgs, HAS_EXTERNAL_TEXT, WEEK_EN, nowStamp, renderConflictPairs, loadSdk, ccAvailable, resolveSdkKind, sdkForNewPersona, isSdkKind, SDK_CLAUDE_CODE, SDK_BUTLER, stripSsmlForPlainText, makeMsgQueue, windowFor, W_TIER, tierName, sumInput, withTimeout, WAKE_MEMORY_INDEX_MAX_BYTES, mixin };
+module.exports = { deliveredText, memSplitIds, CLAUDE_BIN, FORCE_SEDIMENT_TOOLS, MEMORY_WRITE_TOOLS, BOOKKEEPING_TOOLS, guardEmptyArgs, HAS_EXTERNAL_TEXT, WEEK_EN, nowStamp, renderConflictPairs, loadSdk, ccAvailable, resolveSdkKind, isSdkKind, SDK_CLAUDE_CODE, SDK_BUTLER, stripSsmlForPlainText, makeMsgQueue, windowFor, W_TIER, tierName, sumInput, withTimeout, WAKE_MEMORY_INDEX_MAX_BYTES, mixin };

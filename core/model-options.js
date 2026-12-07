@@ -27,6 +27,22 @@ function readClaudeCreds() {
   } catch (e) { console.log(`[auth] 读凭证失败: ${e && e.message}`); return null; }
 }
 
+// 订阅凭证还续不续得上(不问 CLI): accessToken 没过期, 或者 refreshToken 在且没过期(没写到期时间当没过期) ——
+// 后者 CLI 一起来会自己续。个人版启动时 `claude auth status` 被掐(Windows 冷启动 8~10 秒)就靠它判, 原因写进日志。
+function credentialVerdict(o, now = Date.now()) {
+  if (!o) return { ok: false, reason: '没有凭证' };
+  const iso = (t) => new Date(t).toISOString();
+  const exp = Number(o.expiresAt);
+  if (Number.isFinite(exp) && exp > now) return { ok: true, reason: `accessToken 到 ${iso(exp)}` };
+  if (o.refreshToken) {
+    const rexp = Number(o.refreshTokenExpiresAt);
+    if (!o.refreshTokenExpiresAt) return { ok: true, reason: 'accessToken 已过期, refreshToken 在(没写到期时间)' };
+    if (Number.isFinite(rexp) && rexp > now) return { ok: true, reason: `accessToken 已过期, refreshToken 到 ${iso(rexp)}` };
+    return { ok: false, reason: `refreshToken 已过期(${Number.isFinite(rexp) ? iso(rexp) : o.refreshTokenExpiresAt})` };
+  }
+  return { ok: false, reason: `accessToken 已过期(${Number.isFinite(exp) ? iso(exp) : '无到期时间'})且没有 refreshToken` };
+}
+
 // 订阅态拿什么去问官方端点。setup-token 签发的长效 token 优先, 否则用登录态的 accessToken。
 function subscriptionToken() {
   return process.env.CLAUDE_CODE_OAUTH_TOKEN || (readClaudeCreds() || {}).accessToken || null;
@@ -111,4 +127,4 @@ async function listModelOptions({ builtin = [], access = null } = {}) {
   return { options, source: 'live', from };
 }
 
-module.exports = { readClaudeCreds, subscriptionToken, modelsFromEndpoint, listModelOptions };
+module.exports = { readClaudeCreds, credentialVerdict, subscriptionToken, modelsFromEndpoint, listModelOptions };

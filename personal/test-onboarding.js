@@ -32,7 +32,7 @@ for (const k of EXP_KEYS) {
 }
 
 console.log('\n=== 知识包内容合法性 ===');
-const VALID_TYPE = new Set(['feedback', 'reference', 'project', 'user']);
+const VALID_TYPE = new Set(['feedback', 'reference', 'project', 'user', 'sop']);   // sop: 1.2.0 出厂剧本, 只随版本发
 // 包里不再允许 pinned: 它已从 importance 挪进扩展表, 且作者 2026-08-16 定了「先拆开, 拆完再看
 // 是不是真常用」—— 出生一律不预置, 父条的 pinned 也不许被拆出来的子命题继承。
 const VALID_IMP = new Set(['high', 'med', 'low']);
@@ -49,7 +49,7 @@ for (const b of bundlesButler) {
 const slugs = allItems.map((i) => i.slug);
 ok(slugs.every(Boolean), '每条都有 slug');
 ok(new Set(slugs).size === slugs.length, 'slug 不重复');
-ok(slugs.every((s) => /^(feedback|reference|project|user)_/.test(s)), '每条 slug 都用四类前缀');
+ok(slugs.every((s) => /^(feedback|reference|project|user|sop)_/.test(s)), '每条 slug 都用四类前缀(出厂剧本 sop_)');
 ok(allItems.every((i) => VALID_TYPE.has(i.type)), 'type 全合法');
 ok(allItems.every((i) => VALID_IMP.has(i.importance)), 'importance 全合法(不含 pinned)');
 // 🔴 命题是这一版的核心: 不读正文就知道这是什么。摘要判不了真假, 边也就只能表达"有关"。

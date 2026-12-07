@@ -60,24 +60,24 @@ const t = (name, ok, extra = '') => { if (ok) { pass++; console.log(`  ✅ ${nam
   });
   t('每件注册工具都有 description', noDesc.length === 0, noDesc.join(','));
 
-  console.log('\n=== T4: 四件记忆工具必须常驻(不许被 tool search 藏起来) ===');
+  console.log('\n=== T4: 五件记忆工具必须常驻(不许被 tool search 藏起来) ===');
   // SDK 默认把所有 MCP 工具的 schema 藏在 tool search 后面, 用到才拉。这四件是铁律
   // "动手前先查记忆""发现新东西就先存"的入口, 藏了就等于给最高频的动作加一跳 ——
   // 人格会因此少查少沉, 而这种退化**不报错**: 工具还在、名字还在、测试还绿, 只是没人再去查了。
   // 所以只能靠断言守。⚠️ 记忆工具注册在两处(v2 走 memory-tools-v2.js, v1 走 agent.js),
   // 只改一处会静默失效 —— 2026-08-20 实测踩过, 5 个只中 1 个。
-  const MUST_RESIDENT = ['memory_query', 'memory_hot', 'memory_upsert', 'memory_touch'];
+  const MUST_RESIDENT = ['memory_query', 'memory_hot', 'memory_upsert', 'memory_touch', 'memory_section'];
   const isResident = (n) => {
     const d = server.instance._registeredTools[n];
     return !!(d && d._meta && d._meta['anthropic/alwaysLoad']);
   };
   const missing = MUST_RESIDENT.filter((n) => !isResident(n));
-  t('四件记忆工具都标了 alwaysLoad', missing.length === 0,
+  t('五件记忆工具都标了 alwaysLoad', missing.length === 0,
     missing.length ? `掉了: ${missing.join(',')}` : MUST_RESIDENT.join(','));
   // 反向也要守: 名额是有代价的(每轮都注入), 不能谁都往里塞。compact_context 是低频动作,
   // 刻意排除在外 —— 它要是哪天被加回来, 说明判据又漂回"反正占比小"了。
   const extra = names.filter((n) => isResident(n) && !MUST_RESIDENT.includes(n));
-  t('没有多余的常驻工具', extra.length === 0, extra.length ? `多了: ${extra.join(',')}` : '仅此四件');
+  t('没有多余的常驻工具', extra.length === 0, extra.length ? `多了: ${extra.join(',')}` : '仅此五件');
 
   console.log('\n=== T5: 空参保护(入参整体丢成 {} 时给人话, 不给 zod 原文) ===');
   // 这条守的是 agent.js guardEmptyArgs 那个钩子点。它扎在 MCP SDK 的私有 _requestHandlers 上,

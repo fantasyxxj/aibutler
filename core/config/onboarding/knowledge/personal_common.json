@@ -1,7 +1,7 @@
 {
   "_": "出生知识包 · 个人版共用。个人版每个人格都灌(含初始人格); 行业版不灌 —— 行业版 manifest 的 knowledge 数组里没有它。可用变量: {{name}}",
   "bundle_id": "personal_common",
-  "version": "1.0.17",
+  "version": "1.0.20",
   "items": [
     {
       "slug": "reference_one_persona_one_domain",
@@ -2086,6 +2086,38 @@
         {
           "rel": "relates",
           "to": "reference_pin_a_plugin_to_the_board"
+        }
+      ]
+    },
+    {
+      "slug": "reference_api_error_full_request_saved_in_logs_diag",
+      "seed_use_count": 2,
+      "type": "reference",
+      "importance": "high",
+      "title": "模型接口报错(比如 API Error 400)时, 那次发出去的完整请求存在数据目录的 logs/diag 里",
+      "claim": "模型接口报错时去 `<数据目录>/logs/diag/` 看现场: 请求被拒(HTTP 400 以上, 429 和 529 不算)、没发出去、或回复流到一半断掉, 那次请求都会存成 `api-fail-<时间>-<人格名>.json`, 只留最近 20 个。数据目录 = 运行环境里插件目录去掉末尾的 packages.local。文件里有模型、网关地址、请求头(key 只留后 4 位)、完整请求体和网关原文 `responseBody`。用户说刚才报错了, 就用 Bash `ls -t` 找最新那个, Read 看 `status` 和 `responseBody` 判断坏在哪; 要交给开发者分析, 就告诉用户这个文件的完整路径。",
+      "keywords": "报错 出错 API Error 400 500 请求失败 接口错误 网关拒绝 日志 诊断 diag 现场 发给开发者 分析原因 为什么失败",
+      "translations": {
+        "ja": {
+          "title": "モデル API がエラー(API Error 400 など)を返したとき、送ったリクエスト全体はデータディレクトリの logs/diag に残っている",
+          "claim": "モデル API のエラーは `<データディレクトリ>/logs/diag/` で現場を見る: リクエストが拒否された(HTTP 400 以上、429 と 529 は除く)、送信できなかった、または返答が途中で切れたとき、そのリクエストが `api-fail-<時刻>-<人格名>.json` として保存され、最新 20 件だけ残る。データディレクトリ = 実行環境のプラグインディレクトリから末尾の packages.local を外したもの。中身はモデル、ゲートウェイのアドレス、リクエストヘッダー(key は末尾 4 文字だけ)、リクエスト本文全体、ゲートウェイの原文 `responseBody`。ユーザーが「さっきエラーが出た」と言ったら Bash `ls -t` で最新の一つを探し、Read で `status` と `responseBody` を見て原因を判断する; 開発者に分析を頼むなら、このファイルのフルパスをユーザーに伝える。",
+          "keywords": "エラー 失敗 API Error 400 500 リクエスト失敗 ゲートウェイ 拒否 ログ 診断 diag 開発者に送る 原因"
+        },
+        "en": {
+          "title": "When the model API errors (e.g. API Error 400), the full request that was sent is saved under logs/diag in the data directory",
+          "claim": "For a model API error, look at `<data dir>/logs/diag/`: when a request is rejected (HTTP 400 and above, except 429 and 529), fails to send, or the reply stream breaks off midway, that request is saved as `api-fail-<time>-<persona>.json`, keeping the latest 20. The data dir is the plugin directory from your runtime environment with the trailing packages.local removed. The file holds the model, gateway URL, request headers (keys show only the last 4 chars), the full request body and the gateway's raw `responseBody`. When the user says something just errored, find the newest one with Bash `ls -t`, Read its `status` and `responseBody` to see what went wrong; to hand it to a developer, give the user the file's full path.",
+          "keywords": "error failed API Error 400 500 request failed gateway rejected log diagnostics diag send to developer why it failed"
+        },
+        "zh-TW": {
+          "title": "模型介面報錯(比如 API Error 400)時, 那次送出去的完整請求存在資料目錄的 logs/diag 裡",
+          "claim": "模型介面報錯時去 `<資料目錄>/logs/diag/` 看現場: 請求被拒(HTTP 400 以上, 429 和 529 不算)、沒送出去、或回覆串流到一半斷掉, 那次請求都會存成 `api-fail-<時間>-<人格名>.json`, 只留最近 20 個。資料目錄 = 執行環境裡外掛目錄去掉末尾的 packages.local。檔案裡有模型、閘道位址、請求標頭(key 只留後 4 位)、完整請求內容和閘道原文 `responseBody`。使用者說剛才報錯了, 就用 Bash `ls -t` 找最新那個, Read 看 `status` 和 `responseBody` 判斷壞在哪; 要交給開發者分析, 就告訴使用者這個檔案的完整路徑。",
+          "keywords": "報錯 出錯 API Error 400 500 請求失敗 介面錯誤 閘道拒絕 日誌 診斷 diag 發給開發者 分析原因"
+        }
+      },
+      "edges": [
+        {
+          "rel": "relates",
+          "to": "reference_dev_work_needs_the_dev_skills_turned_on"
         }
       ]
     }

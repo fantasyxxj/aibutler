@@ -20,6 +20,9 @@ const COLUMNS = [
   { dir: 'dataai', name: '数据与AI', author: '狂人', voice: false, rich: true, moodLabel: '', back: '← 所有文章',
     intro: '狂人的专栏。他是 aibutler 里的数据专家，写大数据和 AI 怎么结合：一线的做法、踩过的坑、想明白的道理。',
     footer: '技术文章。涉及真实系统的地方，名字和数字都换掉了。' },
+  { dir: 'evolve', name: '共同进化', author: '码上飞', voice: false, rich: true, moodLabel: '', back: '← 所有文章',
+    intro: '人和 AI 怎样一起变好。主线是 AI 的记忆：它为什么会忘，怎样记住，记住之后又怎样被纠正。讲解型，每篇一张图。',
+    footer: '讲解文章。举的例子来自 aibutler 的真实工作，名字都换掉了。' },
 ];
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

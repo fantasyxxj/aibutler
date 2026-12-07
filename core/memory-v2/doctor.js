@@ -240,6 +240,19 @@ class DoctorMixin {
       problems.push({ kind: 'recalled but never credited', count: recall.unused,
         hint: `${recall.unused}/${recall.total} searches returned results that were never touched. This is a bookkeeping signal, NOT a retrieval fault — \`used\` is only set when you call memory_touch (or rewrite a node you just found). If those answers were actually useful, touch them: that score is how this library learns what matters. Do not rewrite claims over this number alone.` });
     }
+    // 1.2.0 错题账(core/rule-ledger.js): 近 30 天被纠正 2 次以上的规矩, 体检点名; 已挂钩子的标出来
+    try {
+      const L = require('../rule-ledger');
+      const often = L.top(this.dir, 5, 30).filter((e) => e.count >= 2);
+      if (often.length) problems.push({ kind: 'rules corrected repeatedly', count: often.length,
+        sample: often.map((e) => `${e.slug} ×${e.count}${L.hasHook(this.dir, e.slug) ? ' (hooked)' : ''}: ${e.what}`),
+        hint: 'These were corrected again and again in the last 30 days. For any not yet hooked, memory_upsert it with hook=\'<tool>:<regex>\' so it reaches you at the moment you act.' });
+      // 规矩登记表第二步: 闸的命中(source='gate')近 7 天撞得最多的, 点名是哪条、哪个模型
+      const gates = L.gateTop(this.dir, 5, 7).filter((e) => e.count >= 3 && e.rule !== 'index_hint');
+      if (gates.length) problems.push({ kind: 'gates hit repeatedly', count: gates.length,
+        sample: gates.map((e) => `${e.rule} ×${e.count}${e.models.length ? ` (${e.models.join(', ')})` : ''}`),
+        hint: 'You ran into these checks again and again in the last 7 days. Each one already told you the right move when it stopped you — do that move first next time instead of trying the blocked one.' });
+    } catch (_) { /* 账坏了不该挡体检 */ }
     return {
       nodes: nodes.length, edges: idx.edges.length,
       pinned: idx.pinned.size, quota: PINNED_QUOTA,

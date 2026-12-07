@@ -102,3 +102,4 @@ examples/*/payload.json
 # 一次 git add -A 就永久进仓库历史。🔴 写全路径而不是 files/ —— 不锚死会连带挡掉别处的同名源码目录。
 /industry/biz/backend/files/
 verify/backups/
+enterprise/.newapi/

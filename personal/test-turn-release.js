@@ -78,9 +78,12 @@ function fresh(name) {
   }
 
   console.log('\n[源码门禁 · 四条不放行的路都得走这个出口]');
-  const csrc = fs.readFileSync(path.join(__dirname, '..', 'core', 'agent', 'consume.js'), 'utf8');
+  // 1.2.0 规矩登记表: 四条由输出口(core/agent/output-rules.js)判, consume.js 只剩一个出口
+  const csrc = fs.readFileSync(path.join(__dirname, '..', 'core', 'agent', 'consume.js'), 'utf8')
+    + fs.readFileSync(path.join(__dirname, '..', 'core', 'agent', 'output-rules.js'), 'utf8');
+  ok(/retryOrReleaseTurn\(this, outHit\.tag, \(\) => this\.submit\(outHit\.text, null, outHit\.opts\)/.test(csrc), '输出口命中(合成后)统一走 retryOrReleaseTurn');
   for (const label of ['empty-turn', 'force-sediment', 'redline-out', 'lost-toolcall']) {
-    ok(new RegExp(`retryOrReleaseTurn\\(this, '${label}'`).test(csrc), `${label} 走 retryOrReleaseTurn`);
+    ok(new RegExp(`tag: '${label}', text:`).test(csrc), `${label} 交出打回文案给那个出口`);
   }
   ok(!/setTimeout\(\(\) => \{\s*\n\s*this\.submit\([\s\S]{0,260}?\.catch\(/.test(csrc),
      '🔴 裸 setTimeout+submit().catch() 的老写法已绝迹(它收不到那两个裸 return)');

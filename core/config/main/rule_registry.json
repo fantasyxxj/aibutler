@@ -1,0 +1,28 @@
+{
+  "_note": "1.2.0 规矩登记表(docs/design/rule_registry_1.2.0.html, core/rule-registry.js): 所有对模型说话的拦截登记在这一张表。port 决定谁来分派: action = 建流时按表序挂成 PreToolUse 钩子; output = 回合末按表序检查, 第一条命中就打回一次; host = 由宿主在原有时机触发, 只登记。strength: 1 记着 · 2 递上 · 3 打回 · 4 硬拦。check 指判对错的代码在哪, text 指对模型说的那句文案键。第一步只搬家: 表序就是原先的执行顺序, 改顺序就是改行为。provider 由各版 agent 提供, 本版没有的规矩自动跳过。",
+  "rules": [
+    { "id": "fs_path", "kind": "action", "port": "action", "strength": 4, "check": "industry/core/fs-guard.js", "tools": ["*"], "text": "industry/core/fs-guard.js", "editions": ["industry"] },
+    { "id": "persona_file", "kind": "action", "port": "action", "strength": 4, "check": "industry/app/persona-guard.js", "tools": ["Write", "Edit", "MultiEdit", "Bash"], "text": "industry/app/persona-guard.js", "after": ["fs_path"], "editions": ["industry"] },
+    { "id": "self_lock", "kind": "action", "port": "action", "strength": 4, "check": "personal/self-guard.js(经 host.selfGuard)", "tools": ["*"], "text": "personal/self-guard.js", "editions": ["personal"] },
+    { "id": "escape_cjk", "kind": "action", "port": "action", "strength": 4, "check": "core/escape-guard.js", "tools": ["*"], "text": "main/escape_guard_reject" },
+    { "id": "redline_action", "kind": "action", "port": "action", "strength": 4, "check": "core/redline-guard.js#hook", "tools": ["*"], "text": "redline.correct_action" },
+    { "id": "query_first", "kind": "context", "port": "action", "strength": 4, "check": "core/query-first-guard.js", "tools": ["*"], "text": "main/query_first" },
+    { "id": "index_hint", "kind": "action", "port": "action", "strength": 2, "check": "core/index-guard.js", "tools": ["*"], "text": "main/index_hooks" },
+
+    { "id": "empty_turn", "kind": "output", "port": "output", "strength": 3, "check": "core/agent/output-rules.js#emptyTurn", "text": "main/empty_turn_retry" },
+    { "id": "force_sediment", "kind": "context", "port": "output", "strength": 3, "check": "core/agent/output-rules.js#forceSediment", "text": "main/force_sediment" },
+    { "id": "redline_output", "kind": "output", "port": "output", "strength": 3, "check": "core/agent/output-rules.js#redlineOutput", "text": "main/redline_output" },
+    { "id": "lost_toolcall", "kind": "output", "port": "output", "strength": 3, "check": "core/agent/output-rules.js#lostToolcall", "text": "main/lost_toolcall_retry" },
+
+    { "id": "widget_format", "kind": "output", "port": "host", "strength": 3, "check": "core/widget-gate.js(宿主 personal/widget-gate-host.js · industry/app/form-gate.js)", "text": "main/widget_buttons_retry",
+      "vars": {
+        "_note": "各版渲染器画得出的控件种类与取值写法, 必须和该版 renderer/md.js 里那条 {{kind:spec}} 正则逐字一致(personal/test-rule-registry.js 对照)。",
+        "personal": { "kinds": ["cmd", "in", "sel", "btn", "ui", "pin", "mark", "picks", "pick"], "spec": "[^}\\n]*", "renderer": "personal/renderer/md.js" },
+        "industry": { "kinds": ["cmd", "in", "sel", "btn", "pin", "ui", "picks", "pick"], "spec": "[^\\n]*?", "renderer": "industry/app/renderer/md.js" }
+      } },
+    { "id": "name_i18n", "kind": "action", "port": "host", "strength": 3, "check": "industry/app/name-guard.js(业务层)", "text": "industry/app/name-guard.js", "editions": ["industry"] },
+    { "id": "checkup_due", "kind": "context", "port": "host", "strength": 2, "check": "core/checkup-gate.js", "text": "main/checkup_nudge" },
+    { "id": "compact_tier", "kind": "context", "port": "host", "strength": 2, "check": "core/compact-gate.js", "text": "core/compact-gate.js" },
+    { "id": "memory_session_repeat", "kind": "action", "port": "host", "strength": 2, "check": "core/memory-session-guard.js(工具内)", "text": "core/memory-session-guard.js" }
+  ]
+}

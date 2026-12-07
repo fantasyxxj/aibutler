@@ -193,4 +193,4 @@ async function pickManual({ table, access, id = '', fetchImpl = fetch }) {
     : { ok: false, manual: true, reason: r.reason, vendor: vendor.id, ids, tried: [r] };
 }
 
-module.exports = { pickManual, pickForTier, candidatesForTier, vendorFor, protocolOf, explicitProtocol, PROTOCOLS, personaModel, byNewest, reasonOf, listIds, probe };
+module.exports = { pickManual, pickForTier, candidatesForTier, vendorFor, vendorByAddress, protocolOf, explicitProtocol, PROTOCOLS, personaModel, byNewest, reasonOf, listIds, probe, anthropicBase, openaiBase };

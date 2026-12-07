@@ -141,19 +141,71 @@ export function globToRegExp(glob: string): RegExp {
   return new RegExp(`^${re}$`);
 }
 
-export async function walk(root: string, onFile: (abs: string, rel: string) => boolean | void, limit = 200_000): Promise<void> {
+// .gitignore: 照 ripgrep 的默认行为, Grep 跳过被忽略的文件和目录(测试产物、浏览器缓存这类二进制常在里面)。
+// 规则按所在目录记绝对路径; 后写的规则压前面的, `!` 取消忽略; 含 `/` 的按该目录相对路径匹配, 不含的按名字在任意深度匹配。
+type IgnoreRule = { base: string; re: RegExp; neg: boolean; dirOnly: boolean; anchored: boolean };
+const slash = (p: string) => p.split(path.sep).join('/');
+
+async function readIgnore(dir: string): Promise<IgnoreRule[]> {
+  let text: string;
+  try { text = await fs.readFile(path.join(dir, '.gitignore'), 'utf8'); } catch (_) { return []; }
+  const rules: IgnoreRule[] = [];
+  for (let line of text.split(/\r?\n/)) {
+    line = line.replace(/(?<!\\)\s+$/, '');
+    if (!line || line.startsWith('#')) continue;
+    const neg = line.startsWith('!');
+    if (neg) line = line.slice(1);
+    const dirOnly = line.endsWith('/');
+    if (dirOnly) line = line.slice(0, -1);
+    const anchored = line.includes('/');
+    line = line.replace(/^\//, '');
+    if (!line) continue;
+    rules.push({ base: dir, re: globToRegExp(line), neg, dirOnly, anchored });
+  }
+  return rules;
+}
+
+export function isIgnored(abs: string, isDir: boolean, rules: IgnoreRule[]): boolean {
+  let hit = false;
+  for (const r of rules) {
+    if (r.dirOnly && !isDir) continue;
+    const rel = slash(path.relative(r.base, abs));
+    if (!rel || rel.startsWith('..')) continue;
+    if (r.re.test(r.anchored ? rel : path.basename(abs))) hit = !r.neg;
+  }
+  return hit;
+}
+
+// 从搜索起点往上找到仓库根(有 .git 的那层), 沿途的 .gitignore 都算数; 不在仓库里就只认起点及以下的
+async function ancestorIgnores(root: string): Promise<IgnoreRule[]> {
+  const chain: string[] = [];
+  for (let d = path.dirname(root); ; d = path.dirname(d)) {
+    chain.unshift(d);
+    if (await fs.stat(path.join(d, '.git')).then(() => true, () => false)) return (await Promise.all(chain.map(readIgnore))).flat();
+    if (path.dirname(d) === d) return [];
+  }
+}
+
+export async function walk(root: string, onFile: (abs: string, rel: string) => boolean | void, limit = 200_000, opts: { gitignore?: boolean } = {}): Promise<void> {
   let seen = 0;
-  const stack = [''];
+  const stack: Array<{ rel: string; rules: IgnoreRule[] }> = [{ rel: '', rules: opts.gitignore ? await ancestorIgnores(root) : [] }];
   while (stack.length) {
-    const rel = stack.pop() as string;
+    const { rel, rules: inherited } = stack.pop() as { rel: string; rules: IgnoreRule[] };
+    const dir = path.join(root, rel);
     let ents;
-    try { ents = await fs.readdir(path.join(root, rel), { withFileTypes: true }); } catch (_) { continue; }
+    try { ents = await fs.readdir(dir, { withFileTypes: true }); } catch (_) { continue; }
+    const rules = opts.gitignore ? inherited.concat(await readIgnore(dir)) : inherited;
     for (const e of ents) {
       const r = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name)) stack.push(r); continue; }
+      const abs = path.join(root, r);
+      if (e.isDirectory()) {
+        if (!SKIP_DIRS.has(e.name) && !(rules.length && isIgnored(abs, true, rules))) stack.push({ rel: r, rules });
+        continue;
+      }
       if (!e.isFile()) continue;
+      if (rules.length && isIgnored(abs, false, rules)) continue;
       if (++seen > limit) return;
-      if (onFile(path.join(root, r), r) === false) return;
+      if (onFile(abs, r) === false) return;
     }
   }
 }

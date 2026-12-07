@@ -2,11 +2,10 @@
 // 由 agent.js 拆出(内核抽包第 1 步)。方法体逐字搬运, 经 util.mixin 挂回 Butler.prototype。
 const { cfg } = require('../host');
 const { hasCjkEscape } = require('../escape-guard');
-const { FORCE_SEDIMENT_TOOLS, MEMORY_WRITE_TOOLS, sumInput, deliveredText } = require('./util');
+const { FORCE_SEDIMENT_TOOLS, MEMORY_WRITE_TOOLS, BOOKKEEPING_TOOLS, sumInput, deliveredText } = require('./util');
 const { classifyAccessError, classifySdkError, dropSubscriptionToken } = require('./env');
-const { detectLostToolCall } = require('./lost-toolcall');
-// 界面命令目录的名字: 用来分开合法按钮 `{{cmd:biz_do|…}}` 和写成按钮的工具调用。取不到就不判那种漏法。
-const commandNameSet = () => { try { return new Set(Object.keys(require('../commands').catalog() || {})); } catch (_) { return null; } };
+const { OUTPUT_CHECKS } = require('./output-rules');
+const { outputVerdict } = require('../rule-registry');
 const { retryOrReleaseTurn } = require('./turn-release');
 const turnMute = require('./turn-mute');
 const toolLog = require('./tool-log');
@@ -145,13 +144,17 @@ class ConsumeMixin {
           }
           let outChars = 0, argChars = 0;   // 成本采样: 本条消息我方产出的量(下一轮起按缓存价重复付)
           const f = this._lastApiFault;
-          const cutOut = !!msg.error && f && f.seq === this._turnSeq && f.status == null && f.attempt >= f.max;
+          // An access fault (no key, login expired, quota) also arrives as status-less retries used up — it is not a cut stream:
+          // say nothing here, the result step names it and onAuthExpired tells them where to fix it (industry #41: 'the network dropped').
+          const accessOut = !!msg.error && f && f.seq === this._turnSeq && f.attempt >= f.max && !!classifySdkError(f.sdkErr, this.accessMode, f.status);
+          const cutOut = !!msg.error && f && f.seq === this._turnSeq && f.status == null && f.attempt >= f.max && !accessOut;
           // 内容被拒、引擎自己改了几次还是不行: 不贴原始报错。超长还能压缩上下文再发一次(见 result 那段), 先说一声
           const rejOut = !!msg.error && f && f.seq === this._turnSeq && f.rejected && f.final;
           const rejText = rejOut ? cfg.renderL(f.rejected === 'prompt' && !this._rejectRetried ? 'main/content_rejected_retry' : `main/content_rejected_${f.rejected}`).trim() : '';
           if (rejOut) console.error(`[api] ${this.name} 内容被拒(${f.rejected}) 引擎改过仍不行 · 原文=${JSON.stringify(String((msg.message?.content || [])[0]?.text || '').slice(0, 300))}`);
           if (cutOut) console.error(`[api] ${this.name} 断流重试 ${f.attempt} 次用尽 · 原文=${JSON.stringify(String((msg.message?.content || [])[0]?.text || '').slice(0, 300))}`);
           for (const b0 of (msg.message?.content || [])) {
+            if (accessOut && b0.type === 'text') continue;
             const b = cutOut && b0.type === 'text' ? { ...b0, text: cfg.renderL('main/stream_cut_failed', { n: f.attempt }).trim() }
               : rejOut && b0.type === 'text' ? { ...b0, text: rejText } : b0;
             // 报错消息(msg.error)不管这一步流出过多少半截字都要显示出来, 不然最后只剩半句话
@@ -159,8 +162,10 @@ class ConsumeMixin {
             if (b.type === 'text' && b.text) { outChars += b.text.length; if (!this._deltaText || msg.error) { this._cur += b.text; this._emit('onText', b.text); } }
             // 每个工具调用抛成一条持久条目(而非挤成一条转瞬 activity), 渲染层排进消息流、不清除
             else if (b.type === 'tool_use') {
-              // 段落边界: 到这里为止说的话是过程, 交出去的回复从下一段算起(deliveredText)
-              if (this._cur.length > (this._segStart || 0)) { this._prevSegStart = this._segStart || 0; this._segStart = this._cur.length; }
+              // 段落边界: 到这里为止说的话是过程, 交出去的回复从下一段算起(deliveredText); 记账类工具不算边界
+              const bookkeeping = BOOKKEEPING_TOOLS.test(b.name || '');
+              if (!bookkeeping && this._cur.length > (this._segStart || 0)) { this._prevSegStart = this._segStart || 0; this._segStart = this._cur.length; }
+              else if (bookkeeping && this._cur && !/\n\s*$/.test(this._cur)) this._cur += '\n\n';   // 不切段, 但记账前后两段话分开, 别粘成「{{btn:晚安}}两步都…」
               argChars += JSON.stringify(b.input || {}).length;
               // 入参空不空只有这条组装后的消息说了算。SDK 的 assistant 消息可能先于 content_block_stop 到达,
               // 那时分片还没收全, 落盘会存下一截假的半成品 —— 所以没 stop 就只打标记, 交给 stop 那边落。
@@ -171,7 +176,7 @@ class ConsumeMixin {
                 else { frag.emptyInput = true; if (frag.stopped) this._dumpLostArgs(frag, frag.raw ? 'assembled_but_dropped' : 'no_fragments'); }
               }
               toolLog.start(this.name, b);
-              this._emit('onTool', { desc: this._describeTool(b), name: b.name });
+              this._emit('onTool', { desc: this._describeTool(b), name: b.name, bookkeeping });   // bookkeeping: 屏上前一段别退成过程行
               // 🔴 存在实例上而不是走事件: 沉淀轮是自言自语, `onTool` 在 UI_EVENTS 里被静音掐掉,
               // 退出遮罩靠事件永远收不到"它正在干什么"。这里记的是状态, 静音管不着。
               // 写了几条记忆**不在这里另记** —— 下面已有 `_turnMemoryWrites`, 再加一个必然漂。
@@ -217,6 +222,9 @@ class ConsumeMixin {
           this._deltaText = '';   // 本条 assistant 消息处理完, 重置 delta 累积(下条重新判)
           // Butler 引擎随 usage 带来按请求体的自估(ctx_estimate): 网关回报偶发虚高, 占用取两者小的
           const u0 = msg.message?.usage;
+          // 模型调用计数: 一次响应会拆成多条 assistant 消息(同一个 message.id), 按 id 记一次。
+          // 存档轮据此核实「这一轮真调过模型」(compact.js doClearWithSediment)。
+          if (u0 && msg.message?.id && msg.message.id !== this._lastApiMsgId) { this._lastApiMsgId = msg.message.id; this._apiSteps = (this._apiSteps || 0) + 1; }
           const inTok = u0 && u0.ctx_estimate > 0 ? Math.min(sumInput(u0) || u0.ctx_estimate, u0.ctx_estimate) : sumInput(u0);
           this._pendChars.out += outChars;
           this._pendChars.arg += argChars;
@@ -238,7 +246,7 @@ class ConsumeMixin {
                 arg_chars: this._pendChars.arg,
                 fresh: u.input_tokens || 0,
                 cache_read: u.cache_read_input_tokens || 0,
-                cache_write: u.cache_creation_input_tokens || 0,
+                cache_write: u.cache_creation_input_tokens || 0, out_tok: u.output_tokens || 0,
                 model: this.model,
               });
               this._lastBatchTools = [];
@@ -361,81 +369,14 @@ class ConsumeMixin {
             this._flushAskPending();   // 别让 askOnce 的发起方(出生教育/清空前沉淀)永久卡住
             continue;
           }
-          // 空回合兜底: 模型只产 thinking block、没开 text block 就 end_turn(API 允许, SDK 报 success 无 error)。
+          // 输出口(1.2.0 规矩登记表): 空回合 · 强制沉淀 · 输出红线 · 工具调用漏成正文, 按 main/rule_registry.json
+          // 的表序全判一遍, 命中几条就合成一次补提 —— 不 emit onResult、不 resolve _askPending, 走补提通道重来一次。
           // 放在取 compactReason 之前 —— 下面 continue 会跳过整段, 免把待压缩信号一起吞掉。
-          // 关键: 这里【不】emit onResult、【不】resolve _askPending, 把它们留给补提那轮。
-          // askOnce 是出生教育喂课和清空前沉淀的唯一通道, resolve('') 等于整课/整次沉淀无声丢失。
-          // _allowEmptyTurn: 内务轮(体检)有意保持沉默, 不是卡住 —— 见 stream.js 那行注释。
-          // 放行但**留一行日志**: "它自己决定不说"和"它坏了"在日志里必须分得开。
-          if (!interrupted && !String(finalText || '').trim() && this._turnHadThinking && this._allowEmptyTurn) {
-            console.log(`[empty-turn] ${this.name} 内务轮无话可说 → 按设计放行, 不补提`);
-          } else if (!interrupted && !String(finalText || '').trim() && this._turnHadThinking) {
-            if (!this._emptyTurnRetried) {
-              this._emptyTurnRetried = true;
-              console.error(`[empty-turn] ${this.name} 只产 thinking 无正文 → 自动补提一次 (askPending=${this._askPending.length})`);
-              this._emit('onActivity', '(上一轮只思考没出声, 正在追问一次)');
-              // 脱出本消费循环再 submit: submit 内有等压缩/清空的 await, 同步调用会与本循环互等
-              retryOrReleaseTurn(this, 'empty-turn',
-                () => this.submit(cfg.text('main/empty_turn_retry'), null, { sourceKind: 'auto', _emptyTurnRetry: true }),
-                { finalText, interrupted });
-              continue;
-            }
-            // 补提那轮又空: 不再补(防打转), 照常往下走 resolve('')。但必须让人看见, 别再静默。
-            console.error(`[empty-turn] ${this.name} 补提后仍是空回合, 放弃补提 (askPending=${this._askPending.length})`);
-            this._emit('onActivity', '⚠️ 连续两轮只思考没出声, 已放弃追问 — 请换个问法重发');
-          }
-          // 强制沉淀(回合不放行): 本轮拿到新知识却零 memory_* → 这一轮不结束, 追一条指令让它先补沉。
-          // 与 nudge 的本质差别: nudge 只是下一轮的一句文字, AI 可以不理; 这里是【不 emit onResult】,
-          // 复用上面 empty-turn 那条补提通道 —— 对用户是折叠的一次来回, 对 AI 是必须先做完的事。
-          // 限一次, 免补提又不沉打转; enabled=false 可一键关(它是唯一上线即生效的行为类改动)。
-          if (!interrupted && this._turnKnowledgeHits.length && this._turnMemoryOps === 0 && !this._forceSedimentRetried) {
-            let fsCfg = null;
-            try { fsCfg = cfg.json('main/force_sediment'); } catch (_) {}
-            if (fsCfg && fsCfg.enabled) {
-              this._forceSedimentRetried = true;
-              const hits = [...new Set(this._turnKnowledgeHits.map((n) => String(n).replace(/^mcp__[a-z]+__/, '')))].join('、');
-              console.error(`[force-sediment] ${this.name} 拿到新知识(${hits})却零 memory_* → 不放行, 追一条补沉指令`);
-              this._emit('onActivity', '(本轮有新知识没沉, 正在补沉一次)');
-              retryOrReleaseTurn(this, 'force-sediment',
-                () => this.submit(String(fsCfg.template || '').replace('{hits}', hits), null, { sourceKind: 'auto', _forceSediment: true }),
-                { finalText, interrupted });
-              continue;
-            }
-          }
-          // 输出侧红线(双通路的另一半): 动作侧拦不住的那些 —— 自称 Claude / 给文件不给绝对路径 /
-          // 默认包 speak。走同一条补提通道: 【不 emit onResult】+ 追一条打回指令让它重说。
-          // ⚠️ 这一轮的文字已经流式显示出去了, 用户会看到"错的 + 改对的"两段 —— 输出侧的固有代价,
-          // 换不掉: 要么等整轮说完才显示(牺牲逐字流式), 要么接受这个。
-          if (!interrupted && finalText && !this._redlineRetried) {
-            let rlCfg = null;
-            try { rlCfg = cfg.json('main/redline_output'); } catch (_) {}
-            const verdict = (rlCfg && rlCfg.enabled) ? this.redlineGuard.decideOutput(finalText) : null;
-            if (verdict) {
-              this._redlineRetried = true;
-              console.error(`[redline-out] ${this.name} 输出撞红线「${verdict.redline.slug}」→ 不放行, 打回重说`);
-              this._emit('onActivity', '(上一轮撞了红线, 正在重说一遍)');
-              retryOrReleaseTurn(this, 'redline-out',
-                () => this.submit(String(rlCfg.template || '{reason}').replace('{reason}', verdict.reason), null, { sourceKind: 'auto', _redlineRetry: true }),
-                { finalText, interrupted });
-              continue;
-            }
-          }
-          // 工具调用漏成正文: 这一轮的正文里躺着一段完整的调用体, 而它从没变成 tool_use ——
-          // 那次调用等于没发出, 模型却以为调过了, 后面的话建在空气上。走同一条补提通道,
-          // 明确告诉它没调成(刻意不静默: 作者要的就是"让它知道自己砍空了")。
-          if (!interrupted && finalText && !this._lostToolRetried) {
-            let ltCfg = null;
-            try { ltCfg = cfg.json('main/lost_toolcall_retry'); } catch (_) {}
-            const lost = (ltCfg && ltCfg.enabled) ? detectLostToolCall(finalText, this._knownToolNames, commandNameSet()) : null;
-            if (lost) {
-              this._lostToolRetried = true;
-              console.error(`[lost-toolcall] ${this.name} 对「${lost.name}」的调用漏成了正文(${lost.via}), 从未发出 → 不放行, 让它重调`);
-              this._emit('onActivity', '(上一轮有个工具没真调出去, 正在让它重调)');
-              retryOrReleaseTurn(this, 'lost-toolcall',
-                () => this.submit(String(ltCfg.template || '').replaceAll('{tool}', lost.name), null, { sourceKind: 'auto', _lostToolRetry: true }),
-                { finalText, interrupted });
-              continue;
-            }
+          // 脱出本消费循环再 submit: submit 内有等压缩/清空的 await, 同步调用会与本循环互等。
+          const outHit = outputVerdict(OUTPUT_CHECKS, { agent: this, finalText, interrupted }, { dir: this.memoryDir, model: () => this.model });
+          if (outHit) {
+            retryOrReleaseTurn(this, outHit.tag, () => this.submit(outHit.text, null, outHit.opts), { finalText, interrupted });
+            continue;
           }
           // 压缩不在本循环内执行(doCompact 要拆流→会与本循环死锁); 只把 reason 抛给外部触发。
           // 🔴 带在 onTurnEnd 上, 不带在 onResult 上: onResult 静音轮会被掐, 压缩信号曾跟着一起丢
@@ -496,6 +437,7 @@ class ConsumeMixin {
       // 只有还持牌的那一代才有资格清全局状态。老流(已被拆/已易主)在这儿清, 清掉的是**新流**的
       // _q/_queue/_busy —— 新流从此没人认得它, 下一条 submit 又建一条, 分身越滚越多。
       if (this._q === q) {
+        if (died) this._endTurnWithoutResult({ died: true });   // 子进程自己死了: 这一轮等不到 result, 补收尾(stream.js)
         this._q = null; this._queue = null; this._busy = false; this._cur = ''; this._deltaText = ''; this._segStart = 0; this._prevSegStart = 0;
         this._turnStreamed = false;
       }

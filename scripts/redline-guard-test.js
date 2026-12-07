@@ -208,18 +208,19 @@ t('读铁律表炸了 → 放行, 不挡工具', () => {
     // core 抽取之后接线散在三处: 组装在 agent/stream.js, 输出侧在 agent/consume.js,
     // 壳还在 agent.js。所以拼起来查, 别锁死在某一个文件上(锁死正是这条断言恒红的原因)。
     const P = require('path');
-    const src = ['agent.js', 'agent/stream.js', 'agent/consume.js']
+    // 1.2.0 规矩登记表之后: 动作口按表序取 agent.js _ruleProviders() 交出的钩子, 输出口的检查在 agent/output-rules.js。
+    const src = ['agent.js', 'agent/stream.js', 'agent/consume.js', 'agent/output-rules.js', 'rule-registry.js']
       .map((f) => fs.readFileSync(P.join(__dirname, '..', 'core', f), 'utf8')).join('\n');
     // 4.2 之后 PreToolUse 上挂着两个守卫, 接线从字面量变成拼数组。断言跟着改成
     // "有 PreToolUse 这个口子 + 红线的 hook() 被推进去了", 别再锁死一种写法。
     assert(/hooks:\s*\{\s*PreToolUse:/.test(src), 'options 里没找到 hooks.PreToolUse');
-    assert(/pre\.push\(this\.redlineGuard\.hook\(\)\)|\[this\.redlineGuard\.hook\(\)\]/.test(src),
+    assert(/pre\.push\(this\.redlineGuard\.hook\(\)\)|\[this\.redlineGuard\.hook\(\)\]|redline_action: \(\) => \(this\.redlineGuard\.enabled \? this\.redlineGuard\.hook\(\)/.test(src),
       'PreToolUse 上没挂 redlineGuard.hook()');
     assert(/pre\.push\(this\.indexGuard\.hook\(\)\)|this\.indexGuard\.hook\(\)/.test(src),
       'PreToolUse 上没挂 indexGuard.hook() —— 4.2 装了没接线等于没装');
     assert(/this\.redlineGuard\.resetTurn\(\)/.test(src), 'submit 里没调 resetTurn → 打回上限会跨轮累积');
     assert(/this\.indexGuard\.resetTurn\(\)/.test(src), 'submit 里没清 indexGuard → 索引提示一辈子只提一次');
-    assert(/this\.redlineGuard\.decideOutput\(finalText\)/.test(src), 'result 分支没接输出侧');
+    assert(/(this|a)\.redlineGuard\.decideOutput\(finalText\)/.test(src), 'result 分支没接输出侧');
     assert(/if \(!opts\._redlineRetry\) this\._redlineRetried = false;/.test(src),
       'submit 里没清 _redlineRetried → 第二轮起输出侧就永远不打回了');
   });

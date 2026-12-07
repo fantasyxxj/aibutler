@@ -337,7 +337,8 @@ function createIdleWatcher(host) {
       const opts = { sourceKind: 'auto', _allowEmptyTurn: true,   // 没东西存就一个字不说, 同体检
         // 宿主可要求静音: 行业版不拿上下文的事问店主(save_nudge_urgent 覆盖), 这一轮的话只会把
         // 「This stretch produced…」这类内务独白摆到店主眼前(10-14 dev)。个人版不传, 照旧可见。
-        _mute: !!host.muteSaveNudge };
+        // 也可按档位给函数: 个人版最高档要在回复里问人能不能清, 那一档不能静(12-02)。
+        _mute: typeof host.muteSaveNudge === 'function' ? !!host.muteSaveNudge(action.ctx_tier || 'soft') : !!host.muteSaveNudge };
       // 单独跑一轮(runAlone): 最高档不等人停手, 和刚打进来的一句合进同一轮, 那句就被提醒盖住(10-14 dev)。
       if (typeof s.butler.runAlone === 'function') s.butler.runAlone(body, opts, 'save-nudge');
       else await s.butler.submit(body, undefined, opts);

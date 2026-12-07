@@ -6,7 +6,7 @@
 (() => {
   const TABS = [
     ['basic', 'mgr_tab_basic', ['.e-name', '.avatar-picker', '.e-voice-en']],
-    ['ai', 'mgr_tab_ai', ['.e-acc-sub', '.e-sdk', '.e-model-sel']],
+    ['ai', 'mgr_tab_ai', ['.e-acc-sub', '.e-sdk', '.e-model-sel', '.e-think', '.e-wlimit']],
     ['profile', 'mgr_tab_profile', ['.e-persona-md']],
     ['connect', 'mgr_tab_connect', ['.e-plugin']],
     ['adv', 'mgr_tab_adv', ['.e-wake', '.e-dir']],

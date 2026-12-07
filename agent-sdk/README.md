@@ -80,7 +80,7 @@ The returned `Query` is an async iterator with `interrupt()` and `getContextUsag
 | `src/context.ts` | context usage breakdown |
 | `src/channel.ts` | async queues |
 | `src/background.ts` | background tasks: task ids, `task_*` messages, the `<task-notification>` that starts the next turn |
-| `src/providers/` | model resolution, model table (context window), prompt caching |
+| `src/providers/` | model resolution, model table (context window), prompt caching, thinking switch → per-protocol request params (`thinking.ts`; `options.thinking` / `query.setThinking()`), failure capture (`failure-tap.ts`: on HTTP ≥ 400 except 429/529, a network failure, or a stream that errors mid-way, hands the full request — keys masked — plus the gateway's reply to `options.onRequestFailure`) |
 | `src/tools/registry.ts` | tool list, filtering, deferral, `ToolSearch`, which tools are read-only |
 | `src/tools/agent.ts` | `Agent` sub-agent tool (optional `model`: haiku / sonnet / opus or a full id; `run_in_background`, `name`, `isolation`), `SendMessage` and `TaskStop` |
 | `src/tools/worktree.ts` | temporary git worktree for `isolation: "worktree"` |

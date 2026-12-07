@@ -68,6 +68,12 @@ console.log('\n[2] 构造样本: 三条硬条件各自都要能单独挡住');
   ok(detectLostToolCall(`先说一句正常的话。\n${CALL('nonexistent_tool')}\n再来一个:\n${CALL(UPSERT)}`, TOOLS)?.name === UPSERT,
     '一段文里多个调用体 → 认第一个对得上注册表的');
   ok(detectLostToolCall('', TOOLS) === null && detectLostToolCall(null, TOOLS) === null, '空正文 → 不判');
+  // DeepSeek 原生标记: 前缀「｜DSML｜」(全角竖线, 半角也认, 后面可带空格) —— 12-03 狂小弟实测漏过一次没拦住
+  const DS = (bar, sp = '') => `${LT}${bar}DSML${bar}${sp}invoke name="${UPSERT}">\n${LT}${bar}DSML${bar}${sp}parameter name="id" string="true">x`;
+  ok(detectLostToolCall(DS('｜'), TOOLS)?.name === UPSERT, '🔴 12-03 狂小弟: ｜DSML｜ 前缀的调用体 → 抓');
+  ok(detectLostToolCall(DS('|', ' '), TOOLS)?.name === UPSERT, '半角竖线 + 空格的写法 → 一样抓');
+  ok(detectLostToolCall(`按钮写完了\n${LT}/｜DSML｜ parameter>\n${LT}/｜DSML｜ invoke>\n${LT}/｜DSML｜ calls>`, TOOLS) === null,
+    '12-07 狂小弟: 只有一串关闭标签、没有调用体 → 不是漏调用(残渣由 stripSsmlTags 剥), 放过');
 }
 
 console.log('\n[2b] 写成按钮标记的调用: {{cmd:工具名|…}}');

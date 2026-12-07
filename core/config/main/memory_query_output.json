@@ -9,6 +9,14 @@
 
   "suspects_tail": "\n   Most are pseudo-conflicts with different scope (add scope and keep both); use memory_admin(op='arbitrate') only when exactly one can survive.",
 
+  "cheatsheet_head": "🧭 Recognised as a \"{{title}}\" task. Its aspects were looked up for you in this same call — use them, no need to search them again:\n",
+
+  "cheatsheet_shown": "listed below",
+
+  "cheatsheet_missing": "(nothing stored for this aspect yet — decide it yourself, or ask)",
+
+  "owner_first": "\n\n👤 owner-set = your owner told you this · 🏭 factory-default = shipped with you. Where they say different things, do what your owner set; a factory default applies only where your owner has said nothing.",
+
   "weak_head": "\n\n⚪ Fallback {{count}} item(s) (engine is not confident — presented for your judgment, not as evidence):\n",
 
   "weak_tail": "\n   ├ Scan the claims and judge whether to use them; entries marked \"语义·x.xxx\" are textually dissimilar but vector-close — hold them to a higher standard.\n   └ None match → treat these claims as clues and search again with different words; don't conclude \"nothing in the store\"."

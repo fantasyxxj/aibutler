@@ -97,7 +97,7 @@ const mk = (sid, name, running, extra = {}) => ({
        '🔴 等待里没有第二个计时器 —— "等多久算死"正是判错过的那件事, 不许重犯');
 
     const main = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8');
-    const quitPart = main.slice(main.indexOf('async function runQuitFlow'), main.indexOf('async function runQuitFlow') + 2200);
+    const quitPart = main.slice(main.indexOf('async function runQuitFlow'), main.indexOf('async function runQuitFlow') + 3200);
     ok(!/没存下来/.test(main),
        '🔴 "没存下来"这句话已经从代码里消失 —— 判死只代表我们不等了, 说成失败是撒谎');
     ok(/noticeAndWait\(/.test(quitPart) && !/showMessageBoxSync[\s\S]{0,400}强制关闭/.test(quitPart),

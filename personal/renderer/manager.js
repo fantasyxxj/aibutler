@@ -8,7 +8,7 @@ const F = { name: document.getElementById('f-name'), dir: document.getElementByI
             wake: document.getElementById('f-wake'), butler: document.getElementById('f-butler'),
             choose: document.getElementById('f-choose'), create: document.getElementById('f-create'),
             importBtn: document.getElementById('f-import'),
-            accSub: document.getElementById('f-acc-sub'), accApi: document.getElementById('f-acc-api'), sdk: document.getElementById('f-sdk'),
+            accSub: document.getElementById('f-acc-sub'), accApi: document.getElementById('f-acc-api'),
             cred: document.getElementById('f-cred'),
             modelSel: document.getElementById('f-model-sel'), modelManual: document.getElementById('f-model-manual'),
             modelCustom: document.getElementById('f-model-custom'),
@@ -196,12 +196,7 @@ function makeEditPanel(p) {
         <div class="e-dir-note">${esc(_creds.length ? t('mgr_access_hint') : t('mgr_cred_none'))}</div>
       </div>
     </div>
-    <div class="e-line" style="display:none"><label>${esc(t('mgr_sdk'))}</label>
-      <div>
-        <select class="e-sdk" ${p.accessMode === 'api' ? '' : 'disabled'}>${['claude-code', 'butler'].map((k) => `<option value="${k}"${(p.accessMode === 'api' ? (p.sdk || 'claude-code') : 'claude-code') === k ? ' selected' : ''}>${esc(sdkLabel(k))}</option>`).join('')}</select>
-        <div class="e-dir-note e-sdk-note">${p.accessMode === 'api' ? '' : esc(t('mgr_sdk_sub_only'))}</div>
-      </div>
-    </div>
+
     <div class="e-line"><label>${esc(t('mgr_model'))}</label>
       <div>
         <select class="e-model-sel" title="${esc(t('mgr_model_hint'))}" style="width:100%">${modelOptionsHtml(p.model)}</select>
@@ -212,6 +207,7 @@ function makeEditPanel(p) {
         <div class="e-dir-note e-model-src">${esc(modelSrcNote())}</div>
       </div>
     </div>
+    ${window.ModelLimits.rowsHtml(p, t, esc)}
     <div class="e-line"><label>${esc(t('mgr_dir'))}</label><div class="e-dir" title="${esc(t('mgr_dir_locked_hint'))}">${esc(p.homeDir)} <span class="e-dir-note">${esc(t('mgr_dir_locked'))}</span></div></div>
     <div class="e-line"><label>${esc(t('mgr_voice'))}</label>
       <div>
@@ -313,7 +309,6 @@ function useModelCache(useApi, credentialId) {
 // 订阅通路能不能用。拿不到就当能用 —— 探测失败去置灰一个本来可选的选项, 比漏置灰更糟。
 let _subLoggedIn = true;
 let _ccAvail = true;   // 这台有没有 CC SDK; 没有(开源下载版)就只剩配 key, 订阅那项整个不出现
-const sdkLabel = (k) => (k === 'butler' ? t('mgr_sdk_butler') : t('mgr_sdk_claude_code'));
 // 凭据仓库快照。人格选「用 key」时要从这里挑一条 —— 挑的是名字, 地址和 key 在设置里维护。
 let _creds = [], _defCred = '';
 function credOptionsHtml(sel) {
@@ -420,19 +415,14 @@ async function refresh() {
     const accApi = panel.querySelector('.e-acc-api');
     const accSub = panel.querySelector('.e-acc-sub');
     const credSel = panel.querySelector('.e-cred');
-    const sdkSel = panel.querySelector('.e-sdk');
-    const sdkNote = panel.querySelector('.e-sdk-note');
-    const baseSdk = p.sdk || 'claude-code';
+    const limits = window.ModelLimits.bind(panel, p, t, () => ({ accessMode: accApi.checked ? 'api' : 'subscription', credentialId: accApi.checked ? credSel.value : '', model: curModel() }));   // 思考开关 · 上下文上限(model-limits-ui.js)
+    modelSel.addEventListener('change', () => limits.refresh());
+    customIn.addEventListener('change', () => limits.refresh());
     // switched = 刚换了接入方式或 key: 旧 key 的型号名在新端点多半不认, 不留着 ——
     // 选这把 key 以前用过的(作者 11-07), 没用过就选清单第一个。cur 给了就用它(取消时退回原值)。
     const reloadModels = async ({ switched = false, cur = curModel() } = {}) => {
       // 凭据下拉只在「用 key」时露面 —— 走订阅时它无处可用, 摆着只会让人以为选了有效
       credSel.style.display = accApi.checked && _creds.length ? '' : 'none';
-      // 引擎只对「用 key」有得选: 订阅只有 Claude Code 跑得了(行照样摆着, 置灰并说明); 没装 Claude Code 时整行不出现
-      sdkSel.disabled = !accApi.checked;
-      if (!accApi.checked) sdkSel.value = 'claude-code';
-      else if (sdkSel.value === 'claude-code' && baseAccess !== 'api') sdkSel.value = baseSdk;
-      sdkNote.textContent = accApi.checked ? '' : t('mgr_sdk_sub_only');
       await ensureModelOptions(accApi.checked, credSel.value);
       useModelCache(accApi.checked, credSel.value);
       let probe = false;
@@ -449,6 +439,7 @@ async function refresh() {
         const still = accApi.checked && credSel.value === cred && modelSel.value === cur;   // 等的时候他自己改了就不动
         if (m && still && [...modelSel.options].some((o) => o.value === m)) modelSel.value = m;
       }
+      limits.refresh();
     };
     // 🔴 切接入方式**只换清单, 不动手** —— 一切在「保存」那一刻才结算 (2026-08-18 作者口述)。
     //    理由: 切完模式用户多半还要接着挑一个新模型, 这时就重启等于按他半截的意图动手。
@@ -460,7 +451,6 @@ async function refresh() {
       //    旧端点根本不认识它 —— 而人格偏好优先级高于 env, 会被原样发给旧端点, 之后每轮都失败。
       (baseAccess === 'api' ? accApi : accSub).checked = true;
       credSel.value = p.credentialId || _defCred || (_creds[0] && _creds[0].id) || '';
-      sdkSel.value = baseSdk;
       await reloadModels({ cur: baseModel });
     };
     const onAccessChange = async () => { await reloadModels({ switched: true }); };
@@ -487,10 +477,8 @@ async function refresh() {
       if (newWake !== (p.wakePhrase || '')) patch.wakePhrase = newWake;
       const newAccess = accApi.checked ? 'api' : 'subscription';
       const newCred = newAccess === 'api' ? credSel.value : (p.credentialId || '');
-      // 引擎同接入方式: 建流那刻选定, 换了要重开 —— 一起走下面那条原子路
-      const newSdk = window.ModelPick.sdkFor(p, newAccess);
-      const accessChanged = newAccess !== baseAccess || newCred !== (p.credentialId || '') || newSdk !== baseSdk;
-      if (newSdk !== baseSdk) patch.sdk = newSdk;
+      // 引擎跟着接入方式走(core/agent/util.js resolveSdkKind), 换了接入方式要重开 —— 一起走下面那条原子路
+      const accessChanged = newAccess !== baseAccess || newCred !== (p.credentialId || '');
       if (newAccess !== baseAccess) patch.accessMode = newAccess;
       if (newCred !== (p.credentialId || '')) patch.credentialId = newCred;
       if (newModel !== baseModel) {
@@ -508,6 +496,8 @@ async function refresh() {
       // 而且不报错(2026-08-25 作者在 dev 上撞到)。这是 plugins.bothub 改名 plugins.buses 时漏改的一行。
       patch.plugins = { ...oldPlugins, tg: newPlugins.tg, buses: newPlugins.buses, channels: window.ChannelCards.read(panel, p) };
       patch.wakeOnMessage = window.ChannelCards.readWake(panel, p);
+      if (!limits.valid()) { toast(t('ml_limit_bad')); return; }
+      Object.assign(patch, limits.patch());
 
       // ── 🔴 模式变了: 走「沉淀 → 拆流 → 才写盘 → 重开」那条原子路, 不走 updatePersona ──
       // 顺序是死的。早一步写盘, update-persona 会把新模型 setModel 热切进**旧端点**的会话,
@@ -517,10 +507,11 @@ async function refresh() {
         // 人格没开着就没有"重启"可言, 下次打开自然是新配置 —— 不拿一次没意义的确认烦人
         if (p.open && !window.confirm(t('mgr_access_restart_confirm', {
           name: p.name,
-          from: t(baseAccess === 'api' ? 'mgr_access_api' : 'mgr_access_sub') + (baseAccess === 'api' && _ccAvail ? ` · ${t('mgr_sdk')}: ${sdkLabel(baseSdk)}` : ''),
-          to: t(newAccess === 'api' ? 'mgr_access_api' : 'mgr_access_sub') + (newAccess === 'api' && _ccAvail ? ` · ${t('mgr_sdk')}: ${sdkLabel(newSdk)}` : ''),
+          from: t(baseAccess === 'api' ? 'mgr_access_api' : 'mgr_access_sub'),
+          to: t(newAccess === 'api' ? 'mgr_access_api' : 'mgr_access_sub'),
           fromModel: label(baseModel), toModel: label(newModel),
         }))) { await revertAccessAndModel(); return; }   // 取消 = 模式+模型退回 base, 一个字节不落盘
+        await limits.saveLimit();
         const rr = await window.butler.restartPersona(p.id, patch);
         // 沉淀失败会在这里中止: 没拆流也没写盘, 表单原样留着 —— 宁可不重启, 不吞掉没沉下去的活
         if (!rr.ok) { toast(t('mgr_access_restart_failed') + (rr.error || '')); return; }
@@ -533,6 +524,8 @@ async function refresh() {
 
       const r2 = await window.butler.updatePersona(p.id, patch);
       if (!r2.ok) { toast(t('mgr_save_failed') + r2.error); return; }
+      const lr = await limits.saveLimit();
+      if (!lr.ok) { toast(t('ml_limit_bad')); return; }
       // 顺带保存 persona.md (如果面板载入过 → 用户可能改过)
       const ta = panel.querySelector('.e-pmd');
       let pmdMsg = '';
@@ -609,12 +602,6 @@ async function refreshCreateModelOptions() {
   // 新建时凭据下拉默认落在「默认」那条 —— 这正是设置里那个默认选项的用处
   F.cred.innerHTML = credOptionsHtml(F.cred.value || _defCred);
   F.cred.style.display = F.accApi.checked && _creds.length ? '' : 'none';
-  // 引擎: 只有装了 Claude SDK 才有得选; 选中的那个建人格时写死
-  if (!F.sdk.options.length || F.sdk.dataset.cc !== String(_ccAvail)) {
-    F.sdk.dataset.cc = String(_ccAvail);
-    F.sdk.innerHTML = (_ccAvail ? ['claude-code', 'butler'] : ['butler']).map((k) => `<option value="${k}">${esc(sdkLabel(k))}</option>`).join('');
-  }
-  F.sdk.style.display = 'none';   // 引擎跟着接入方式定死: 用 key = Butler 引擎, 订阅 = Claude Code(作者 11-07)
   document.getElementById('f-tier').style.display = F.accApi.checked ? '' : 'none';
   await ensureModelOptions(F.accApi.checked, F.cred.value);
   F.modelSel.innerHTML = modelOptionsHtml('', { defaultOpt: true, needModel: F.accApi.checked });
@@ -680,7 +667,6 @@ F.create.addEventListener('click', async () => {
     avatar: document.getElementById('f-avatar-val').value || undefined,
     accessMode: F.accApi.checked ? 'api' : 'subscription',
     credentialId: F.accApi.checked ? (F.cred.value || undefined) : undefined,
-    sdk: F.accApi.checked ? 'butler' : undefined,
     model: createModelValue(),
   });
   F.create.disabled = false;

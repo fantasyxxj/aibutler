@@ -99,6 +99,32 @@ t('收件箱写不进去就抛, 游标不推(服务端下次还给)', () => {
   assert.equal(c.offsets.get(0), 50);
 });
 
+t('reply 件不唤醒但落盘, 随下次唤醒一起交给人格(bus#14988 那次就是这么丢的)', () => {
+  const dir = tmpDir(), wakes = [];
+  const c = mkChan(dir, wakes);
+  const reply = { id: ++mid, from_agent: 'peer', text: '回你', payload: { kind: 'reply' } };
+  c._process(EP, 0, [reply, msg('[REPLY] 收到'), { id: ++mid, from_agent: 'peer', text: 'x', payload: { kind: 'heartbeat' } }]);
+  assert.equal(wakes.length, 0);
+  assert.deepEqual(onDisk(dir).map((it) => it.msg.text), ['回你', '[REPLY] 收到']);
+  c._process(EP, 0, [msg('[P0-急] 来')]);
+  assert.equal(wakes.length, 1);
+  assert.deepEqual(wakes[0].msgs.map((m) => m.text), ['回你', '[REPLY] 收到', '[P0-急] 来']);
+});
+
+t('扫尾唤醒带上没交出去的静默件; 只剩心跳就不叫醒', async () => {
+  const dir = tmpDir(), wakes = [];
+  const c = mkChan(dir, wakes, { sweepAfterMs: 50 });
+  c._process(EP, 0, [msg('[ACK] 一')]);
+  await sleep(80);
+  c._process(EP, 0, [msg('[ACK] 二')]);
+  assert.equal(wakes.length, 1);
+  assert.deepEqual(wakes[0].msgs.map((m) => m.text), ['[ACK] 一', '[ACK] 二']);
+  wakes[0].ack(true);
+  await sleep(80);
+  c._process(EP, 0, [msg('【心跳】x')]);
+  assert.equal(wakes.length, 1);
+});
+
 t('同一条重复拉到只存一份', () => {
   const dir = tmpDir();
   const box = new BothubInbox(path.join(dir, 'x.json'));

@@ -1,0 +1,1 @@
+💡 These requirements your owner taught you have come up together on {{days}} different days: {{list}}. If they belong to one kind of task your owner does often, ask once — in one short line with a button — whether to make a cheatsheet for it; if yes, follow sop_make_cheatsheet. If no, drop it, it will not be suggested again.

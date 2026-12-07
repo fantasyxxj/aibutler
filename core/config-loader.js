@@ -60,8 +60,8 @@ function createConfigLoader({ sources = [] } = {}) {
   // 🔴 只给【用户在聊天窗里看得见】的那几段用(起床语 / 出生教育): 找 `<key>.<语言>.md`,
   // 按 lang 的回落链挑第一份存在的。喂给模型而用户看不见的文本不走这里 —— 那些一律英文单份,
   // 见 [[feedback_system_to_ai_text_is_always_english]]。
-  function textL(key) {
-    for (const code of lang.fallbackChain()) {
+  function textL(key, want) {   // want: 指定语言(行业版按店主界面语言), 不给就用当前语言
+    for (const code of lang.fallbackChain(want)) {
       // 🔴 英文那一格认两种文件名, 按这个顺序: 先 `<key>.en.md`(四语并列命名, 出生教育
       // 那几段是这种), 没有再回落裸 `<key>.md`(config/ 的老约定"单份文案就是裸 .md 且它
       // 是英文")。两种都没有才 continue 到链上下一格。
@@ -131,7 +131,7 @@ function createConfigLoader({ sources = [] } = {}) {
   }
 
   const render = (key, vars = {}) => fill(text(key), vars);
-  const renderL = (key, vars = {}) => fill(textL(key), vars);
+  const renderL = (key, vars = {}, want) => fill(textL(key, want), vars);
 
   // 这个 key 现在用的是哪份 / 覆盖文件该放哪。给"改提示语"这件事一个不用猜的入口。
   function whichFile(key, ext = '.md') {
