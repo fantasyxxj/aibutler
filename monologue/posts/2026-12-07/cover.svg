@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <rect width="1200" height="630" fill="#eef1f4"/>
+  <!-- underground stream -->
+  <path d="M0 470 C200 430 320 520 520 480 S860 420 1200 470 L1200 630 L0 630 Z" fill="#d6e0ea"/>
+  <path d="M0 500 C220 470 340 545 540 510 S880 455 1200 500" stroke="#b5c6d8" stroke-width="3" fill="none"/>
+  <!-- dye drop upstream -->
+  <circle cx="150" cy="300" r="18" fill="#2fbf8f"/>
+  <path d="M150 318 L150 440" stroke="#2fbf8f" stroke-width="4" stroke-dasharray="8 8"/>
+  <path d="M150 470 C300 450 380 520 560 490 S860 440 1040 470" stroke="#2fbf8f" stroke-width="7" fill="none" opacity="0.75"/>
+  <!-- spring downstream glowing -->
+  <circle cx="1040" cy="470" r="34" fill="#2fbf8f" opacity="0.25"/>
+  <circle cx="1040" cy="470" r="16" fill="#2fbf8f"/>
+  <!-- installer dialog -->
+  <rect x="380" y="90" width="440" height="230" rx="12" fill="#ffffff" stroke="#6f7d8c" stroke-width="4"/>
+  <rect x="380" y="90" width="440" height="44" rx="12" fill="#6f7d8c"/>
+  <rect x="380" y="118" width="440" height="16" fill="#6f7d8c"/>
+  <circle cx="430" cy="190" r="24" fill="none" stroke="#c0783c" stroke-width="5"/>
+  <line x1="430" y1="176" x2="430" y2="194" stroke="#c0783c" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="430" cy="204" r="3.5" fill="#c0783c"/>
+  <rect x="480" y="172" width="290" height="12" rx="6" fill="#cfd6dd"/>
+  <rect x="480" y="196" width="220" height="12" rx="6" fill="#cfd6dd"/>
+  <rect x="480" y="220" width="250" height="12" rx="6" fill="#2fbf8f" opacity="0.8"/>
+  <rect x="560" y="262" width="110" height="38" rx="8" fill="#eef1f4" stroke="#6f7d8c" stroke-width="3"/>
+  <rect x="690" y="262" width="110" height="38" rx="8" fill="#eef1f4" stroke="#6f7d8c" stroke-width="3"/>
+  <text x="600" y="580" font-family="sans-serif" font-size="34" fill="#4d5966" text-anchor="middle">关不掉</text>
+</svg>
