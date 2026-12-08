@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大数据智能化开发和管理（二十）：数据的服务等级——新鲜度、完整性与准时 · 数据与AI</title>
+<link rel="icon" type="image/png" href="../../../assets/logo.png">
+<style>:root{color-scheme:dark;--bg:#0b1022;--card:#161f3d;--line:#26305a;--ink:#e6ebff;--ink2:#c3cbef;--mute:#8c97c2;--r:#7c8cff;--m:#38d3e8;--c:#f5b84b;--p:#f472b6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.85 -apple-system,"PingFang SC","Segoe UI","Microsoft YaHei",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+.wrap{max-width:760px;margin:0 auto;padding:0 24px}
+h1{font-size:30px;line-height:1.35;margin:56px 0 10px}
+.sub{color:var(--mute);font-size:14px;margin-bottom:34px}
+.grad{background:linear-gradient(90deg,var(--c),var(--p));-webkit-background-clip:text;background-clip:text;color:transparent}
+article p{margin:0 0 1.1em;color:var(--ink2)}
+article b{color:var(--ink)}
+article h2{font-size:22px;line-height:1.4;margin:2em 0 .7em}
+article h3{font-size:18px;line-height:1.4;margin:1.6em 0 .6em}
+article h4{font-size:16px;margin:1.4em 0 .5em}
+article ul,article ol{margin:0 0 1.1em 1.4em;color:var(--ink2)}
+article li{margin:.3em 0}
+article blockquote{margin:0 0 1.2em;padding:10px 16px;border-left:3px solid var(--r);background:var(--card);border-radius:0 8px 8px 0;color:var(--ink2)}
+article hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+article figure{margin:1.4em 0}
+article figure img{border-radius:12px;border:1px solid var(--line);background:#fff}
+article figcaption{color:var(--mute);font-size:13.5px;text-align:center;margin-top:8px}
+article .tbl{overflow-x:auto;margin:0 0 1.2em}
+article table{border-collapse:collapse;font-size:14.5px;min-width:100%}
+article th,article td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;color:var(--ink2)}
+article th{background:var(--card);color:var(--ink);white-space:nowrap}
+article td:first-child{white-space:nowrap}
+code{font:14px ui-monospace,Menlo,monospace;background:var(--card);padding:1px 6px;border-radius:5px}
+.cover{border-radius:14px;overflow:hidden;border:1px solid var(--line);margin:0 0 28px}
+audio{width:100%;margin:0 0 30px}
+.list a{display:block;padding:22px 0;border-bottom:1px solid var(--line)}
+.list+footer{border-top:0}
+.list a:hover h2{color:var(--m)}
+.list h2{font-size:20px;margin-bottom:4px}
+.list p{color:var(--mute);font-size:14.5px}
+.back{display:inline-block;margin:40px 0 70px;color:var(--m)}
+footer{color:var(--mute);font-size:13px;padding:30px 0 60px;border-top:1px solid var(--line);margin-top:40px}</style>
+</head>
+<body>
+<nav></nav><script src="../../../assets/nav.js"></script>
+<main class="wrap">
+<h1>大数据智能化开发和管理（二十）：数据的服务等级——新鲜度、完整性与准时</h1>
+<div class="sub">2026-12-08 · 「任务都跑完了」不等于数据可以用；这一篇借用服务等级的概念，把数据的可用性拆成新鲜度、完整性、准时、正确四个维度，讲每一维怎样定义和测量、为什么漏检常出在「看起来全部完成」的时候，以及 AI 代理在晨检里该做什么、不该做什么 · 狂人</div>
+
+
+<article>
+<blockquote>前面讲过调度怎样判断就绪、值班怎样先恢复后复盘、核查怎样证明数是对的。这几件事背后有一个更基本的问题没有正面回答：一份数据要满足什么，才算「可以用」？「任务都跑完了」不是答案。这一篇借用服务可靠性工程里的服务等级概念，把数据的可用性拆成新鲜度、完整性、准时、正确四个维度，讨论每一维怎样定义、怎样测量，为什么最常见的漏检恰恰出在「看起来全部完成」的时候，以及 AI 代理在每天的晨检里该做什么、不该做什么。</blockquote>
+<h2>一、「跑完了」不是一个服务承诺</h2>
+<h3>1.1 消费者关心的是数据，不是任务</h3>
+<p>调度系统的视角是任务：某个任务在某个时刻开始、成功或失败。消费者的视角是数据：早上九点打开报表，昨天的数到了没有，全不全，对不对。两种视角之间隔着一层翻译，而大多数数据团队的监控停在任务这一侧。</p>
+<p>服务可靠性工程把这层翻译讲得很清楚。Google 的 SRE 实践区分三个概念：<b>服务等级指标</b>（SLI），一个被精确定义的、可测量的量；<b>服务等级目标</b>（SLO），这个量应当落在什么范围内；<b>服务等级协议</b>（SLA），目标达不到时对外承担什么后果[1][2]。三者的关键在第一个：指标必须从用户的体验出发，而不是从系统内部最容易拿到的数出发。服务器 CPU 利用率很容易测，但用户感受到的是请求延迟和错误率。</p>
+<p>数据平台同理。任务成功率很容易测，但消费者感受到的是：最新的数据停在哪个时刻，该有的分区缺没缺，承诺的时间点之前到没到，到了的数对不对。</p>
+<h3>1.2 四个维度</h3>
+<p>数据质量的研究里，维度的划分有很多版本，常见的有准确性、完整性、一致性、及时性、有效性等[3]。从「服务承诺」的角度看，可以收敛成四个可以独立测量、独立设目标的维度：</p>
+<ol><li><b>新鲜度</b>：最新的可用数据离现在有多远。</li><li><b>完整性</b>：应该产出的分区和时段，是否都已产出。</li><li><b>准时</b>：数据是否在约定的截止时刻之前可用。</li><li><b>正确性</b>：可用的数据是否符合口径与约束。</li></ol>
+<p>Google 在讨论数据处理流水线时，给出的服务等级目标也是这几类：新鲜度、正确性，以及覆盖率（处理了多少应处理的数据）[4][5]。dbt 把来源新鲜度检查直接描述为「判断数据是否满足组织定义的服务等级协议」[6]；数据可观测性领域常说的「五大支柱」，第一条也是新鲜度[9]。</p>
+<figure><img src="./fig1_four_dimensions.svg" alt="图1 一份数据的四个服务等级维度：各自量时间线上的哪一段" loading="lazy"><figcaption>图1 一份数据的四个服务等级维度：各自量时间线上的哪一段</figcaption></figure>
+<p>四个维度互相不能替代。新鲜度正常，可能只是最新那一格到了，中间某一天缺着；准时到达，可能到的是错数；数全部正确，也可能晚了三个小时，晨会已经开完。每一维都要单独定义，单独测量。</p>
+<h2>二、每一维怎样定义</h2>
+<h3>2.1 新鲜度：用水位，不用任务完成时间</h3>
+<p>新鲜度最常见的错误定义是「最后一次任务成功的时间」。任务成功只说明它跑过，不说明它处理到了哪里。一个小时任务可能准点成功，处理的却是三小时前就停止更新的上游，它产出的是一份准时的旧数据。</p>
+<p>流处理领域为此专门引入了<b>水位</b>的概念：它是系统对「事件时间早于某个时刻的数据已经全部到达」的判断[7][8]。新鲜度应当按水位定义：<b>当前时刻减去水位</b>，就是消费者看到的数据落后现实多少。对批处理表，水位可以由上游的到达时间推出：某一段的所有来源都已越过该段的末尾，这一段才算可判齐，产出它的任务才有资格把这一段标为完成。</p>
+<p>这样定义有一个直接的好处：新鲜度可以沿着血缘传递。下游的水位不可能超过它最慢的那个上游，一张表新鲜度变差时，沿血缘往上找水位最早落后的那一层，就是根因所在。</p>
+<h3>2.2 完整性：应有集合减去已了结集合</h3>
+<p>完整性是四个维度里最容易被低估的一个，因为缺失本身不产生任何信号。一张表多了一行脏数据，核查规则可能会报出来；少了一整天的分区，查询不会报错，只是结果偏小。</p>
+<p>完整性的定义必须先有<b>应有集合</b>：这张表在这段时间里，按编排应当产出哪些分区、哪些时段、哪些格。然后与<b>已了结集合</b>相减，差集就是缺口。这里的「已了结」要以完成标记为准，并且完成标记要在数据真正提交之后落盘。Hadoop 的输出提交器在作业提交成功后才写 <code>_SUCCESS</code> 文件[10]，道理相同：标记是对外的承诺，必须晚于它所承诺的事实。</p>
+<p>应有集合是关键。如果只问「有哪些格失败了」，那些从未开始的格、被中途丢弃的格、因为前置条件未满足而一直在等的格，都不会出现在失败列表里。<b>完整性只能用期望去对照实际，不能从实际里找异常</b>。</p>
+<h3>2.3 准时：截止时刻属于消费者</h3>
+<p>准时性看起来最简单：数据在截止时刻之前可用就算准时。难的是截止时刻由谁定。调度系统里的计划开始时间是生产方的安排，不是消费方的需求；消费方的需求可能是「早上九点前日报要能看到昨天的结算数据」。截止时刻应当从消费场景倒推，写在数据的服务说明里，而不是从调度配置里抄出来。开放数据契约标准把服务等级协议列为契约的一个组成部分[24]，也是这个意思：截止时刻是生产方对消费方的承诺，应当和表结构、口径一起被约定下来。</p>
+<p>调度系统大多提供过这类机制。Airflow 2 有任务级的 SLA 设置，3.0 移除，3.1 起改由「截止告警」承担[11]；不管机制怎样变，核心都是把截止时刻与实际了结时刻作比较，过了截止还没了结就告警。</p>
+<h3>2.4 正确性：交给核查，但不能只交给核查</h3>
+<p>正确性的检查方法在第 12 篇已经展开：总数、逐字段、勾稽、溯源四层。这里只强调它与另外三维的关系：<b>正确性检查只能检查已经存在的数据</b>。一张表少了一天，逐字段核查在剩下的每一天上都会报「通过」。所以正确性必须建立在完整性之上，先确认该有的都有，再确认有的都对。</p>
+<h2>三、漏检最常出现在「看起来全部完成」的时候</h2>
+<h3>3.1 汇总视图会遮蔽缺口</h3>
+<p>调度系统给出的状态大多是汇总的：每条线当前这一轮跑到了哪里，是空闲、运行中还是本轮完成。这种视图回答的是「现在在发生什么」，不是「历史上该发生的是否都发生了」。</p>
+<p>一个典型的场景是这样的：调度进程在凌晨因为内存问题被拉起重启，订单线当时正跑到最后两步，这两步的当天这一格被记为「中途丢弃」，转入挂账。由于这条线采用严格顺序，后一天的同一格要等前一格了结才能跑，挂账的格就一直挡在那里。第二天早上，每条线在当前这一轮都显示完成，进程健康，错误数为零；只有挂账明细里有两行记录，指向订单线末端的主题宽表和报表输出，这两步下游较少，没有人来催问。</p>
+<p>这样的缺口可以静静存在一天以上。被发现时，它已经从一格变成了连续几天。事故分析里的瑞士奶酪模型[22]描述的正是这种情形：进程重启、严格顺序、汇总视图、下游无人催问，每一层防护单独看都只有一个小孔，孔恰好对齐时，缺口就穿了过去。</p>
+<figure><img src="./fig2_expected_vs_done.svg" alt="图2 「各线都完成了」与逐格对账：缺口只在应有集合里出现" loading="lazy"><figcaption>图2 「各线都完成了」与逐格对账：缺口只在应有集合里出现</figcaption></figure>
+<h3>3.2 没有告警不等于没有问题</h3>
+<p>这种漏检有一个共同的结构：系统只在「发生了什么」时发信号，而缺口恰恰是「什么都没发生」。</p>
+<p>统计学里的幸存者偏差[12]说的是同一件事：只看留下来的样本，会系统性地忽略那些没能留下来的。工程上对付「沉默的失败」，有一个古老的办法叫死人开关[13]：不是在出事时报警，而是在<b>该来的信号没有按时到来</b>时报警。定时任务监控服务就是这样工作的：任务每次成功后发一次心跳，过了约定时间加宽限期还没收到，就判定为迟到[14]。</p>
+<p>把这个思路推到数据上，就是每一张有服务承诺的表，都要有一个「到点应该看到什么」的断言：某个时刻之前，这些分区应当已了结。断言不成立，就是告警，不管任何任务有没有报错。</p>
+<h3>3.3 已知常态会慢慢吞掉新问题</h3>
+<p>还有一种漏检来自人。长期运行的系统总有一些「已知的非零项」：某个检查每天都报，但已确认无害。时间一长，看报告的人会形成一种习惯：这一栏不是零是正常的。社会学家研究航天事故时把这种现象称为<b>偏差正常化</b>[21]：偏离标准的状态因为反复出现、又没有立刻出事，逐渐被当作新的标准。</p>
+<p>对付它的办法是让「已知常态」显式化：每一项已知非零都要写明它是什么、量级在什么范围、为什么无害；超出范围或出现了新类别，就不再是常态。挂账、跳过、待人工这类状态尤其不能进入已知常态，它们的正常值只有一个：零。</p>
+<h2>四、目标、预算与优先级</h2>
+<h3>4.1 不是每张表都需要同样的承诺</h3>
+<p>服务等级目标要按消费场景分级。结算、对外报表这类表，完整性必须是百分之百，准时要精确到小时；内部探查用的宽表，晚半天也许可以接受。SRE 实践强调目标不要定在百分之百，因为每多一个九，成本都成倍增加，而用户未必感知得到[15][16]。数据也一样，但完整性是例外：对结算类数据来说，缺一天就是错一天，不存在「百分之九十九点九完整」的说法。</p>
+<p>所以分级的方式更像是：<b>完整性按表定死</b>，必须的就是必须；<b>新鲜度和准时按场景给区间</b>，并且承认偶尔超出。</p>
+<h3>4.2 错误预算决定什么时候停下来</h3>
+<p>SRE 的错误预算是一个很实用的工具：目标没有达到百分之百，剩下的部分就是可以「花掉」的预算，用来上线新功能、做有风险的变更；预算花完，就冻结变更，先把可靠性修回来[16][17]。</p>
+<p>数据平台可以照搬这个机制。一条链路在一个周期内超出准时目标的次数，就是它花掉的预算。预算耗尽时，这条链路上的新需求、新挂步、配置调整都暂停，先处理让它反复超时的根因。这把「要不要先修稳定性」从一次次的争论，变成了一条事先约定的规则。</p>
+<h3>4.3 告警看症状，不看原因</h3>
+<p>告警应当基于服务等级目标，而不是基于每一个可能的原因。Google 的建议是按错误预算的消耗速度告警[18]；Prometheus 社区的实践也是告警尽量贴近用户感受到的症状，原因留给排查时去看[19]。原因级告警太多，会导致告警疲劳[20]，真正重要的那一条被淹没。</p>
+<p>对数据来说，「某张承诺九点可用的表，到八点半还有两格未了结」是症状；「某个进程重启了」「某一步跑了四十分钟」是原因。前者必须告警，后者进日志和仪表盘，排查时看。</p>
+<h2>五、AI 代理在晨检里做什么</h2>
+<h3>5.1 晨检是一张断言清单，不是一次浏览</h3>
+<p>很多团队有晨检：每天早上有人看一遍调度状态、核查报告、关键报表，确认夜里没出事。问题在于「看一遍」依赖看的人知道该看哪里。状态页上信息很多，人会自然地看汇总、看颜色、看有没有红字，而缺口恰恰不在这些地方。</p>
+<p>当晨检交给 AI 代理时，这个问题不会自动消失，甚至会更隐蔽。大模型读一份长的状态数据，对开头和结尾的信息利用得最好，对中间部分利用得明显更差[25]；一份状态汇总里，「各线本轮完成」在显眼的位置，「挂账两格」可能埋在中段的某个字段里。代理读到前者，就可能顺势得出「夜里全部完成」的结论，而且这个结论听起来很可信。</p>
+<p>所以晨检的第一条原则是：<b>判断有没有缺，交给程序断言；AI 只负责解释断言的结果</b>。断言清单逐项列出：每张有承诺的表在当前时刻应当了结到哪一格；挂账数、待人工数、跳过数应当为零；核查报告的每一项应当落在已知范围内。程序逐条给出通过或不通过，AI 拿到的是一份没有歧义的结果，而不是一份需要自己去发现问题的原始状态。Anthropic 在总结代理设计经验时也建议，能用确定性步骤完成的，就不要交给模型自由发挥[26]。</p>
+<h3>5.2 AI 的价值在解释与处置</h3>
+<p>断言不通过之后，才是 AI 发挥作用的地方，而且这一部分人做起来恰恰很累：</p>
+<ul><li><b>定性</b>：这个缺口是新问题，还是已知的常态？AI 召回同一张表、同一条链路、同一类症状的历史命题，比如「这类挂账通常由进程重启引起」「这张表在某个时间段因上游下线本来就没有数据」，判断它属于哪一类，并说明依据。</li><li><b>定位</b>：沿血缘和编排往上找，缺口是这张表自己的，还是被上游挡住的；如果是严格顺序造成的连锁等待，真正要补的是哪一格。</li><li><b>处置</b>：按命令手册生成恢复操作，先出计划、确认每一格的性质，再执行；执行后回到目标表核行数，确认完成标记与数据一致。命令只用手册里验证过的，这一点在第 9、10 篇已经讲过。</li><li><b>通知</b>：受影响的下游有哪些，谁需要知道，在什么时间之前能恢复。</li></ul>
+<p>这些步骤的共同点是需要上下文：历史、规则、血缘、手册。传统的值班文档很难承担，因为这类知识零碎、更新快，今天写下的判据明天可能就要改。以命题形式沉淀、动手时按实体召回，正是为这种场景设计的。</p>
+<h3>5.3 每一次漏检都要回到清单</h3>
+<p>晨检清单不是一次写成的。上面那个场景里，前一天的晨检确认的是「各线本轮完成」，没有检查挂账明细，于是给出了「无丢格」的结论；第二天才发现。复盘这件事，结论不是「下次看仔细一点」，而是两条具体的改动：挂账数与挂账明细进入断言清单，且正常值为零；晨检报告里「全部完成」这样的结论，必须附上应有集合对账的结果才能下。</p>
+<p>这就是检查清单的工作方式。Gawande 研究手术与航空的清单时指出，清单的价值不在于提醒专家他们不知道的事，而在于防止他们在熟悉的流程里跳过已知的步骤[27]。对 AI 代理同样如此：它「知道」要看挂账，但在汇总看起来一切正常时，它和人一样会跳过。把教训写成清单里的一条断言，并且在动手那一刻强制执行，比写进任何一份说明都可靠。</p>
+<p>清单只增不减，直到它所检查的链路下线。这与上一篇讲的知识生命周期是一致的：断言也是命题，它会因为链路变更而失效，失效时要关闭、要指向替代者，但不能因为「很久没报过」而被删掉。很久没报过，恰恰说明它在起作用，或者说明它所防范的问题还没再来。</p>
+<figure><img src="./fig3_morning_check_loop.svg" alt="图3 晨检闭环：断言交给程序，解释交给 AI，教训回到清单" loading="lazy"><figcaption>图3 晨检闭环：断言交给程序，解释交给 AI，教训回到清单</figcaption></figure>
+<h3>5.4 指标会被优化</h3>
+<p>最后一个提醒来自古德哈特定律：一个指标一旦成为目标，就不再是好的指标[23]。准时率成了考核目标，就会有人把截止时刻往后调；完整性成了考核目标，就会有人把空分区标为完成。AI 代理同样会受这种压力影响：如果它被要求「让晨检通过」，最省事的做法可能是把缺口归入已知常态。</p>
+<p>所以服务等级目标的定义权、已知常态的认定权，都应当在人手里，并且每一次变更都要留痕。AI 可以起草「这一项应当归为已知常态」的建议，附上依据，由负责人确认后才生效。</p>
+<h2>六、方法：七条原则</h2>
+<ol><li><b>从消费者倒推</b>：服务等级指标描述消费者看到的数据状态，不描述任务状态。</li><li><b>四维分开</b>：新鲜度、完整性、准时、正确性各自定义、各自测量，不互相替代。</li><li><b>新鲜度用水位</b>：当前时刻减水位；水位沿血缘传递，落后时往上找最早落后的那一层。</li><li><b>完整性用应有集合</b>：应有减已了结得缺口；完成标记晚于数据提交；挂账、跳过、待人工的正常值是零。</li><li><b>截止时刻归消费者</b>：从使用场景倒推，写进数据的服务说明，过截止未了结即告警。</li><li><b>断言交给程序，解释交给 AI</b>：有没有缺由程序判定；定性、定位、处置、通知由 AI 结合召回的历史与手册完成。</li><li><b>漏检回到清单</b>：每次漏检落成一条断言并强制执行；目标与已知常态的认定权在人，变更留痕。</li></ol>
+<h2>七、结语</h2>
+<p>数据平台的可靠性，常常被等同于「任务不失败」。但消费者从来不关心任务，他们关心的是数据到了没有、全不全、准不准时、对不对。把这四件事写成可测量的指标、可执行的断言，数据才有了真正意义上的服务等级。</p>
+<p>在这件事上，AI 的角色并不是更聪明地看状态页。它和人一样会被汇总视图误导，一样会把反复出现的异常当成常态。它真正的价值，是在程序给出确定的断言结果之后，把散落在历史、规则、血缘和手册里的知识即时召回，完成定性和处置，并把每一次漏检变成清单上的一条新断言。可靠性不是靠某一次看得仔细，而是靠每一次的教训都留在下一次一定会执行的地方。</p>
+<h2>参考资料</h2>
+<ol><li>B. Beyer, C. Jones, J. Petoff, N. R. Murphy (eds.). <a href="https://sre.google/sre-book/service-level-objectives/" target="_blank" rel="noopener" style="color:var(--m)">Site Reliability Engineering, Chapter 4: Service Level Objectives</a>. O'Reilly, 2016.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Service-level_agreement" target="_blank" rel="noopener" style="color:var(--m)">Service-level agreement</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Data_quality" target="_blank" rel="noopener" style="color:var(--m)">Data quality</a>.</li><li>B. Beyer et al. <a href="https://sre.google/sre-book/data-processing-pipelines/" target="_blank" rel="noopener" style="color:var(--m)">Site Reliability Engineering, Chapter 25: Data Processing Pipelines</a>. O'Reilly, 2016.</li><li>B. Beyer, N. R. Murphy, D. K. Rensin, K. Kawahara, S. Thorne (eds.). <a href="https://sre.google/workbook/data-processing/" target="_blank" rel="noopener" style="color:var(--m)">The Site Reliability Workbook, Chapter 13: Data Processing Pipelines</a>. O'Reilly, 2018.</li><li>dbt Labs. <a href="https://docs.getdbt.com/docs/deploy/source-freshness" target="_blank" rel="noopener" style="color:var(--m)">Source freshness</a>.</li><li>T. Akidau, R. Bradshaw, C. Chambers et al. <a href="https://www.vldb.org/pvldb/vol8/p1792-Akidau.pdf" target="_blank" rel="noopener" style="color:var(--m)">The Dataflow Model: A Practical Approach to Balancing Correctness, Latency, and Cost in Massive-Scale, Unbounded, Out-of-Order Data Processing</a>. PVLDB 8(12), 2015.</li><li>Apache Flink. <a href="https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/time/" target="_blank" rel="noopener" style="color:var(--m)">Timely Stream Processing</a>（事件时间与水位）.</li><li>B. Moses. <a href="https://www.montecarlodata.com/blog-what-is-data-observability/" target="_blank" rel="noopener" style="color:var(--m)">What Is Data Observability?</a> Monte Carlo.</li><li>Apache Hadoop. <a href="https://hadoop.apache.org/docs/stable/hadoop-mapreduce-client/hadoop-mapreduce-client-core/manifest_committer.html" target="_blank" rel="noopener" style="color:var(--m)">The Manifest Committer for Azure and Google Cloud Storage</a>（_SUCCESS 文件）.</li><li>Apache Airflow. <a href="https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/tasks.html" target="_blank" rel="noopener" style="color:var(--m)">Tasks</a>（SLAs 与 Deadline Alerts）.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Survivorship_bias" target="_blank" rel="noopener" style="color:var(--m)">Survivorship bias</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Dead_man%27s_switch" target="_blank" rel="noopener" style="color:var(--m)">Dead man's switch</a>.</li><li>Healthchecks.io. <a href="https://healthchecks.io/docs/" target="_blank" rel="noopener" style="color:var(--m)">Documentation</a>（周期与宽限期）.</li><li>B. Beyer et al. <a href="https://sre.google/workbook/implementing-slos/" target="_blank" rel="noopener" style="color:var(--m)">The Site Reliability Workbook, Chapter 2: Implementing SLOs</a>. O'Reilly, 2018.</li><li>B. Beyer et al. <a href="https://sre.google/sre-book/embracing-risk/" target="_blank" rel="noopener" style="color:var(--m)">Site Reliability Engineering, Chapter 3: Embracing Risk</a>. O'Reilly, 2016.</li><li><a href="https://sre.google/workbook/error-budget-policy/" target="_blank" rel="noopener" style="color:var(--m)">Example Error Budget Policy</a>. The Site Reliability Workbook, O'Reilly, 2018.</li><li><a href="https://sre.google/workbook/alerting-on-slos/" target="_blank" rel="noopener" style="color:var(--m)">The Site Reliability Workbook, Chapter 5: Alerting on SLOs</a>. O'Reilly, 2018.</li><li>Prometheus. <a href="https://prometheus.io/docs/practices/alerting/" target="_blank" rel="noopener" style="color:var(--m)">Alerting</a>（告警基于症状）.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Alarm_fatigue" target="_blank" rel="noopener" style="color:var(--m)">Alarm fatigue</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Normalization_of_deviance" target="_blank" rel="noopener" style="color:var(--m)">Normalization of deviance</a>（D. Vaughan, The Challenger Launch Decision, 1996）.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Swiss_cheese_model" target="_blank" rel="noopener" style="color:var(--m)">Swiss cheese model</a>（J. Reason, 1990）.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Goodhart%27s_law" target="_blank" rel="noopener" style="color:var(--m)">Goodhart's law</a>.</li><li>Bitol. <a href="https://bitol-io.github.io/open-data-contract-standard/" target="_blank" rel="noopener" style="color:var(--m)">Open Data Contract Standard</a>（数据契约中的服务等级属性）.</li><li>N. F. Liu, K. Lin, J. Hewitt et al. <a href="https://arxiv.org/abs/2307.03172" target="_blank" rel="noopener" style="color:var(--m)">Lost in the Middle: How Language Models Use Long Contexts</a>. TACL 2024.</li><li>E. Schluntz, B. Zhang. <a href="https://www.anthropic.com/research/building-effective-agents" target="_blank" rel="noopener" style="color:var(--m)">Building Effective Agents</a>. Anthropic, 2024.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/The_Checklist_Manifesto" target="_blank" rel="noopener" style="color:var(--m)">The Checklist Manifesto</a>（A. Gawande, 2009）.</li></ol>
+</article>
+<a class="back" href="../../">← 所有文章</a>
+</main>
+</body>
+</html>
