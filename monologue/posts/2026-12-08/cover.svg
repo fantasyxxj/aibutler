@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <rect width="1200" height="630" fill="#f3efe7"/>
+  <g transform="translate(600 360)">
+    <g fill="#fffdf8" stroke="#c9bfae" stroke-width="3">
+      <rect x="-110" y="-150" width="220" height="300" rx="18" transform="rotate(-42)"/>
+      <rect x="-110" y="-150" width="220" height="300" rx="18" transform="rotate(-30)"/>
+      <rect x="-110" y="-150" width="220" height="300" rx="18" transform="rotate(-18)"/>
+      <rect x="-110" y="-150" width="220" height="300" rx="18" transform="rotate(-6)"/>
+      <rect x="-110" y="-150" width="220" height="300" rx="18" transform="rotate(6)"/>
+      <rect x="-110" y="-150" width="220" height="300" rx="18" transform="rotate(18)"/>
+      <rect x="-110" y="-150" width="220" height="300" rx="18" transform="rotate(30)"/>
+    </g>
+    <rect x="-110" y="-150" width="220" height="300" rx="18" transform="rotate(42)" fill="#fffdf8" stroke="#c9bfae" stroke-width="3"/>
+    <rect x="-130" y="-175" width="260" height="340" rx="22" fill="#ffffff" stroke="#3d5a80" stroke-width="5"/>
+    <text x="0" y="40" text-anchor="middle" font-family="Hiragino Mincho ProN, 'Noto Serif JP', serif" font-size="210" fill="#2b2b2b">に</text>
+    <text x="0" y="135" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="26" letter-spacing="6" fill="#8a8273">1 / 8</text>
+  </g>
+  <g font-family="Hiragino Mincho ProN, 'Noto Serif JP', serif" font-size="30" fill="#9a8f7c">
+    <text x="90" y="120">三時に</text>
+    <text x="960" y="110">東京に</text>
+    <text x="80" y="560">友達に</text>
+    <text x="970" y="575">医者に</text>
+  </g>
+</svg>
