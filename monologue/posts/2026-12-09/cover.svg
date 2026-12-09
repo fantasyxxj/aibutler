@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <rect width="1200" height="630" fill="#f3efe7"/>
+  <g opacity="0.25" fill="none" stroke="#3d5a80" stroke-width="4">
+    <path d="M520 150 L470 170 L400 250 L420 520 L600 540 L780 520 L800 250 L730 170 L680 150" transform="translate(-14 -22)"/>
+  </g>
+  <g fill="#fffdf8" stroke="#3d5a80" stroke-width="5" stroke-linejoin="round">
+    <path d="M520 150 L470 170 L400 250 L420 520 L600 540 L780 520 L800 250 L730 170 L680 150 L600 230 Z"/>
+    <path d="M470 170 L380 210 L330 470 L390 480 L430 300" />
+    <path d="M730 170 L820 210 L870 470 L810 480 L770 300" />
+  </g>
+  <line x1="600" y1="230" x2="600" y2="540" stroke="#3d5a80" stroke-width="3"/>
+  <g fill="#3d5a80"><circle cx="600" cy="290" r="8"/><circle cx="600" cy="360" r="8"/><circle cx="600" cy="430" r="8"/></g>
+  <path d="M772 300 L782 470" stroke="#c0563b" stroke-width="3" stroke-dasharray="10 8" fill="none"/>
+  <g stroke="#8a8273" stroke-width="2">
+    <line x1="880" y1="292" x2="1000" y2="292"/><line x1="880" y1="300" x2="1000" y2="300"/>
+  </g>
+  <text x="1010" y="306" font-family="Helvetica, Arial, sans-serif" font-size="34" fill="#c0563b">0.3</text>
+  <text x="600" y="600" text-anchor="middle" font-family="'Songti SC', 'Noto Serif SC', serif" font-size="30" fill="#8a8273" letter-spacing="8">放出去一指宽</text>
+</svg>
