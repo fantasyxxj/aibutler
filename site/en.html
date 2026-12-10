@@ -31,7 +31,7 @@ img{max-width:100%;display:block}
 .btn.ghost:hover{border-color:var(--r)}
 
 /* hero */
-.hero{position:relative;overflow:hidden;padding:110px 0 70px;text-align:center}
+.hero{position:relative;overflow:hidden;padding:28px 0 70px;text-align:center}
 .hero:before{content:"";position:absolute;inset:-30% -10% auto;height:680px;background:radial-gradient(closest-side,rgba(124,140,255,.28),transparent),radial-gradient(closest-side at 70% 60%,rgba(56,211,232,.18),transparent);pointer-events:none}
 .tag{display:inline-block;padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--ink2);background:rgba(22,31,61,.6);margin-bottom:28px}
 .tag b{color:var(--g)}
@@ -145,7 +145,7 @@ footer li{list-style:none;margin:4px 0}
 .car .dots button.on{background:var(--m);width:26px}
 @media (max-width:1100px){.car .arr{display:none}}
 @media (max-width:960px){
-  .hero{padding:72px 0 50px}.hero .shot{margin-top:44px;border-radius:14px}
+  .hero{padding:18px 0 50px}.hero .shot{margin-top:44px;border-radius:14px}
   .g3,.g4{grid-template-columns:repeat(2,1fr)}
   .split,.split.rev{grid-template-columns:1fr;gap:36px}.split.rev .txt{order:0}
   .flow{grid-template-columns:1fr;gap:24px}.arrow{display:none}.core{max-width:280px;margin:0 auto}
@@ -153,6 +153,16 @@ footer li{list-style:none;margin:4px 0}
   footer .wrap{grid-template-columns:1fr}
 }
 @media (max-width:600px){.g2,.g3,.g4{grid-template-columns:1fr}}
+
+/* 首屏星云标题 · 直接说左右分栏 */
+.astro-title{margin-top:56px}.astro-title h2{margin-top:4px}.astro-title p{color:var(--ink2);margin-top:10px;font-size:17px}
+.ask-split{display:grid;grid-template-columns:1.2fr 1fr;gap:28px;align-items:start;margin-top:48px;text-align:left}
+.ask-split .car{margin:0;max-width:none}.ask-split .car .arr.l{left:10px}.ask-split .car .arr.r{right:10px}
+.ask-split .car .cap{text-align:center;font-size:15px}
+.ask-split .grid{margin-top:0;grid-template-columns:repeat(2,1fr);gap:12px}
+.ask-split .card{padding:16px 18px}.ask-split .card .say{font-size:15px;margin-bottom:6px}.ask-split .card p{font-size:13.5px;line-height:1.6}
+@media (max-width:1000px){.ask-split{grid-template-columns:1fr}}
+@media (max-width:600px){.ask-split .grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -161,13 +171,31 @@ footer li{list-style:none;margin:4px 0}
 
 <!-- HERO -->
 <header class="hero"><div class="wrap">
-  <span class="tag"><b>●</b> Open source · Free · Your data stays on your machine</span>
+  <span class="tag"><b>●</b> Open source · Free · Your memory stays on your machine</span>
   <h1><span class="nb">Whatever you need,</span> <span class="nb">just say it.</span><br><span class="grad"><span class="nb">It remembers you</span> <span class="nb">and gets better with time.</span></span></h1>
-  <p class="sub">aibutler is an AI assistant that lives on your computer. Tell it what you want — even things you don't know how to do, or never thought an AI could handle. It looks things up, gets them done, and builds a tool on the spot when one is missing. It remembers everything you've told it, so you never have to explain twice.</p>
+  <p class="sub">An AI butler that lives on your computer — say one sentence, and it researches, acts, and remembers.</p>
   <div class="cta">
     <a class="btn pri" href="#download">Download free</a>
     <a class="btn ghost" href="../docs/en/">Get started in 10 minutes →</a>
   </div>
+  <div class="astro-title"><div class="eyebrow">Memory Nebula Model</div><h2>One network, <span class="gradb">twelve stars</span></h2><p>What the human brain has, it has — and what the brain loses, it keeps.</p></div>
+  <div id="astro"></div>
+  <div class="astro-legend" id="astro-legend"></div>
+</div></header>
+
+<div class="strip"><div class="wrap">
+  <div><b class="gradb">One sentence away</b><span>Nothing to learn, no prompts to write</span></div>
+  <div><b class="gradb">Grows with you</b><span>What you say, it remembers</span></div>
+  <div><b class="gradb">Private by design</b><span>Local storage · fully open source</span></div>
+  <div><b class="gradb">Always within reach</b><span>Desktop · Telegram · Lark · Slack · Discord</span></div>
+</div></div>
+
+<!-- JUST ASK -->
+<section id="ask"><div class="wrap center">
+  <div class="eyebrow">Just ask</div>
+  <h2><span class="grad">One sentence away</span></h2>
+  <p class="lead">Not sure it can? Simply ask.</p>
+  <div class="ask-split">
   <div class="car" id="car">
     <button class="arr l" aria-label="prev">‹</button><button class="arr r" aria-label="next">›</button>
     <div class="vp">
@@ -180,21 +208,7 @@ footer li{list-style:none;margin:4px 0}
     <div class="cap"></div>
     <div class="dots"></div>
   </div>
-</div></header>
-
-<div class="strip"><div class="wrap">
-  <div><b class="gradb">Just ask</b><span>Nothing to learn, no prompts to write</span></div>
-  <div><b class="gradb">Knows you better</b><span>Remembers what you've told it</span></div>
-  <div><b class="gradb">Your data</b><span>Stays on your machine · open source</span></div>
-  <div><b class="gradb">Always reachable</b><span>Desktop · Telegram · Lark · Slack · Discord</span></div>
-</div></div>
-
-<!-- JUST ASK -->
-<section id="ask"><div class="wrap center">
-  <div class="eyebrow">Just ask</div>
-  <h2>Not sure it can do that? <span class="grad">Just ask.</span></h2>
-  <p class="lead">There's a lot you'd never think to hand to an AI — or you know it's possible but not how to set it up. Here you don't need to learn anything. Say what you want done.</p>
-  <div class="grid g3" style="text-align:left">
+  <div class="grid">
     <div class="card"><p class="say">Keep an eye on 2-bedroom flats in Tokyo under ¥150k and tell me when new ones show up</p><p>It checks every day on its own and pings you on Telegram when something new appears.</p></div>
     <div class="card"><p class="say">Put these receipts into a spreadsheet</p><p>Drop the photos in. It reads the dates, amounts and categories, builds the table, and can export it to Excel.</p></div>
     <div class="card"><p class="say">I want a little tool to track my spending</p><p>A few minutes later it's built — with its own screen and storage — and in your workspace. If something feels off, just tell it.</p></div>
@@ -202,14 +216,15 @@ footer li{list-style:none;margin:4px 0}
     <div class="card"><p class="say">Chart this week's spending</p><p>Tables and charts appear right in the chat. No other app needed.</p></div>
     <div class="card"><p class="say">Remind me to pay rent next Wednesday</p><p>It reminds you at the top of the window when it's time. Rent's due every month? Say so and it'll remind you monthly.</p></div>
   </div>
+  </div>
   <p class="lead" style="margin-top:44px;font-size:20px;color:var(--ink)"><b>Not sure if it can? Ask. Not sure how? Ask that too.</b></p>
 </div></section>
 
 <!-- SCENES -->
 <section id="scenes" style="background:var(--bg2)"><div class="wrap center">
   <div class="eyebrow">Use cases</div>
-  <h2>Home, work, study — <span class="gradb">hand it over</span></h2>
-  <p class="lead">It isn't a chat box that forgets you the moment you close it. It's a long-term helper that remembers and follows up.</p>
+  <h2><span class="gradb">Entrust it all</span></h2>
+  <p class="lead">Life, work and study — in the hands of a long-term companion that remembers, and follows through.</p>
   <div class="grid g3" style="text-align:left">
     <div class="card"><span class="kind">Life</span><h3>🏠 Moving and paperwork</h3><p>Watches listings, compares options, keeps the to-do list — and remembers which forms are in and which aren't.</p></div>
     <div class="card"><span class="kind">Life</span><h3>✈️ Trip planning</h3><p>Plans the itinerary, checks transport and weather, compares prices, and reminds you what to pack the day before.</p></div>
@@ -221,33 +236,24 @@ footer li{list-style:none;margin:4px 0}
     <div class="card"><span class="kind">Study</span><h3>✏️ Kids' homework and handwriting</h3><p>Makes exercises, checks answers, builds tracing-and-scoring pages, and remembers what your child got wrong last time.</p></div>
     <div class="card"><span class="kind">Study</span><h3>🔬 Reading and research</h3><p>Reads papers and keeps notes. When a new finding contradicts an old one, it shows you instead of quietly mixing them.</p></div>
   </div>
-  <p class="lead" style="margin-top:44px">You can create several personas, each with its own job: one for daily life, one to practice Japanese with, one to code with — each with its own memory.</p>
+  <p class="lead" style="margin-top:44px">Raise several personas, each with its own calling: one to run daily life, one to practise Japanese with, one to write code beside you — each with a memory of its own.</p>
 </div></section>
 
 <!-- MEMORY -->
-<section id="memory"><div class="wrap">
-  <div class="split">
-    <div class="txt">
-      <div class="eyebrow">Memory</div>
-      <h2>It remembers you —<br><span class="gradb">and remembers right</span></h2>
-      <p class="lead">Most AI forgets you when you close the window. Every aibutler persona has a memory of its own, and gets to know you better the longer you work together.</p>
-      <ul class="ck">
-        <li><b>Say it once</b>: your habits, preferences and promises — tell it once and it remembers.</li>
-        <li><b>Correct it once</b>: when it gets something wrong, tell it what's wrong and what to do instead. Next time it does it your way.</li>
-        <li><b>No mix-ups</b>: when something new conflicts with what it remembers, it checks before changing its mind, and stops using conclusions that are out of date.</li>
-        <li><b>Take it with you</b>: export a whole persona as one file and keep going on another computer, or give it to a friend (your keys and raw chat history aren't included).</li>
-      </ul>
-    </div>
-    <div class="pic"><img src="../assets/hero.svg" alt="Reasoning + Memory = A Complete Mind"></div>
-  </div>
+<section id="memory"><div class="wrap center">
+  <div class="eyebrow">Memory</div>
+  <h2>The twelve <span class="gradb">houses</span></h2>
+  <p class="lead">Twelve mechanisms of memory, each turned into engineering — every house of the nebula is one memory ability.</p>
+  <div id="stars"></div>
+  <p class="lead" style="font-size:15px">A whole persona can also be exported as one file — keep going on another computer, or give it to a friend (your keys and raw chat history aren't included).</p>
 </div></section>
 
 <!-- FEATURES -->
-<section id="features" style="background:var(--bg2)"><div class="wrap">
+<section id="features" style="background:var(--bg2)"><div class="wrap center">
   <div class="eyebrow">Features</div>
-  <h2>Ready out of the box</h2>
-  <p class="lead">Everything below works today — nothing extra to install or configure.</p>
-  <div class="grid g4">
+  <h2><span class="gradb">Ready out of the box</span></h2>
+  <p class="lead">Every capability below is live today — nothing to install, nothing to configure.</p>
+  <div class="grid g4" style="text-align:left">
     <div class="card"><div class="ico i3">⏰</div><h3>Reminders</h3><p>A banner at the top of the window when it's time: dismiss, snooze, or deal with it now.</p></div>
     <div class="card"><div class="ico i2">🗓️</div><h3>Scheduled jobs</h3><p>Daily reports, weekly summaries, checking a site every morning — it does them on time by itself.</p></div>
     <div class="card"><div class="ico i1">✅</div><h3>Big jobs, small steps</h3><p>Breaks complex work into steps and works through them, picking up where it left off if interrupted.</p></div>
@@ -263,8 +269,8 @@ footer li{list-style:none;margin:4px 0}
 <section id="plugins"><div class="wrap">
   <div class="center">
     <div class="eyebrow">Self-extending</div>
-    <h2>Missing a feature? <span class="grad">It builds it for you</span></h2>
-    <p class="lead">No waiting on a vendor's roadmap, no app store, no coding required.</p>
+    <h2><span class="grad">Grown on demand</span></h2>
+    <p class="lead">Missing a feature? It builds it for you — no roadmap to wait on, no code to write.</p>
   </div>
   <div class="grid g4">
     <div class="card"><div class="ico i1">1</div><h3>You mention it</h3><p>Something you keep doing by hand: daily drills, expense logs, the same form again and again.</p></div>
@@ -277,8 +283,8 @@ footer li{list-style:none;margin:4px 0}
 <!-- CHANNELS + HUB -->
 <section id="reach" style="background:var(--bg2)"><div class="wrap center">
   <div class="eyebrow">Anywhere</div>
-  <h2>Away from your desk? <span class="gradb">It's still there</span></h2>
-  <p class="lead">Connect the chat apps you already use. Send a message from your phone and it gets to work on your computer, replying the same way it was asked.</p>
+  <h2><span class="gradb">Always within reach</span></h2>
+  <p class="lead">Away from your desk, it is still online: send a line from your phone, it goes to work on your computer and answers the same way.</p>
   <div class="grid g3" style="text-align:left">
     <div class="card"><div class="ico i2">💬</div><h3>From your chat apps</h3><p>Talk to it from Telegram, Feishu / Lark, DingTalk, WeCom, Discord or Slack.</p></div>
     <div class="card"><div class="ico i3">🔔</div><h3>Wakes up on its own</h3><p>Reminders, scheduled jobs and unfinished work — it gets up and handles them when it's time, without being asked.</p></div>
@@ -289,11 +295,10 @@ footer li{list-style:none;margin:4px 0}
 <!-- TECH (compressed) -->
 <section id="tech" class="theory"><div class="wrap center">
   <div class="eyebrow">Under the hood</div>
-  <h2>The technology</h2>
-  <p class="lead">For those who want to dig in: the full design and source code are public on GitHub.</p>
-  <div class="grid g4" style="text-align:left">
-    <div class="card"><div class="ico i1">🧠</div><h3>Its own memory engine</h3><p>An embedded graph database — single file, no external services — with hybrid recall across keywords, semantic vectors and multi-hop association.</p></div>
-    <div class="card"><div class="ico i4">⚖️</div><h3>Memory governance</h3><p>Conflicts are classified before they're judged; overturned memories are kept, down-weighted, traceable and reversible — enforced by the engine.</p></div>
+  <h2>The <span class="gradb">core engine</span></h2>
+  <p class="lead">Five layers — the higher, the closer to the moment of action. The full design and source code are public on GitHub.</p>
+  <svg id="stack" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,PingFang SC,sans-serif"></svg>
+  <div class="grid g2" style="text-align:left;max-width:860px;margin-left:auto;margin-right:auto">
     <div class="card"><div class="ico i2">⚡</div><h3>Event-driven, always on</h3><p>Internal events, chat messages or a local port can wake a persona; one POST from a script plugs it into any system.</p></div>
     <div class="card"><div class="ico i3">🔀</div><h3>Model-agnostic</h3><p>Claude subscription, official APIs, compatible endpoints or your own gateway — use whichever works best.</p></div>
   </div>
@@ -318,7 +323,7 @@ footer li{list-style:none;margin:4px 0}
 <section class="final" style="background:radial-gradient(ellipse at 50% 0,rgba(124,140,255,.2),transparent 60%)"><div class="wrap">
   <h2>An AI assistant that <span class="grad">remembers you</span></h2>
   <p class="lead" style="margin:20px auto 22px">Open source, free, and your data stays on your own computer.</p>
-  <p class="lead" style="margin:0 auto 36px;max-width:640px;font-size:15px;line-height:1.9">To us, AI is not just a tool but a partner and an assistant — one that works with you and grows with you. An AI persona isn't perfect: it will make mistakes and get things wrong. When it does, just point it out and tell it. It will remember the correction and do better next time. People and AI, each helping the other succeed, growing together.</p>
+  <p class="lead" style="margin:0 auto 36px;max-width:640px;font-size:15px;line-height:1.9">To us, AI is more than a tool — it is a partner that works beside you and grows with you. An AI persona isn't perfect; it will make mistakes. When it does, simply tell it. It will carry the correction with it and do better next time. People and AI, each lifting the other, growing together.</p>
   <div class="cta" style="display:flex;gap:14px;justify-content:center">
     <a class="btn pri" href="#download">Download free</a>
     <a class="btn ghost" href="https://github.com/fantasyxxj/aibutler">Star on GitHub ★</a>
@@ -350,5 +355,7 @@ go(0);})();
 (function(){var m={'yokaya.cn':'京ICP备19000276号-1','creditup.cn':'京ICP备16069300号-1'},h=location.hostname.replace(/^www\./,''),n=m[h],e=document.getElementById('icp');
 if(!n||!e)return;var a=document.createElement('a');a.href='https://beian.miit.gov.cn/';a.target='_blank';a.rel='noopener';a.textContent=n;e.appendChild(a);e.hidden=false;})();
 </script>
+<script src="net-data.js"></script>
+<script src="twelve-stars.js"></script>
 </body>
 </html>
