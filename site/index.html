@@ -179,6 +179,8 @@ footer li{list-style:none;margin:4px 0}
 .chat .u{align-self:flex-end;background:linear-gradient(90deg,var(--r),var(--m));color:#0b1022;font-weight:600}
 .chat .a{align-self:flex-start;background:#0f1630;border:1px solid var(--line);color:var(--ink)}
 .chat .rec{display:flex;gap:8px;flex-wrap:wrap}.chat .rec span{font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--ink2)}
+.tr{margin-top:44px}.tr .card{padding:20px 22px}.tr .card h3{margin:0 0 6px;font-size:16px}
+.shot-viz{max-width:1140px;margin:40px auto 0;border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 1px var(--line)}
 .sub2{font-size:clamp(22px,3vw,30px);font-weight:800;margin-top:90px}
 .ask-split .card h3{margin:0 0 4px;font-size:15.5px}
 @media (max-width:760px){.pain .r{grid-template-columns:1fr}.pain .to{display:none}}
@@ -241,25 +243,17 @@ footer li{list-style:none;margin:4px 0}
 </div></section>
 
 <!-- TRACE -->
-<section id="trace"><div class="wrap">
-  <div class="split">
-    <div class="txt">
-      <div class="eyebrow">Auditable &amp; traceable</div>
-      <h2>它记得什么，<br><span class="grad">都有据可查</span></h2>
-      <p class="lead">记忆不是一团模糊的印象，而是一条条能判断对错的陈述 —— 每一条都有来处、有改动、有状态。</p>
-      <ul class="ck">
-        <li><b>知道是谁定的</b>　你教的与出厂自带的分开标注，两者冲突时以你为准。</li>
-        <li><b>每次修改都留痕</b>　何时改、改之前、改之后，都记在你电脑上。</li>
-        <li><b>推翻了不删</b>　旧结论标为作废，不再用，但查得到。</li>
-        <li><b>拿不准的单独标出</b>　没核实过的记为「暂定」，不冒充定论。</li>
-      </ul>
-    </div>
-    <div class="pic chat">
-      <div class="m u">为什么最近订餐都避开辣的？</div>
-      <div class="m a">11 月 3 日你说过外婆不吃辣；12 月 1 日你又补充「微辣可以」，我改的是同一条记忆，旧说法留在修改记录里。</div>
-      <div class="rec"><span>来源 · 你教的</span><span>修改 · 1 次</span><span>状态 · 生效中</span></div>
-    </div>
+<section id="trace"><div class="wrap center">
+  <div class="eyebrow">Auditable &amp; traceable</div>
+  <h2>它记得什么，<span class="grad">都有据可查</span></h2>
+  <p class="lead">记忆不是一团模糊的印象，而是一条条能判断对错的陈述 —— 每一条都有来处、有改动、有状态。</p>
+  <div class="grid g4 tr" style="text-align:left">
+    <div class="card"><h3>知道是谁定的</h3><p>你教的与出厂自带的分开标注，两者冲突时以你为准。</p></div>
+    <div class="card"><h3>每次修改都留痕</h3><p>何时改、改之前、改之后，都记在你电脑上。</p></div>
+    <div class="card"><h3>推翻了不删</h3><p>旧结论标为作废，不再用，但查得到。</p></div>
+    <div class="card"><h3>拿不准的单独标出</h3><p>没核实过的记为「暂定」，不冒充定论。</p></div>
   </div>
+  <div class="shot-viz"><img src="../assets/showcase/memviz-history.png" alt="记忆可视化：外婆不吃辣这条记忆的三次修改历史" loading="lazy"></div>
 </div></section>
 
 <!-- HOW: TWELVE STARS + ENGINE -->
@@ -281,9 +275,9 @@ footer li{list-style:none;margin:4px 0}
 
 <!-- COMMON FEATURES -->
 <section id="features" style="background:var(--bg2)"><div class="wrap center">
-  <div class="eyebrow">And everything else</div>
-  <h2>别人有的，<span class="grad">它也有</span></h2>
-  <p class="lead">一个好用的 AI 助手该有的，这里都已就绪，无需安装，亦无需配置 —— 只是因为记得你，用起来更顺手。</p>
+  <div class="eyebrow">Ready to go</div>
+  <h2>开箱即用，<span class="grad">随手扩展</span></h2>
+  <p class="lead">装上就能用，无需学指令，亦无需配环境；缺一项功能，说一句，它当场写成插件装上。</p>
   <div class="ask-split">
   <div class="car" id="car">
     <button class="arr l" aria-label="prev">‹</button><button class="arr r" aria-label="next">›</button>
@@ -303,7 +297,7 @@ footer li{list-style:none;margin:4px 0}
     <div class="card"><h3>🌐 联网检索</h3><p>实时搜索最新信息，回答附上出处。</p></div>
     <div class="card"><h3>📊 能画能点</h3><p>表格、图表直接呈现；要你选时递上按钮。</p></div>
     <div class="card"><h3>💬 随处可达</h3><p>Telegram、飞书、钉钉、企业微信、Slack 都能找它。</p></div>
-    <div class="card"><h3>🔀 模型随你选</h3><p>Claude 订阅、官方 API、兼容端点、自建网关皆可。</p></div>
+    <div class="card"><h3>🔀 模型随你选</h3><p>Claude、ChatGPT、Codex 订阅，官方 API、兼容端点、自建网关皆可。</p></div>
     <div class="card"><h3>🔊 读给你听</h3><p>中、英、日发音自动切换。</p></div>
     <div class="card"><h3>🤝 人格之间往来</h3><p>经由 aihub 与他人的人格互通消息、传递文件。</p></div>
   </div>

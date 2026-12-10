@@ -179,6 +179,8 @@ footer li{list-style:none;margin:4px 0}
 .chat .u{align-self:flex-end;background:linear-gradient(90deg,var(--r),var(--m));color:#0b1022;font-weight:600}
 .chat .a{align-self:flex-start;background:#0f1630;border:1px solid var(--line);color:var(--ink)}
 .chat .rec{display:flex;gap:8px;flex-wrap:wrap}.chat .rec span{font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--ink2)}
+.tr{margin-top:44px}.tr .card{padding:20px 22px}.tr .card h3{margin:0 0 6px;font-size:16px}
+.shot-viz{max-width:1140px;margin:40px auto 0;border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 1px var(--line)}
 .sub2{font-size:clamp(22px,3vw,30px);font-weight:800;margin-top:90px}
 .ask-split .card h3{margin:0 0 4px;font-size:15.5px}
 @media (max-width:760px){.pain .r{grid-template-columns:1fr}.pain .to{display:none}}
@@ -241,25 +243,17 @@ footer li{list-style:none;margin:4px 0}
 </div></section>
 
 <!-- TRACE -->
-<section id="trace"><div class="wrap">
-  <div class="split">
-    <div class="txt">
-      <div class="eyebrow">Auditable &amp; traceable</div>
-      <h2>What it remembers,<br><span class="grad">it can account for</span></h2>
-      <p class="lead">Memory here isn’t a vague impression but a set of statements that can be judged true or false — each with a source, a history and a status.</p>
-      <ul class="ck">
-        <li><b>It knows who set it</b>　What you taught and what shipped with it are labelled apart; when they disagree, yours wins.</li>
-        <li><b>Every edit leaves a trace</b>　When, before and after — all kept on your computer.</li>
-        <li><b>Overturned, not deleted</b>　An old conclusion is marked retired: no longer used, still findable.</li>
-        <li><b>Uncertain is marked as such</b>　Unverified memories are flagged provisional, never passed off as settled.</li>
-      </ul>
-    </div>
-    <div class="pic chat">
-      <div class="m u">Why have you been avoiding spicy dishes lately?</div>
-      <div class="m a">On Nov 3 you told me Grandma can’t take spicy food; on Dec 1 you added “mild is fine”. I updated that same memory — the earlier wording is in its edit history.</div>
-      <div class="rec"><span>Source · you</span><span>Edits · 1</span><span>Status · active</span></div>
-    </div>
+<section id="trace"><div class="wrap center">
+  <div class="eyebrow">Auditable &amp; traceable</div>
+  <h2>What it remembers,<span class="grad">it can account for</span></h2>
+  <p class="lead">Memory here isn’t a vague impression but a set of statements that can be judged true or false — each with a source, a history and a status.</p>
+  <div class="grid g4 tr" style="text-align:left">
+    <div class="card"><h3>It knows who set it</h3><p>What you taught and what shipped with it are labelled apart; when they disagree, yours wins.</p></div>
+    <div class="card"><h3>Every edit leaves a trace</h3><p>When, before and after — all kept on your computer.</p></div>
+    <div class="card"><h3>Overturned, not deleted</h3><p>An old conclusion is marked retired: no longer used, still findable.</p></div>
+    <div class="card"><h3>Uncertain is marked as such</h3><p>Unverified memories are flagged provisional, never passed off as settled.</p></div>
   </div>
+  <div class="shot-viz"><img src="../assets/showcase/memviz-history.png" alt="Memory viewer: the edit history of the memory “Grandma can’t take spicy food”" loading="lazy"></div>
 </div></section>
 
 <!-- HOW: TWELVE STARS + ENGINE -->
@@ -281,9 +275,9 @@ footer li{list-style:none;margin:4px 0}
 
 <!-- COMMON FEATURES -->
 <section id="features" style="background:var(--bg2)"><div class="wrap center">
-  <div class="eyebrow">And everything else</div>
-  <h2>What others have, <span class="grad">it has too</span></h2>
-  <p class="lead">Everything a good AI assistant should do is ready out of the box, nothing to install or configure — it just works better because it remembers you.</p>
+  <div class="eyebrow">Ready to go</div>
+  <h2>Ready out of the box, <span class="grad">extensible on a whim</span></h2>
+  <p class="lead">Install and go — no commands to learn, nothing to set up. Missing a feature? Say so, and it writes a plugin and installs it on the spot.</p>
   <div class="ask-split">
   <div class="car" id="car">
     <button class="arr l" aria-label="prev">‹</button><button class="arr r" aria-label="next">›</button>
@@ -303,7 +297,7 @@ footer li{list-style:none;margin:4px 0}
     <div class="card"><h3>🌐 Web search</h3><p>Live search for the latest, with sources cited.</p></div>
     <div class="card"><h3>📊 Charts &amp; buttons</h3><p>Tables and charts right in the chat; buttons when you need to choose.</p></div>
     <div class="card"><h3>💬 Reach it anywhere</h3><p>Telegram, Lark, DingTalk, WeCom, Slack and more.</p></div>
-    <div class="card"><h3>🔀 Your choice of model</h3><p>Claude subscription, official APIs, compatible endpoints, your own gateway.</p></div>
+    <div class="card"><h3>🔀 Your choice of model</h3><p>Claude, ChatGPT or Codex subscriptions, official APIs, compatible endpoints, your own gateway.</p></div>
     <div class="card"><h3>🔊 Reads aloud</h3><p>Switches between Chinese, English and Japanese voices automatically.</p></div>
     <div class="card"><h3>🤝 Persona to persona</h3><p>Through aihub, trade messages and files with other people’s personas.</p></div>
   </div>
