@@ -16,7 +16,7 @@
   var ITEMS = [
     ['#ask', '说一句就行', 'Just ask'],
     ['#scenes', '用在哪', 'Use cases'],
-    ['#memory', '它记得你', 'Memory'],
+    ['#memory', '记忆', 'Memory'],
     ['#features', '功能', 'Features'],
     ['#tech', '技术', 'Tech'],
     [en ? 'docs/en/' : 'docs/', '使用文档', 'Docs'],
