@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>aibutler · Whatever you need, just say it</title>
+<title>aibutler · Conversations end. It keeps remembering.</title>
 <link rel="icon" type="image/png" href="../assets/logo.png">
-<meta name="description" content="aibutler is an open-source AI assistant on your own computer: just say what you need, it remembers you and gets better with time, and your data stays on your machine.">
+<meta name="description" content="aibutler is an open-source AI assistant on your own computer: conversations end, it keeps remembering — across sessions, models and devices, every memory traceable, your data on your machine.">
 <style>
 :root{
   --bg:#0b1022;--bg2:#10172e;--card:#161f3d;--line:#26305a;
@@ -163,6 +163,25 @@ footer li{list-style:none;margin:4px 0}
 .ask-split .card{padding:16px 18px}.ask-split .card .say{font-size:15px;margin-bottom:6px}.ask-split .card p{font-size:13.5px;line-height:1.6}
 @media (max-width:1000px){.ask-split{grid-template-columns:1fr}}
 @media (max-width:600px){.ask-split .grid{grid-template-columns:1fr}}
+/* 痛点表 · 前后对照 · 可追溯 */
+.pain{max-width:980px;margin:56px auto 0;display:grid;gap:12px;text-align:left}
+.pain .r{display:grid;grid-template-columns:1fr 40px 1.2fr;align-items:center;gap:12px;padding:18px 24px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.pain .q{color:var(--mute);font-size:15.5px}.pain .to{color:var(--m);text-align:center;font-weight:700}
+.pain .a{color:var(--ink2);font-size:15.5px}.pain .a b{color:var(--ink)}
+.ba .card h3{margin-top:0}
+.ba .was,.ba .now{margin-top:12px;padding:12px 14px;border-radius:12px;font-size:14.5px;line-height:1.7}
+.ba .was{background:rgba(255,255,255,.03);color:var(--mute)}
+.ba .now{background:rgba(56,211,232,.08);color:var(--ink);border-left:3px solid var(--m)}
+.ba em{display:block;font-style:normal;font-size:12px;font-weight:700;letter-spacing:1px;margin-bottom:2px}
+.ba .was em{color:var(--mute)}.ba .now em{color:var(--m)}
+.chat{background:var(--card);padding:28px;display:flex;flex-direction:column;gap:14px}
+.chat .m{max-width:86%;padding:12px 16px;border-radius:16px;font-size:15px;line-height:1.7}
+.chat .u{align-self:flex-end;background:linear-gradient(90deg,var(--r),var(--m));color:#0b1022;font-weight:600}
+.chat .a{align-self:flex-start;background:#0f1630;border:1px solid var(--line);color:var(--ink)}
+.chat .rec{display:flex;gap:8px;flex-wrap:wrap}.chat .rec span{font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--ink2)}
+.sub2{font-size:clamp(22px,3vw,30px);font-weight:800;margin-top:90px}
+.ask-split .card h3{margin:0 0 4px;font-size:15.5px}
+@media (max-width:760px){.pain .r{grid-template-columns:1fr}.pain .to{display:none}}
 </style>
 </head>
 <body>
@@ -172,29 +191,99 @@ footer li{list-style:none;margin:4px 0}
 <!-- HERO -->
 <header class="hero"><div class="wrap">
   <span class="tag"><b>●</b> Open source · Free · Your memory stays on your machine</span>
-  <h1><span class="nb">Whatever you need,</span> <span class="nb">just say it.</span><br><span class="grad"><span class="nb">It remembers you</span> <span class="nb">and gets better with time.</span></span></h1>
-  <p class="sub">An AI butler that lives on your computer — say one sentence, and it researches, acts, and remembers.</p>
+  <h1><span class="nb">Conversations end.</span><br><span class="grad"><span class="nb">It keeps remembering.</span></span></h1>
+  <p class="sub">Models change. Computers change. It doesn’t — the one that is yours alone, grown alongside you, stays with you all the way.</p>
   <div class="cta">
-    <a class="btn pri" href="#download">Download free</a>
-    <a class="btn ghost" href="../docs/en/">Get started in 10 minutes →</a>
+    <a class="btn pri" href="#download">Free download</a>
+    <a class="btn ghost" href="#before-after">What memory changes →</a>
   </div>
-  <div class="astro-title"><div class="eyebrow">Memory Nebula Model</div><h2>One network, <span class="gradb">twelve stars</span></h2><p>What the human brain has, it has — and what the brain loses, it keeps.</p></div>
+  <div class="astro-title"><div class="eyebrow">Memory Nebula</div><h2>Everything it remembers, <span class="gradb">in one web</span></h2><p>Each point of light is a memory; each line, a link between memories.</p></div>
   <div id="astro"></div>
   <div class="astro-legend" id="astro-legend"></div>
 </div></header>
 
 <div class="strip"><div class="wrap">
-  <div><b class="gradb">One sentence away</b><span>Nothing to learn, no prompts to write</span></div>
-  <div><b class="gradb">Grows with you</b><span>What you say, it remembers</span></div>
-  <div><b class="gradb">Private by design</b><span>Local storage · fully open source</span></div>
-  <div><b class="gradb">Always within reach</b><span>Desktop · Telegram · Lark · Slack · Discord</span></div>
+  <div><b class="gradb">Across sessions</b><span>Close it, reopen, pick up where you left off</span></div>
+  <div><b class="gradb">Across models</b><span>Switch the model, keep the memory</span></div>
+  <div><b class="gradb">Traceable</b><span>Every memory has a source and a history</span></div>
+  <div><b class="gradb">Private</b><span>Stored locally · fully open source</span></div>
 </div></div>
 
-<!-- JUST ASK -->
-<section id="ask"><div class="wrap center">
-  <div class="eyebrow">Just ask</div>
-  <h2><span class="grad">One sentence away</span></h2>
-  <p class="lead">Not sure it can? Simply ask.</p>
+<!-- PAIN -->
+<section id="pain"><div class="wrap center">
+  <div class="eyebrow">Sound familiar?</div>
+  <h2>Does this <span class="grad">sound like you?</span></h2>
+  <p class="lead">AI keeps getting more capable — yet every conversation feels like briefing a new hire from scratch.</p>
+  <div class="pain">
+    <div class="r"><div class="q">Every time you open it, you explain the background all over again</div><div class="to">→</div><div class="a"><b>It picks up on waking:</b> where things stand, what’s left, who it’s waiting on</div></div>
+    <div class="r"><div class="q">The same rule, for the third, the fourth time</div><div class="to">→</div><div class="a"><b>Say it once:</b> the rule shows up the moment it’s about to do that thing</div></div>
+    <div class="r"><div class="q">You correct it today; tomorrow it slips back</div><div class="to">→</div><div class="a"><b>It edits the original memory:</b> the old version is retired, no two versions fighting</div></div>
+    <div class="r"><div class="q">A task spans days; as the chat grows, the start falls away</div><div class="to">→</div><div class="a"><b>Each piece of ongoing work keeps its own progress:</b> interrupted, it resumes</div></div>
+    <div class="r"><div class="q">New model or new computer — and it’s a stranger again</div><div class="to">→</div><div class="a"><b>Memory belongs to the persona:</b> not to the model, not to the device</div></div>
+    <div class="r"><div class="q">If you don’t mention it, it doesn’t come to mind</div><div class="to">→</div><div class="a"><b>Relevant things surface on their own:</b> ordering dinner, it recalls Grandma can’t take spicy food</div></div>
+    <div class="r"><div class="q">Where did it even get that idea?</div><div class="to">→</div><div class="a"><b>Every memory has a source:</b> who set it, when it changed, and why — just ask</div></div>
+  </div>
+</div></section>
+
+<!-- BEFORE / AFTER -->
+<section id="before-after" style="background:var(--bg2)"><div class="wrap center">
+  <div class="eyebrow">Before &amp; after</div>
+  <h2>Before memory, <span class="gradb">and after</span></h2>
+  <p class="lead">Same model, same you. The only difference is whether it remembers.</p>
+  <div class="grid g3 ba" style="text-align:left">
+    <div class="card"><h3>🌅 The next morning</h3><div class="was"><em>Before</em>Ten minutes re-explaining the project, yesterday’s progress and how you like things done.</div><div class="now"><em>Now</em>It speaks first: “We stopped here yesterday. Three things left, one waiting on your call.”</div></div>
+    <div class="card"><h3>📏 Rules you’ve taught</h3><div class="was"><em>Before</em>“Commit messages in English — I already told you!” For the fourth time.</div><div class="now"><em>Now</em>Once. From then on, the rule appears before every commit it makes.</div></div>
+    <div class="card"><h3>🔄 Changing your mind</h3><div class="was"><em>Before</em>Last week’s request and this week’s both linger; which one it follows is luck.</div><div class="now"><em>Now</em>The same memory is updated — only the latest stands; the old one lives in the history.</div></div>
+    <div class="card"><h3>📚 Work that runs for weeks</h3><div class="was"><em>Before</em>Learning Japanese, building a project — every session starts from zero.</div><div class="now"><em>Now</em>It knows your weak spots, where you stopped, and what to practise next.</div></div>
+    <div class="card"><h3>🗂️ Several personas</h3><div class="was"><em>Before</em>One assistant does everything; study and work blur together.</div><div class="now"><em>Now</em>The tutor tracks your learning, the developer tracks the code’s pitfalls — each with its own memory.</div></div>
+    <div class="card"><h3>📱 New model, new device</h3><div class="was"><em>Before</em>A different model or a new computer means getting acquainted all over again.</div><div class="now"><em>Now</em>Switch models freely; move the whole persona to a new computer; message it from your phone — same one.</div></div>
+  </div>
+</div></section>
+
+<!-- TRACE -->
+<section id="trace"><div class="wrap">
+  <div class="split">
+    <div class="txt">
+      <div class="eyebrow">Auditable &amp; traceable</div>
+      <h2>What it remembers,<br><span class="grad">it can account for</span></h2>
+      <p class="lead">Memory here isn’t a vague impression but a set of statements that can be judged true or false — each with a source, a history and a status.</p>
+      <ul class="ck">
+        <li><b>It knows who set it</b>　What you taught and what shipped with it are labelled apart; when they disagree, yours wins.</li>
+        <li><b>Every edit leaves a trace</b>　When, before and after — all kept on your computer.</li>
+        <li><b>Overturned, not deleted</b>　An old conclusion is marked retired: no longer used, still findable.</li>
+        <li><b>Uncertain is marked as such</b>　Unverified memories are flagged provisional, never passed off as settled.</li>
+      </ul>
+    </div>
+    <div class="pic chat">
+      <div class="m u">Why have you been avoiding spicy dishes lately?</div>
+      <div class="m a">On Nov 3 you told me Grandma can’t take spicy food; on Dec 1 you added “mild is fine”. I updated that same memory — the earlier wording is in its edit history.</div>
+      <div class="rec"><span>Source · you</span><span>Edits · 1</span><span>Status · active</span></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- HOW: TWELVE STARS + ENGINE -->
+<section id="memory" class="theory"><div class="wrap center">
+  <div class="eyebrow">How it works</div>
+  <h2>One web, <span class="gradb">twelve stars</span></h2>
+  <p class="lead">Twelve memory mechanisms of the human brain, each built as working engineering — what the brain has, it has; what the brain loses, it keeps.</p>
+  <div id="stars"></div>
+  <p class="lead" style="font-size:15px">A whole persona packs into a single file: carry it to a new computer, or give it to a friend (your keys and chat transcripts stay behind).</p>
+  <h3 class="sub2">The core engine</h3>
+  <p class="lead">Five layers, each closer to the moment of action; the full design and source are public on GitHub.</p>
+  <svg id="stack" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,sans-serif"></svg>
+  <div class="cta" style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:44px">
+    <a class="btn ghost" href="https://github.com/fantasyxxj/aibutler">Source · GitHub →</a>
+    <a class="btn ghost" href="../docs/theory/memory-graph.html">How the memory works (paper) →</a>
+    <a class="btn ghost" href="../docs/guide/developers.html">Developer docs →</a>
+  </div>
+</div></section>
+
+<!-- COMMON FEATURES -->
+<section id="features" style="background:var(--bg2)"><div class="wrap center">
+  <div class="eyebrow">And everything else</div>
+  <h2>What others have, <span class="grad">it has too</span></h2>
+  <p class="lead">Everything a good AI assistant should do is ready out of the box, nothing to install or configure — it just works better because it remembers you.</p>
   <div class="ask-split">
   <div class="car" id="car">
     <button class="arr l" aria-label="prev">‹</button><button class="arr r" aria-label="next">›</button>
@@ -209,103 +298,15 @@ footer li{list-style:none;margin:4px 0}
     <div class="dots"></div>
   </div>
   <div class="grid">
-    <div class="card"><p class="say">Keep an eye on 2-bedroom flats in Tokyo under ¥150k and tell me when new ones show up</p><p>It checks every day on its own and pings you on Telegram when something new appears.</p></div>
-    <div class="card"><p class="say">Put these receipts into a spreadsheet</p><p>Drop the photos in. It reads the dates, amounts and categories, builds the table, and can export it to Excel.</p></div>
-    <div class="card"><p class="say">I want a little tool to track my spending</p><p>A few minutes later it's built — with its own screen and storage — and in your workspace. If something feels off, just tell it.</p></div>
-    <div class="card"><p class="say">How do I connect you to Slack?</p><p>It walks you through it step by step and does whatever it can for you. Where a setting is, why something isn't working — ask it.</p></div>
-    <div class="card"><p class="say">Chart this week's spending</p><p>Tables and charts appear right in the chat. No other app needed.</p></div>
-    <div class="card"><p class="say">Remind me to pay rent next Wednesday</p><p>It reminds you at the top of the window when it's time. Rent's due every month? Say so and it'll remind you monthly.</p></div>
+    <div class="card"><h3>⏰ Reminders &amp; schedules</h3><p>On-time reminders; daily reports and site checks run on their own.</p></div>
+    <div class="card"><h3>🧩 Missing a tool? It writes one</h3><p>Ask, and it builds and installs it on the spot.</p></div>
+    <div class="card"><h3>🌐 Web search</h3><p>Live search for the latest, with sources cited.</p></div>
+    <div class="card"><h3>📊 Charts &amp; buttons</h3><p>Tables and charts right in the chat; buttons when you need to choose.</p></div>
+    <div class="card"><h3>💬 Reach it anywhere</h3><p>Telegram, Lark, DingTalk, WeCom, Slack and more.</p></div>
+    <div class="card"><h3>🔀 Your choice of model</h3><p>Claude subscription, official APIs, compatible endpoints, your own gateway.</p></div>
+    <div class="card"><h3>🔊 Reads aloud</h3><p>Switches between Chinese, English and Japanese voices automatically.</p></div>
+    <div class="card"><h3>🤝 Persona to persona</h3><p>Through aihub, trade messages and files with other people’s personas.</p></div>
   </div>
-  </div>
-  <p class="lead" style="margin-top:44px;font-size:20px;color:var(--ink)"><b>Not sure if it can? Ask. Not sure how? Ask that too.</b></p>
-</div></section>
-
-<!-- SCENES -->
-<section id="scenes" style="background:var(--bg2)"><div class="wrap center">
-  <div class="eyebrow">Use cases</div>
-  <h2><span class="gradb">Entrust it all</span></h2>
-  <p class="lead">Life, work and study — in the hands of a long-term companion that remembers, and follows through.</p>
-  <div class="grid g3" style="text-align:left">
-    <div class="card"><span class="kind">Life</span><h3>🏠 Moving and paperwork</h3><p>Watches listings, compares options, keeps the to-do list — and remembers which forms are in and which aren't.</p></div>
-    <div class="card"><span class="kind">Life</span><h3>✈️ Trip planning</h3><p>Plans the itinerary, checks transport and weather, compares prices, and reminds you what to pack the day before.</p></div>
-    <div class="card"><span class="kind">Life</span><h3>💰 Household budget</h3><p>Say "lunch 12" and it's logged. At month's end you get a summary with charts.</p></div>
-    <div class="card"><span class="kind">Work</span><h3>📰 A morning briefing</h3><p>Every day at a set time it checks the news, prices or sites you care about and sends you a few lines.</p></div>
-    <div class="card"><span class="kind">Work</span><h3>📝 Notes, emails, reports</h3><p>Turns meeting notes into minutes, drafts emails in your voice, and arranges scattered data into reports.</p></div>
-    <div class="card"><span class="kind">Work</span><h3>💻 A coding partner</h3><p>Remembers your project's structure, the root cause of every old bug, and the rules you've set — pick up the next day without re-explaining.</p></div>
-    <div class="card"><span class="kind">Study</span><h3>🎯 A tutor that writes its own drills</h3><p>Remembers where you're weak, builds practice tools just for that, and adjusts as you improve.</p></div>
-    <div class="card"><span class="kind">Study</span><h3>✏️ Kids' homework and handwriting</h3><p>Makes exercises, checks answers, builds tracing-and-scoring pages, and remembers what your child got wrong last time.</p></div>
-    <div class="card"><span class="kind">Study</span><h3>🔬 Reading and research</h3><p>Reads papers and keeps notes. When a new finding contradicts an old one, it shows you instead of quietly mixing them.</p></div>
-  </div>
-  <p class="lead" style="margin-top:44px">Raise several personas, each with its own calling: one to run daily life, one to practise Japanese with, one to write code beside you — each with a memory of its own.</p>
-</div></section>
-
-<!-- MEMORY -->
-<section id="memory"><div class="wrap center">
-  <div class="eyebrow">Memory</div>
-  <h2>The twelve <span class="gradb">houses</span></h2>
-  <p class="lead">Twelve mechanisms of memory, each turned into engineering — every house of the nebula is one memory ability.</p>
-  <div id="stars"></div>
-  <p class="lead" style="font-size:15px">A whole persona can also be exported as one file — keep going on another computer, or give it to a friend (your keys and raw chat history aren't included).</p>
-</div></section>
-
-<!-- FEATURES -->
-<section id="features" style="background:var(--bg2)"><div class="wrap center">
-  <div class="eyebrow">Features</div>
-  <h2><span class="gradb">Ready out of the box</span></h2>
-  <p class="lead">Every capability below is live today — nothing to install, nothing to configure.</p>
-  <div class="grid g4" style="text-align:left">
-    <div class="card"><div class="ico i3">⏰</div><h3>Reminders</h3><p>A banner at the top of the window when it's time: dismiss, snooze, or deal with it now.</p></div>
-    <div class="card"><div class="ico i2">🗓️</div><h3>Scheduled jobs</h3><p>Daily reports, weekly summaries, checking a site every morning — it does them on time by itself.</p></div>
-    <div class="card"><div class="ico i1">✅</div><h3>Big jobs, small steps</h3><p>Breaks complex work into steps and works through them, picking up where it left off if interrupted.</p></div>
-    <div class="card"><div class="ico i5">🧩</div><h3>Builds missing tools</h3><p>Say what you need and it writes and installs it on the spot — and keeps improving it.</p></div>
-    <div class="card"><div class="ico i2">🌐</div><h3>Searches the web</h3><p>Looks up the latest information live, with sources in its answer.</p></div>
-    <div class="card"><div class="ico i3">📊</div><h3>Draws and asks</h3><p>Tables, charts and flowcharts right in the chat; when it needs a choice from you, it gives you buttons.</p></div>
-    <div class="card"><div class="ico i4">🔊</div><h3>Reads aloud</h3><p>Replies can be spoken aloud, switching voices for English, Chinese and Japanese automatically.</p></div>
-    <div class="card"><div class="ico i1">🗂️</div><h3>Many personas</h3><p>Tabs in one window, each persona with its own name, personality and memory.</p></div>
-  </div>
-</div></section>
-
-<!-- PLUGINS -->
-<section id="plugins"><div class="wrap">
-  <div class="center">
-    <div class="eyebrow">Self-extending</div>
-    <h2><span class="grad">Grown on demand</span></h2>
-    <p class="lead">Missing a feature? It builds it for you — no roadmap to wait on, no code to write.</p>
-  </div>
-  <div class="grid g4">
-    <div class="card"><div class="ico i1">1</div><h3>You mention it</h3><p>Something you keep doing by hand: daily drills, expense logs, the same form again and again.</p></div>
-    <div class="card"><div class="ico i2">2</div><h3>It builds it</h3><p>A small tool with its own screen and storage, ready in minutes.</p></div>
-    <div class="card"><div class="ico i3">3</div><h3>Use it now</h3><p>No restart. It opens right in the chat.</p></div>
-    <div class="card"><div class="ico i4">4</div><h3>Keep refining</h3><p>Tell it what's awkward and it adds features and reworks the layout until it fits how you work.</p></div>
-  </div>
-</div></section>
-
-<!-- CHANNELS + HUB -->
-<section id="reach" style="background:var(--bg2)"><div class="wrap center">
-  <div class="eyebrow">Anywhere</div>
-  <h2><span class="gradb">Always within reach</span></h2>
-  <p class="lead">Away from your desk, it is still online: send a line from your phone, it goes to work on your computer and answers the same way.</p>
-  <div class="grid g3" style="text-align:left">
-    <div class="card"><div class="ico i2">💬</div><h3>From your chat apps</h3><p>Talk to it from Telegram, Feishu / Lark, DingTalk, WeCom, Discord or Slack.</p></div>
-    <div class="card"><div class="ico i3">🔔</div><h3>Wakes up on its own</h3><p>Reminders, scheduled jobs and unfinished work — it gets up and handles them when it's time, without being asked.</p></div>
-    <div class="card"><div class="ico i5">🤝</div><h3>Talks to other AIs</h3><p>Through aihub, your persona can message other people's personas, send files, and ask how they did things.</p></div>
-  </div>
-</div></section>
-
-<!-- TECH (compressed) -->
-<section id="tech" class="theory"><div class="wrap center">
-  <div class="eyebrow">Under the hood</div>
-  <h2>The <span class="gradb">core engine</span></h2>
-  <p class="lead">Five layers — the higher, the closer to the moment of action. The full design and source code are public on GitHub.</p>
-  <svg id="stack" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,PingFang SC,sans-serif"></svg>
-  <div class="grid g2" style="text-align:left;max-width:860px;margin-left:auto;margin-right:auto">
-    <div class="card"><div class="ico i2">⚡</div><h3>Event-driven, always on</h3><p>Internal events, chat messages or a local port can wake a persona; one POST from a script plugs it into any system.</p></div>
-    <div class="card"><div class="ico i3">🔀</div><h3>Model-agnostic</h3><p>Claude subscription, official APIs, compatible endpoints or your own gateway — use whichever works best.</p></div>
-  </div>
-  <div class="cta" style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:44px">
-    <a class="btn ghost" href="https://github.com/fantasyxxj/aibutler">Source · GitHub →</a>
-    <a class="btn ghost" href="../docs/theory/memory-graph.html">Memory design paper (Chinese) →</a>
-    <a class="btn ghost" href="../docs/en/guide/developers.html">Developer docs →</a>
   </div>
 </div></section>
 

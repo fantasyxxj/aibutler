@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>aibutler · 想做的事，说一句就行</title>
+<title>aibutler · 对话会结束，它会一直记得</title>
 <link rel="icon" type="image/png" href="../assets/logo.png">
-<meta name="description" content="aibutler 是装在你电脑上的开源 AI 助手：不知道怎么做的事说一句就行，它记得你、越用越懂你，数据完全留在本机。">
+<meta name="description" content="aibutler 是装在你电脑上的开源 AI 助手：对话会结束，它会一直记得：跨会话、跨模型、跨设备延续记忆，每条记忆可追溯，数据完全留在本机。">
 <style>
 :root{
   --bg:#0b1022;--bg2:#10172e;--card:#161f3d;--line:#26305a;
@@ -163,6 +163,25 @@ footer li{list-style:none;margin:4px 0}
 .ask-split .card{padding:16px 18px}.ask-split .card .say{font-size:15px;margin-bottom:6px}.ask-split .card p{font-size:13.5px;line-height:1.6}
 @media (max-width:1000px){.ask-split{grid-template-columns:1fr}}
 @media (max-width:600px){.ask-split .grid{grid-template-columns:1fr}}
+/* 痛点表 · 前后对照 · 可追溯 */
+.pain{max-width:980px;margin:56px auto 0;display:grid;gap:12px;text-align:left}
+.pain .r{display:grid;grid-template-columns:1fr 40px 1.2fr;align-items:center;gap:12px;padding:18px 24px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.pain .q{color:var(--mute);font-size:15.5px}.pain .to{color:var(--m);text-align:center;font-weight:700}
+.pain .a{color:var(--ink2);font-size:15.5px}.pain .a b{color:var(--ink)}
+.ba .card h3{margin-top:0}
+.ba .was,.ba .now{margin-top:12px;padding:12px 14px;border-radius:12px;font-size:14.5px;line-height:1.7}
+.ba .was{background:rgba(255,255,255,.03);color:var(--mute)}
+.ba .now{background:rgba(56,211,232,.08);color:var(--ink);border-left:3px solid var(--m)}
+.ba em{display:block;font-style:normal;font-size:12px;font-weight:700;letter-spacing:1px;margin-bottom:2px}
+.ba .was em{color:var(--mute)}.ba .now em{color:var(--m)}
+.chat{background:var(--card);padding:28px;display:flex;flex-direction:column;gap:14px}
+.chat .m{max-width:86%;padding:12px 16px;border-radius:16px;font-size:15px;line-height:1.7}
+.chat .u{align-self:flex-end;background:linear-gradient(90deg,var(--r),var(--m));color:#0b1022;font-weight:600}
+.chat .a{align-self:flex-start;background:#0f1630;border:1px solid var(--line);color:var(--ink)}
+.chat .rec{display:flex;gap:8px;flex-wrap:wrap}.chat .rec span{font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--ink2)}
+.sub2{font-size:clamp(22px,3vw,30px);font-weight:800;margin-top:90px}
+.ask-split .card h3{margin:0 0 4px;font-size:15.5px}
+@media (max-width:760px){.pain .r{grid-template-columns:1fr}.pain .to{display:none}}
 </style>
 </head>
 <body>
@@ -172,29 +191,99 @@ footer li{list-style:none;margin:4px 0}
 <!-- HERO -->
 <header class="hero"><div class="wrap">
   <span class="tag"><b>●</b> 开源 · 免费 · 记忆只存于你的电脑</span>
-  <h1><span class="nb">想做的事，</span><span class="nb">说一句就行。</span><br><span class="grad"><span class="nb">它记得你，</span><span class="nb">越用越懂你。</span></span></h1>
-  <p class="sub">一位常驻在你电脑里的 AI 管家 —— 一句话交代，它去查、去做、去记住。</p>
+  <h1><span class="nb">对话会结束，</span><br><span class="grad"><span class="nb">它会一直记得。</span></span></h1>
+  <p class="sub">模型可以换，电脑可以换，它不会换 ——<br>那个专属于你、与你一同成长的它，会一直陪你走下去。</p>
   <div class="cta">
     <a class="btn pri" href="#download">免费下载</a>
-    <a class="btn ghost" href="../docs/">十分钟上手 →</a>
+    <a class="btn ghost" href="#before-after">有记忆之后，差在哪 →</a>
   </div>
-  <div class="astro-title"><div class="eyebrow">记忆星云模型 · Memory Nebula Model</div><h2>一张网，<span class="gradb">十二颗星</span></h2><p>人脑有的，它都有；人脑会丢的，它不丢。</p></div>
+  <div class="astro-title"><div class="eyebrow">记忆星云 · Memory Nebula</div><h2>它记得的，<span class="gradb">都在这张网里</span></h2><p>每个光点是一条记忆，每根线是记忆之间的关联。</p></div>
   <div id="astro"></div>
   <div class="astro-legend" id="astro-legend"></div>
 </div></header>
 
 <div class="strip"><div class="wrap">
-  <div><b class="gradb">一言即达</b><span>无需学习，无需指令</span></div>
-  <div><b class="gradb">越用越懂</b><span>你说过的，它都记得</span></div>
+  <div><b class="gradb">跨会话</b><span>关窗再开，接着上次</span></div>
+  <div><b class="gradb">跨模型</b><span>模型可换，记忆不换</span></div>
+  <div><b class="gradb">可追溯</b><span>每条记忆，有来处有改动</span></div>
   <div><b class="gradb">记忆私有</b><span>本地存储 · 完全开源</span></div>
-  <div><b class="gradb">随处可达</b><span>桌面 · Telegram · 飞书 · 钉钉 · Slack</span></div>
 </div></div>
 
-<!-- JUST ASK -->
-<section id="ask"><div class="wrap center">
-  <div class="eyebrow">Just ask</div>
-  <h2><span class="grad">一言即达</span></h2>
-  <p class="lead">不确定它能否做到？说出来就好。</p>
+<!-- PAIN -->
+<section id="pain"><div class="wrap center">
+  <div class="eyebrow">Sound familiar?</div>
+  <h2>你是不是<span class="grad">也这样</span></h2>
+  <p class="lead">AI 越来越能干，可每一次对话，都像是跟一个新人从头说起。</p>
+  <div class="pain">
+    <div class="r"><div class="q">每次打开，都要把背景从头讲一遍</div><div class="to">→</div><div class="a"><b>醒来先接上：</b>做到哪了、还剩什么、在等谁</div></div>
+    <div class="r"><div class="q">同一条规矩，说了第三遍、第四遍</div><div class="to">→</div><div class="a"><b>说一次就记住：</b>要做那件事的一刻，规矩自己递到它眼前</div></div>
+    <div class="r"><div class="q">这次纠正了，下次又犯回去</div><div class="to">→</div><div class="a"><b>改的是原来那条：</b>旧说法作废，不会新旧两条打架</div></div>
+    <div class="r"><div class="q">一件事跨好几天，聊长了前面的就丢了</div><div class="to">→</div><div class="a"><b>每件在办的事单独记着进度：</b>断了也续得上</div></div>
+    <div class="r"><div class="q">换个模型、换台电脑，就像换了个陌生人</div><div class="to">→</div><div class="a"><b>记忆跟着人格走：</b>不跟模型走，也不跟设备走</div></div>
+    <div class="r"><div class="q">我没提的，它就想不起来</div><div class="to">→</div><div class="a"><b>相关的事自己浮上来：</b>帮你订餐时，记得外婆不吃辣</div></div>
+    <div class="r"><div class="q">它说的这些，到底是哪儿来的？</div><div class="to">→</div><div class="a"><b>每条记忆都有出处：</b>谁定的、哪天改的、为什么改，问它就能查</div></div>
+  </div>
+</div></section>
+
+<!-- BEFORE / AFTER -->
+<section id="before-after" style="background:var(--bg2)"><div class="wrap center">
+  <div class="eyebrow">Before &amp; after</div>
+  <h2>有记忆<span class="gradb">之前与之后</span></h2>
+  <p class="lead">同样的模型、同样的你，差别只在于它记不记得。</p>
+  <div class="grid g3 ba" style="text-align:left">
+    <div class="card"><h3>🌅 第二天打开</h3><div class="was"><em>以前</em>先花十分钟，把项目背景、昨天的进展、你的习惯重新讲一遍。</div><div class="now"><em>现在</em>它先开口：「昨天停在这里，还剩三件事，一件在等你拍板。」</div></div>
+    <div class="card"><h3>📏 教过的规矩</h3><div class="was"><em>以前</em>「提交说明用英文，我说过了！」—— 这句话，你说了第四遍。</div><div class="now"><em>现在</em>说一次。之后每次提交，这条规矩都会在它动手前出现。</div></div>
+    <div class="card"><h3>🔄 改主意</h3><div class="was"><em>以前</em>上周的要求和这周的要求一起留着，它照哪个，全凭运气。</div><div class="now"><em>现在</em>改的是同一条记忆，只剩最新的说法；旧的留在修改记录里。</div></div>
+    <div class="card"><h3>📚 持续几周的事</h3><div class="was"><em>以前</em>学日语、做项目，每次都从零开始，它不知道你卡在哪。</div><div class="now"><em>现在</em>它记得你的弱项、上次学到哪、下一步该练什么。</div></div>
+    <div class="card"><h3>🗂️ 一人多个人格</h3><div class="was"><em>以前</em>一个助手什么都管，学习的事和工作的事搅在一起。</div><div class="now"><em>现在</em>老师记学情，开发记代码里的坑，各记各的，互不串味。</div></div>
+    <div class="card"><h3>📱 换模型、换设备</h3><div class="was"><em>以前</em>换一个模型、换一台电脑，等于重新认识一次。</div><div class="now"><em>现在</em>模型随你换；人格可整个带到新电脑；在手机上找它，还是同一个它。</div></div>
+  </div>
+</div></section>
+
+<!-- TRACE -->
+<section id="trace"><div class="wrap">
+  <div class="split">
+    <div class="txt">
+      <div class="eyebrow">Auditable &amp; traceable</div>
+      <h2>它记得什么，<br><span class="grad">都有据可查</span></h2>
+      <p class="lead">记忆不是一团模糊的印象，而是一条条能判断对错的陈述 —— 每一条都有来处、有改动、有状态。</p>
+      <ul class="ck">
+        <li><b>知道是谁定的</b>　你教的与出厂自带的分开标注，两者冲突时以你为准。</li>
+        <li><b>每次修改都留痕</b>　何时改、改之前、改之后，都记在你电脑上。</li>
+        <li><b>推翻了不删</b>　旧结论标为作废，不再用，但查得到。</li>
+        <li><b>拿不准的单独标出</b>　没核实过的记为「暂定」，不冒充定论。</li>
+      </ul>
+    </div>
+    <div class="pic chat">
+      <div class="m u">为什么最近订餐都避开辣的？</div>
+      <div class="m a">11 月 3 日你说过外婆不吃辣；12 月 1 日你又补充「微辣可以」，我改的是同一条记忆，旧说法留在修改记录里。</div>
+      <div class="rec"><span>来源 · 你教的</span><span>修改 · 1 次</span><span>状态 · 生效中</span></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- HOW: TWELVE STARS + ENGINE -->
+<section id="memory" class="theory"><div class="wrap center">
+  <div class="eyebrow">How it works</div>
+  <h2>一张网，<span class="gradb">十二颗星</span></h2>
+  <p class="lead">人脑的十二种记忆机制，逐一落成工程实现 —— 人脑有的，它都有；人脑会丢的，它不丢。</p>
+  <div id="stars"></div>
+  <p class="lead" style="font-size:15px">整个人格可封装为一个文件：换一台电脑即可延续，也可赠予朋友（不含你的密钥与聊天原文）。</p>
+  <h3 class="sub2">核心引擎</h3>
+  <p class="lead">五层之构，越往上越接近行为发生的那一刻；完整设计与源码均在 GitHub 公开。</p>
+  <svg id="stack" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,PingFang SC,sans-serif"></svg>
+  <div class="cta" style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:44px">
+    <a class="btn ghost" href="https://github.com/fantasyxxj/aibutler">源码 · GitHub →</a>
+    <a class="btn ghost" href="../docs/theory/memory-graph.html">记忆系统原理（论文）→</a>
+    <a class="btn ghost" href="../docs/guide/developers.html">开发者文档 →</a>
+  </div>
+</div></section>
+
+<!-- COMMON FEATURES -->
+<section id="features" style="background:var(--bg2)"><div class="wrap center">
+  <div class="eyebrow">And everything else</div>
+  <h2>别人有的，<span class="grad">它也有</span></h2>
+  <p class="lead">一个好用的 AI 助手该有的，这里都已就绪，无需安装，亦无需配置 —— 只是因为记得你，用起来更顺手。</p>
   <div class="ask-split">
   <div class="car" id="car">
     <button class="arr l" aria-label="prev">‹</button><button class="arr r" aria-label="next">›</button>
@@ -209,103 +298,15 @@ footer li{list-style:none;margin:4px 0}
     <div class="dots"></div>
   </div>
   <div class="grid">
-    <div class="card"><p class="say">帮我盯着东京 15 万以内的 2LDK，有新房源就告诉我</p><p>它每日自行巡查，一有新房源便推送到你的 Telegram，你不必再日日刷新网页。</p></div>
-    <div class="card"><p class="say">这几张发票帮我整理成表</p><p>拍照或拖入即可：日期、金额、类别逐一读出，排列成表，亦可导出 Excel。</p></div>
-    <div class="card"><p class="say">我想要个记账的小工具</p><p>数分钟写就，自带界面、可存数据，安放进你的工作台；哪里不顺手，再说一句。</p></div>
-    <div class="card"><p class="say">飞书怎么接上你？</p><p>它一步步引你完成配置，能代劳的直接代劳；设置在哪、为何没有反应，尽可问它。</p></div>
-    <div class="card"><p class="say">把这周的开销画个图</p><p>表格与图表直接呈现在对话里，无需另开软件。</p></div>
-    <div class="card"><p class="say">下周三提醒我交房租</p><p>届时在窗口顶部提醒；若每月都要交，说一声，它便按月提醒。</p></div>
+    <div class="card"><h3>⏰ 提醒与定时任务</h3><p>到点提醒；日报、巡检网站，按时自行完成。</p></div>
+    <div class="card"><h3>🧩 缺工具就写一个</h3><p>说一句，当场写好装上，不顺手接着改。</p></div>
+    <div class="card"><h3>🌐 联网检索</h3><p>实时搜索最新信息，回答附上出处。</p></div>
+    <div class="card"><h3>📊 能画能点</h3><p>表格、图表直接呈现；要你选时递上按钮。</p></div>
+    <div class="card"><h3>💬 随处可达</h3><p>Telegram、飞书、钉钉、企业微信、Slack 都能找它。</p></div>
+    <div class="card"><h3>🔀 模型随你选</h3><p>Claude 订阅、官方 API、兼容端点、自建网关皆可。</p></div>
+    <div class="card"><h3>🔊 读给你听</h3><p>中、英、日发音自动切换。</p></div>
+    <div class="card"><h3>🤝 人格之间往来</h3><p>经由 aihub 与他人的人格互通消息、传递文件。</p></div>
   </div>
-  </div>
-  <p class="lead" style="margin-top:44px;font-size:20px;color:var(--ink)"><b>不知能否做到，问它；不知如何去做，也问它。</b></p>
-</div></section>
-
-<!-- SCENES -->
-<section id="scenes" style="background:var(--bg2)"><div class="wrap center">
-  <div class="eyebrow">Use cases</div>
-  <h2><span class="gradb">万事可托</span></h2>
-  <p class="lead">生活、工作与学习，尽可交给它 —— 一位记得住事、会主动跟进的长期伙伴。</p>
-  <div class="grid g3" style="text-align:left">
-    <div class="card"><span class="kind">生活</span><h3>🏠 找房、搬家、办手续</h3><p>盯房源、比条件、列清单；哪份材料已交、哪份尚缺，它替你记得清清楚楚。</p></div>
-    <div class="card"><span class="kind">生活</span><h3>✈️ 旅行规划</h3><p>排行程、查交通与天气、比价格；出发前一日，再提醒你一遍行囊里该有什么。</p></div>
-    <div class="card"><span class="kind">生活</span><h3>💰 家庭账本</h3><p>随口一句「午饭 45」便已入账，月末奉上一份图文并茂的总结。</p></div>
-    <div class="card"><span class="kind">工作</span><h3>📰 每日晨报</h3><p>定时查阅你关心的新闻、行情与网站更新，凝练成数行，送到你面前。</p></div>
-    <div class="card"><span class="kind">工作</span><h3>📝 纪要、邮件、报表</h3><p>会议记录整理成纪要，以你的口吻起草邮件，零散数据汇成报表。</p></div>
-    <div class="card"><span class="kind">工作</span><h3>💻 编程搭档</h3><p>记得项目结构、每个旧 bug 的根因、你立下的规矩；隔日再续，无需从头讲起。</p></div>
-    <div class="card"><span class="kind">学习</span><h3>🎯 会自己出题的私教</h3><p>记得你的薄弱之处，为你量身编写练习工具，并随你的进步调整难度。</p></div>
-    <div class="card"><span class="kind">学习</span><h3>✏️ 孩子的作业与练字</h3><p>出题、批改、做描红打分的小页面，记得孩子每一次错在哪里。</p></div>
-    <div class="card"><span class="kind">学习</span><h3>🔬 读资料、做研究</h3><p>读论文、记要点；新发现与旧结论相抵时，明白摆在你面前，绝不悄然混淆。</p></div>
-  </div>
-  <p class="lead" style="margin-top:44px">还可同时培养多个人格，各司其职：一位打理生活，一位陪你学日语，一位与你写代码，记忆彼此独立。</p>
-</div></section>
-
-<!-- MEMORY -->
-<section id="memory"><div class="wrap center">
-  <div class="eyebrow">Memory</div>
-  <h2>星云<span class="gradb">十二宫</span></h2>
-  <p class="lead">十二种记忆机制，逐一落成工程实现 —— 星云中的每一宫，都是一种记忆能力。</p>
-  <div id="stars"></div>
-  <p class="lead" style="font-size:15px">整个人格可封装为一个文件：换一台电脑即可延续，也可赠予朋友（不含你的密钥与聊天原文）。</p>
-</div></section>
-
-<!-- FEATURES -->
-<section id="features" style="background:var(--bg2)"><div class="wrap center">
-  <div class="eyebrow">Features</div>
-  <h2><span class="gradb">开箱即有</span></h2>
-  <p class="lead">以下能力均已就绪，无需安装，亦无需配置。</p>
-  <div class="grid g4" style="text-align:left">
-    <div class="card"><div class="ico i3">⏰</div><h3>到点提醒</h3><p>时间一到，窗口顶部即刻提醒：忽略、稍后，或立即处理。</p></div>
-    <div class="card"><div class="ico i2">🗓️</div><h3>定时任务</h3><p>日报、周报、每日巡检网站，交给它按时自行完成。</p></div>
-    <div class="card"><div class="ico i1">✅</div><h3>化繁为简</h3><p>复杂的事拆解为步骤逐一推进；即便中途被打断，也能接续如初。</p></div>
-    <div class="card"><div class="ico i5">🧩</div><h3>缺工具就写一个</h3><p>你说需要什么，它当场写好、即刻装上；用着不顺手，接着改。</p></div>
-    <div class="card"><div class="ico i2">🌐</div><h3>联网检索</h3><p>实时搜索最新信息，回答附上出处。</p></div>
-    <div class="card"><div class="ico i3">📊</div><h3>能画能点</h3><p>表格、图表、流程图直接呈现于对话；需要你选择时，递上按钮。</p></div>
-    <div class="card"><div class="ico i4">🔊</div><h3>读给你听</h3><p>回复可直接朗读，中、英、日发音自动切换。</p></div>
-    <div class="card"><div class="ico i1">🗂️</div><h3>多个人格</h3><p>一个窗口，多个标签；每个人格各有名字、性格与记忆。</p></div>
-  </div>
-</div></section>
-
-<!-- PLUGINS -->
-<section id="plugins"><div class="wrap">
-  <div class="center">
-    <div class="eyebrow">Self-extending</div>
-    <h2><span class="grad">随需而生</span></h2>
-    <p class="lead">缺一项功能？它当场为你写出来 —— 无需等待排期，也无需懂编程。</p>
-  </div>
-  <div class="grid g4">
-    <div class="card"><div class="ico i1">1</div><h3>你提一句</h3><p>那些总在手工重复的事 —— 每日的练习、要记的账、要填的表。</p></div>
-    <div class="card"><div class="ico i2">2</div><h3>它写出来</h3><p>自带界面、可存数据的小工具，数分钟即成。</p></div>
-    <div class="card"><div class="ico i3">3</div><h3>即刻可用</h3><p>无需重启，直接在对话中打开。</p></div>
-    <div class="card"><div class="ico i4">4</div><h3>越改越顺手</h3><p>哪里不便，告诉它；增功能、调布局，直至契合你的习惯。</p></div>
-  </div>
-</div></section>
-
-<!-- CHANNELS + HUB -->
-<section id="reach" style="background:var(--bg2)"><div class="wrap center">
-  <div class="eyebrow">Anywhere</div>
-  <h2><span class="gradb">随处可达</span></h2>
-  <p class="lead">人不在电脑前，它依然在线：手机上发一句话，它便在电脑上开工，完成后循原路回复。</p>
-  <div class="grid g3" style="text-align:left">
-    <div class="card"><div class="ico i2">💬</div><h3>从聊天软件找它</h3><p>Telegram、飞书 / Lark、钉钉、企业微信、Discord、Slack，皆可直接与它对话。</p></div>
-    <div class="card"><div class="ico i3">🔔</div><h3>到点自醒</h3><p>提醒、定时任务、未竟之事，时候一到便自行醒来处理，无需你催促。</p></div>
-    <div class="card"><div class="ico i5">🤝</div><h3>与他人的 AI 往来</h3><p>经由 aihub，你的人格可与他人的人格互通消息、传递文件、交流做法。</p></div>
-  </div>
-</div></section>
-
-<!-- TECH (compressed) -->
-<section id="tech" class="theory"><div class="wrap center">
-  <div class="eyebrow">Under the hood</div>
-  <h2><span class="gradb">核心引擎</span></h2>
-  <p class="lead">五层之构，越往上越接近行为发生的那一刻；完整设计与源码均在 GitHub 公开。</p>
-  <svg id="stack" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,PingFang SC,sans-serif"></svg>
-  <div class="grid g2" style="text-align:left;max-width:860px;margin-left:auto;margin-right:auto">
-    <div class="card"><div class="ico i2">⚡</div><h3>事件驱动，常驻待命</h3><p>内部事件、聊天消息、本机端口皆可唤醒人格；脚本发出一个 POST，即可接入任何系统。</p></div>
-    <div class="card"><div class="ico i3">🔀</div><h3>与模型解耦</h3><p>Claude 订阅、官方 API、兼容端点、自建网关皆可接入，择优而用。</p></div>
-  </div>
-  <div class="cta" style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:44px">
-    <a class="btn ghost" href="https://github.com/fantasyxxj/aibutler">源码 · GitHub →</a>
-    <a class="btn ghost" href="../docs/theory/memory-graph.html">记忆系统原理（论文）→</a>
-    <a class="btn ghost" href="../docs/guide/developers.html">开发者文档 →</a>
   </div>
 </div></section>
 
