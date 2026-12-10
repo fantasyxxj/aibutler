@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <rect width="1200" height="630" fill="#f1ede4"/>
+  <g stroke="#6b6458" stroke-width="3" fill="none" opacity="0.5">
+    <line x1="120" y1="470" x2="1080" y2="470"/>
+  </g>
+  <g fill="#e6efe9" stroke="#8a9a8f" stroke-width="3" opacity="0.55">
+    <rect x="180" y="250" width="120" height="220" rx="18"/><rect x="185" y="232" width="110" height="22" rx="6" fill="#b9b1a2"/>
+    <rect x="340" y="270" width="110" height="200" rx="18"/><rect x="345" y="252" width="100" height="22" rx="6" fill="#b9b1a2"/>
+    <rect x="770" y="260" width="110" height="210" rx="18"/><rect x="775" y="242" width="100" height="22" rx="6" fill="#b9b1a2"/>
+    <rect x="920" y="280" width="110" height="190" rx="18"/><rect x="925" y="262" width="100" height="22" rx="6" fill="#b9b1a2"/>
+  </g>
+  <g>
+    <rect x="510" y="180" width="190" height="290" rx="26" fill="#e3eee6" stroke="#4f6b5c" stroke-width="5"/>
+    <rect x="518" y="158" width="174" height="30" rx="8" fill="#8d806c"/>
+    <path d="M560 430 C 520 380, 680 360, 640 310 C 600 260, 540 300, 570 250 C 590 220, 640 230, 630 205" fill="none" stroke="#3f4a3c" stroke-width="22" stroke-linecap="round"/>
+    <path d="M560 430 C 520 380, 680 360, 640 310 C 600 260, 540 300, 570 250 C 590 220, 640 230, 630 205" fill="none" stroke="#e8d27a" stroke-width="5" stroke-linecap="round"/>
+    <rect x="540" y="395" width="130" height="48" rx="4" fill="#fbf7ee" stroke="#8d806c" stroke-width="2"/>
+    <text x="605" y="425" font-family="Georgia, serif" font-size="20" text-anchor="middle" fill="#5a5246">1965</text>
+  </g>
+  <g transform="translate(740 150) rotate(-6)">
+    <rect width="230" height="96" fill="#fffdf6" stroke="#b9b1a2" stroke-width="2"/>
+    <text x="18" y="40" font-family="Georgia, serif" font-size="22" fill="#6b6458" font-style="italic">origin? 1972</text>
+    <line x1="18" y1="62" x2="200" y2="62" stroke="#cfc6b5" stroke-width="2"/>
+  </g>
+</svg>
