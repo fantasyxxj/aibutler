@@ -1,4 +1,4 @@
-// 官网「一张网，十二颗星」: 星盘(核心引擎 + 十二宫 + 真实记忆网) · 十二星卡片 · 引擎五层剖面。
+// 官网「星云十二宫」: 星盘(核心引擎 + 十二宫 + 真实记忆网) · 十二星卡片 · 引擎五层剖面。
 // 页面只需放 #astro / #stars / #stack 三个容器, 再引入 net-data.js(由 docs/pitch/gen_net_data.js 生成) 与本文件。
 (function () {
   const EN = document.documentElement.lang.startsWith('en');
