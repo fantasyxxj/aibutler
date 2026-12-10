@@ -179,8 +179,19 @@ footer li{list-style:none;margin:4px 0}
 .chat .u{align-self:flex-end;background:linear-gradient(90deg,var(--r),var(--m));color:#0b1022;font-weight:600}
 .chat .a{align-self:flex-start;background:#0f1630;border:1px solid var(--line);color:var(--ink)}
 .chat .rec{display:flex;gap:8px;flex-wrap:wrap}.chat .rec span{font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--ink2)}
-.tr{margin-top:44px}.tr .card{padding:20px 22px}.tr .card h3{margin:0 0 6px;font-size:16px}
-.shot-viz{max-width:1140px;margin:40px auto 0;border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 1px var(--line)}
+.lens{position:relative;max-width:540px;margin:0 auto}
+.lens .lbox{position:relative}.lens img{width:100%;aspect-ratio:1}
+.lens .ltag{position:absolute;left:8px;top:14px;font-size:12px;font-weight:700;letter-spacing:1px;color:var(--m);padding:4px 12px;border:1px solid rgba(56,211,232,.35);border-radius:999px;background:rgba(11,16,34,.7)}
+.lens .hist{position:absolute;right:-20px;top:2%;width:260px;background:rgba(22,31,61,.92);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.6;box-shadow:0 14px 34px rgba(0,0,0,.45)}
+.lens .hist b{display:block;font-size:12px;color:var(--m);letter-spacing:1px;margin-bottom:4px}
+.lens .hist div{color:var(--mute);padding-left:10px;border-left:2px solid var(--line);margin-top:8px}
+.lens .hist div.now{border-left-color:var(--m);color:var(--ink)}
+.lens .hist i{font-style:normal;color:var(--mute);font-size:11.5px;display:block}
+.lens .nl{position:absolute;font-size:12.5px;white-space:nowrap;padding:2px 9px;border-radius:999px;background:rgba(18,22,36,.92);color:var(--ink2);border:1px solid rgba(255,255,255,.08)}
+.lens .nl.l{transform:translate(calc(-100% - 5px),-50%)}.lens .nl.r{transform:translate(5px,-50%)}
+.lens .nl.c{transform:translate(-50%,7px);font-size:14px;font-weight:700;color:#fff;background:rgba(244,114,182,.18);border-color:rgba(244,114,182,.5)}
+.lens figcaption{margin-top:6px;font-size:13.5px;color:var(--mute);line-height:1.7;text-align:center}
+@media (max-width:960px){.lens .hist{right:0}}
 .sub2{font-size:clamp(22px,3vw,30px);font-weight:800;margin-top:90px}
 .ask-split .card h3{margin:0 0 4px;font-size:15.5px}
 @media (max-width:760px){.pain .r{grid-template-columns:1fr}.pain .to{display:none}}
@@ -199,7 +210,7 @@ footer li{list-style:none;margin:4px 0}
     <a class="btn pri" href="#download">Free download</a>
     <a class="btn ghost" href="#before-after">What memory changes →</a>
   </div>
-  <div class="astro-title"><div class="eyebrow">Memory Nebula</div><h2>Everything it remembers, <span class="gradb">in one web</span></h2><p>Each point of light is a memory; each line, a link between memories.</p></div>
+  <div class="astro-title"><div class="eyebrow">Memory Nebula</div><h2>Everything it remembers, <span class="gradb">in one nebula</span></h2><p>Each point of light is a memory; each line, a link between memories.</p></div>
   <div id="astro"></div>
   <div class="astro-legend" id="astro-legend"></div>
 </div></header>
@@ -243,23 +254,33 @@ footer li{list-style:none;margin:4px 0}
 </div></section>
 
 <!-- TRACE -->
-<section id="trace"><div class="wrap center">
-  <div class="eyebrow">Auditable &amp; traceable</div>
-  <h2>What it remembers,<span class="grad">it can account for</span></h2>
-  <p class="lead">Memory here isn’t a vague impression but a set of statements that can be judged true or false — each with a source, a history and a status.</p>
-  <div class="grid g4 tr" style="text-align:left">
-    <div class="card"><h3>It knows who set it</h3><p>What you taught and what shipped with it are labelled apart; when they disagree, yours wins.</p></div>
-    <div class="card"><h3>Every edit leaves a trace</h3><p>When, before and after — all kept on your computer.</p></div>
-    <div class="card"><h3>Overturned, not deleted</h3><p>An old conclusion is marked retired: no longer used, still findable.</p></div>
-    <div class="card"><h3>Uncertain is marked as such</h3><p>Unverified memories are flagged provisional, never passed off as settled.</p></div>
+<section id="trace"><div class="wrap">
+  <div class="split">
+    <div class="txt">
+      <div class="eyebrow">Auditable &amp; traceable</div>
+      <h2>What it remembers,<span class="grad">it can account for</span></h2>
+      <p class="lead">Memory here isn’t a vague impression but a set of statements that can be judged true or false — each with a source, a history and a status.</p>
+      <ul class="ck">
+        <li><b>It knows who set it</b>　What you taught and what shipped with it are labelled apart; when they disagree, yours wins.</li>
+        <li><b>Every edit leaves a trace</b>　When, before and after — all kept on your computer.</li>
+        <li><b>Overturned, not deleted</b>　An old conclusion is marked retired: no longer used, still findable.</li>
+        <li><b>Uncertain is marked as such</b>　Unverified memories are flagged provisional, never passed off as settled.</li>
+      </ul>
+    </div>
+    <figure class="lens">
+      <span class="ltag">Memory viewer</span>
+      <div class="lbox"><img src="../assets/showcase/memviz-lens.webp" alt="Memory viewer: the memory about Grandma and spicy food, with its links" loading="lazy">
+      <span class="nl c" style="left:50%;top:50%">Grandma: no spicy food</span><span class="nl l" style="left:37.8%;top:20.4%">Grandma’s birthday dinner</span><span class="nl l" style="left:20.4%;top:37.8%">Grandma needs soft food</span><span class="nl l" style="left:20.4%;top:62.2%">Dad: noodles only</span><span class="nl l" style="left:37.8%;top:79.6%">Mum: shellfish allergy</span><span class="nl r" style="left:62.2%;top:79.6%">Me: cutting fat</span><span class="nl r" style="left:79.6%;top:62.2%">Family dinner, Saturdays</span>
+      <div class="hist"><b>Edit history</b><div class="now"><i>Dec 10 20:00</i>Changed to: mild is fine, nothing hotter</div><div><i>Dec 10 19:59</i>Noted: Grandma can’t take spicy food</div></div></div>
+      <figcaption>A real persona’s memory web: at the centre, “Grandma can’t take spicy food”, linked to the family’s other eating habits. When you added “mild is fine”, it updated that same memory — the old wording stays in the history.</figcaption>
+    </figure>
   </div>
-  <div class="shot-viz"><img src="../assets/showcase/memviz-history.png" alt="Memory viewer: the edit history of the memory “Grandma can’t take spicy food”" loading="lazy"></div>
 </div></section>
 
 <!-- HOW: TWELVE STARS + ENGINE -->
 <section id="memory" class="theory"><div class="wrap center">
   <div class="eyebrow">How it works</div>
-  <h2>One web, <span class="gradb">twelve stars</span></h2>
+  <h2>The Nebula’s <span class="gradb">Twelve Houses</span></h2>
   <p class="lead">Twelve memory mechanisms of the human brain, each built as working engineering — what the brain has, it has; what the brain loses, it keeps.</p>
   <div id="stars"></div>
   <p class="lead" style="font-size:15px">A whole persona packs into a single file: carry it to a new computer, or give it to a friend (your keys and chat transcripts stay behind).</p>

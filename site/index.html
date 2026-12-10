@@ -179,8 +179,19 @@ footer li{list-style:none;margin:4px 0}
 .chat .u{align-self:flex-end;background:linear-gradient(90deg,var(--r),var(--m));color:#0b1022;font-weight:600}
 .chat .a{align-self:flex-start;background:#0f1630;border:1px solid var(--line);color:var(--ink)}
 .chat .rec{display:flex;gap:8px;flex-wrap:wrap}.chat .rec span{font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--ink2)}
-.tr{margin-top:44px}.tr .card{padding:20px 22px}.tr .card h3{margin:0 0 6px;font-size:16px}
-.shot-viz{max-width:1140px;margin:40px auto 0;border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 1px var(--line)}
+.lens{position:relative;max-width:540px;margin:0 auto}
+.lens .lbox{position:relative}.lens img{width:100%;aspect-ratio:1}
+.lens .ltag{position:absolute;left:8px;top:14px;font-size:12px;font-weight:700;letter-spacing:1px;color:var(--m);padding:4px 12px;border:1px solid rgba(56,211,232,.35);border-radius:999px;background:rgba(11,16,34,.7)}
+.lens .hist{position:absolute;right:-20px;top:2%;width:260px;background:rgba(22,31,61,.92);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.6;box-shadow:0 14px 34px rgba(0,0,0,.45)}
+.lens .hist b{display:block;font-size:12px;color:var(--m);letter-spacing:1px;margin-bottom:4px}
+.lens .hist div{color:var(--mute);padding-left:10px;border-left:2px solid var(--line);margin-top:8px}
+.lens .hist div.now{border-left-color:var(--m);color:var(--ink)}
+.lens .hist i{font-style:normal;color:var(--mute);font-size:11.5px;display:block}
+.lens .nl{position:absolute;font-size:12.5px;white-space:nowrap;padding:2px 9px;border-radius:999px;background:rgba(18,22,36,.92);color:var(--ink2);border:1px solid rgba(255,255,255,.08)}
+.lens .nl.l{transform:translate(calc(-100% - 5px),-50%)}.lens .nl.r{transform:translate(5px,-50%)}
+.lens .nl.c{transform:translate(-50%,7px);font-size:14px;font-weight:700;color:#fff;background:rgba(244,114,182,.18);border-color:rgba(244,114,182,.5)}
+.lens figcaption{margin-top:6px;font-size:13.5px;color:var(--mute);line-height:1.7;text-align:center}
+@media (max-width:960px){.lens .hist{right:0}}
 .sub2{font-size:clamp(22px,3vw,30px);font-weight:800;margin-top:90px}
 .ask-split .card h3{margin:0 0 4px;font-size:15.5px}
 @media (max-width:760px){.pain .r{grid-template-columns:1fr}.pain .to{display:none}}
@@ -199,7 +210,7 @@ footer li{list-style:none;margin:4px 0}
     <a class="btn pri" href="#download">免费下载</a>
     <a class="btn ghost" href="#before-after">有记忆之后，差在哪 →</a>
   </div>
-  <div class="astro-title"><div class="eyebrow">记忆星云 · Memory Nebula</div><h2>它记得的，<span class="gradb">都在这张网里</span></h2><p>每个光点是一条记忆，每根线是记忆之间的关联。</p></div>
+  <div class="astro-title"><div class="eyebrow">记忆星云 · Memory Nebula</div><h2>它记得的，<span class="gradb">都在这片星云里</span></h2><p>每个光点是一条记忆，每根线是记忆之间的关联。</p></div>
   <div id="astro"></div>
   <div class="astro-legend" id="astro-legend"></div>
 </div></header>
@@ -243,23 +254,33 @@ footer li{list-style:none;margin:4px 0}
 </div></section>
 
 <!-- TRACE -->
-<section id="trace"><div class="wrap center">
-  <div class="eyebrow">Auditable &amp; traceable</div>
-  <h2>它记得什么，<span class="grad">都有据可查</span></h2>
-  <p class="lead">记忆不是一团模糊的印象，而是一条条能判断对错的陈述 —— 每一条都有来处、有改动、有状态。</p>
-  <div class="grid g4 tr" style="text-align:left">
-    <div class="card"><h3>知道是谁定的</h3><p>你教的与出厂自带的分开标注，两者冲突时以你为准。</p></div>
-    <div class="card"><h3>每次修改都留痕</h3><p>何时改、改之前、改之后，都记在你电脑上。</p></div>
-    <div class="card"><h3>推翻了不删</h3><p>旧结论标为作废，不再用，但查得到。</p></div>
-    <div class="card"><h3>拿不准的单独标出</h3><p>没核实过的记为「暂定」，不冒充定论。</p></div>
+<section id="trace"><div class="wrap">
+  <div class="split">
+    <div class="txt">
+      <div class="eyebrow">Auditable &amp; traceable</div>
+      <h2>它记得什么，<br><span class="grad">都有据可查</span></h2>
+      <p class="lead">记忆不是一团模糊的印象，而是一条条能判断对错的陈述 —— 每一条都有来处、有改动、有状态。</p>
+      <ul class="ck">
+        <li><b>知道是谁定的</b>　你教的与出厂自带的分开标注，两者冲突时以你为准。</li>
+        <li><b>每次修改都留痕</b>　何时改、改之前、改之后，都记在你电脑上。</li>
+        <li><b>推翻了不删</b>　旧结论标为作废，不再用，但查得到。</li>
+        <li><b>拿不准的单独标出</b>　没核实过的记为「暂定」，不冒充定论。</li>
+      </ul>
+    </div>
+    <figure class="lens">
+      <span class="ltag">记忆可视化</span>
+      <div class="lbox"><img src="../assets/showcase/memviz-lens.webp" alt="记忆可视化：外婆不吃辣这条记忆与它的关联" loading="lazy">
+      <span class="nl c" style="left:50%;top:50%">外婆不吃辣</span><span class="nl l" style="left:37.8%;top:20.4%">外婆生日订粤菜馆</span><span class="nl l" style="left:20.4%;top:37.8%">外婆牙口不好</span><span class="nl l" style="left:20.4%;top:62.2%">爸爸只吃面食</span><span class="nl l" style="left:37.8%;top:79.6%">妈妈虾蟹过敏</span><span class="nl r" style="left:62.2%;top:79.6%">我在减脂</span><span class="nl r" style="left:79.6%;top:62.2%">每周六全家吃饭</span>
+      <div class="hist"><b>修改历史</b><div class="now"><i>12-10 20:00</i>改为：外婆能吃微辣，中辣以上不行</div><div><i>12-10 19:59</i>记下：外婆不吃辣，订餐避开辣的</div></div></div>
+      <figcaption>一个人格真实的记忆网：正中是「外婆不吃辣」，四周连着家里其他饮食习惯；你补充「微辣可以」后，它改的是同一条，旧说法留在修改历史里。</figcaption>
+    </figure>
   </div>
-  <div class="shot-viz"><img src="../assets/showcase/memviz-history.png" alt="记忆可视化：外婆不吃辣这条记忆的三次修改历史" loading="lazy"></div>
 </div></section>
 
 <!-- HOW: TWELVE STARS + ENGINE -->
 <section id="memory" class="theory"><div class="wrap center">
   <div class="eyebrow">How it works</div>
-  <h2>一张网，<span class="gradb">十二颗星</span></h2>
+  <h2>星云<span class="gradb">十二宫</span></h2>
   <p class="lead">人脑的十二种记忆机制，逐一落成工程实现 —— 人脑有的，它都有；人脑会丢的，它不丢。</p>
   <div id="stars"></div>
   <p class="lead" style="font-size:15px">整个人格可封装为一个文件：换一台电脑即可延续，也可赠予朋友（不含你的密钥与聊天原文）。</p>
