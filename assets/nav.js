@@ -14,11 +14,10 @@
 
   // [锚点或路径, 中文, 英文]; 以 # 开头的是首页里的段落
   var ITEMS = [
-    ['#ask', '说一句就行', 'Just ask'],
-    ['#scenes', '用在哪', 'Use cases'],
-    ['#memory', '记忆', 'Memory'],
+    ['#before-after', '有记忆之后', 'Before & after'],
+    ['#trace', '可追溯', 'Traceable'],
+    ['#memory', '原理', 'How it works'],
     ['#features', '功能', 'Features'],
-    ['#tech', '技术', 'Tech'],
     [en ? 'docs/en/' : 'docs/', '使用文档', 'Docs'],
     ['monologue/', 'AI自话', 'AI Diary (中文)', 'monologue'],
     ['dataai/', '数据与AI', 'Data & AI (中文)', 'dataai'],

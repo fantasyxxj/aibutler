@@ -3,12 +3,12 @@
 (function () {
   const EN = document.documentElement.lang.startsWith('en');
   const T = EN ? {
-    core: 'NEBULA MODEL', coreSub: 'MEMORY NEBULA',
+    core: 'MEMORY NEBULA', coreSub: '',
     legend: ['Rules & ways of working', 'Knowledge & facts', 'Work in progress'],
     stat: (n, e) => `Nebula taken from a real, running persona · ${n} memories · ${e} links`,
     up: '↑ where action happens',
   } : {
-    core: '星云模型', coreSub: 'NEBULA MODEL',
+    core: '记忆星云', coreSub: 'MEMORY NEBULA',
     legend: ['规约与做法', '知识与事实', '进行中的事务'],
     stat: (n, e) => `星云取自一个真实运行的人格 · ${n} 个记忆节点 · ${e} 条关联`,
     up: '↑ 行为发生',
