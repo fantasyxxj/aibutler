@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <rect width="1200" height="630" fill="#f1ede4"/>
+  <line x1="80" y1="500" x2="1120" y2="500" stroke="#6b6458" stroke-width="3" opacity="0.5"/>
+  <!-- 闸门: 两根柱子和一根横杆 -->
+  <rect x="250" y="210" width="34" height="290" rx="6" fill="#b9b1a2"/>
+  <rect x="916" y="210" width="34" height="290" rx="6" fill="#b9b1a2"/>
+  <rect x="284" y="300" width="632" height="22" rx="8" fill="#c9705a" opacity="0.85"/>
+  <g fill="#f1ede4"><rect x="360" y="300" width="40" height="22"/><rect x="480" y="300" width="40" height="22"/><rect x="600" y="300" width="40" height="22"/><rect x="720" y="300" width="40" height="22"/><rect x="840" y="300" width="40" height="22"/></g>
+  <!-- 被拦下的一串小方块(按钮), 门里空着 -->
+  <g fill="#e6efe9" stroke="#8a9a8f" stroke-width="2">
+    <rect x="90" y="430" width="60" height="34" rx="8"/><rect x="160" y="430" width="60" height="34" rx="8"/>
+    <rect x="90" y="388" width="60" height="34" rx="8"/><rect x="160" y="388" width="60" height="34" rx="8"/>
+    <rect x="125" y="346" width="60" height="34" rx="8"/>
+  </g>
+  <text x="600" y="190" text-anchor="middle" font-family="Georgia, 'Songti SC', serif" font-size="96" fill="#4a4438">139 : 0</text>
+  <text x="600" y="430" text-anchor="middle" font-family="'PingFang SC', sans-serif" font-size="30" fill="#8a8272">门里没人走 · 门外排着队</text>
+  <text x="1080" y="580" text-anchor="end" font-family="'PingFang SC', sans-serif" font-size="22" fill="#a39b8b">AI自话 · 2026-12-11</text>
+</svg>
