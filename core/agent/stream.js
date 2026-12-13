@@ -6,7 +6,7 @@ const { CLAUDE_BIN, HAS_EXTERNAL_TEXT, nowStamp, loadSdk, resolveSdkKind, makeMs
 const imageFit = require('../image-fit');
 const apiFailDump = require('./api-fail-dump');
 const { takeDayOpener } = require('./day-opener');
-const { buildEnv, modelForAccess } = require('./env');
+const { buildEnv, modelForAccess, chatgptModel } = require('./env');
 const crypto = require('crypto');
 const turnMute = require('./turn-mute');
 const { cfg } = require('../host');
@@ -88,7 +88,7 @@ class StreamMixin {
     this._queue = makeMsgQueue();
     // _deltaText 一并清: 认证失效判据靠它区分"模型逐字说的"和"CLI 整块塞的"。
     // 上一轮没走到 result 就断流的话它会留值, 残留会让下一轮的真 401 漏判。
-    this._cur = ''; this._deltaText = '';
+    this._cur = ''; this._deltaText = ''; this._keptSegs = [];
     this._ac = new AbortController();
     // v3 改造 (2026-07-13): 停用 SDK resume — butler 重启后**不再**续接旧 session,
     // 一律新建空白 session. 老策略靠 resume:sessionId 让 SDK 从 jsonl 全量塞回历史,
@@ -97,13 +97,14 @@ class StreamMixin {
     // 模型端"续线程"改靠 systemPrompt (persona.md + MEMORY.md 索引) + memory_hot/query 工具.
     // 注: doCompact 仍需 resume 旧 session (那次是刻意 resume 生成摘要), 不受此改动影响.
     const model = this.preferredModel;       // 模型只由人格自己定, 接入方式不参与
-    const wire = modelForAccess(model, this.accessMode === 'api', this.gateway, this.credentialId, kind);   // 同一型号, 只是协议前缀跟凭据
+    const chat = this.accessMode === 'chatgpt';   // ChatGPT 订阅: 型号带 chatgpt/ 前缀, 不碰凭据仓库和网关
+    const wire = chat ? chatgptModel(model) : modelForAccess(model, this.accessMode === 'api', this.gateway, this.credentialId, kind);   // 同一型号, 只是协议前缀跟凭据
     const options = {
       resume: undefined,   // v3: 恒空. sessionId 只用于 doCompact 那次刻意续接.
       cwd: this.homeDir,
       pathToClaudeCodeExecutable: CLAUDE_BIN, // 捆绑/解析后的 claude, 免 PATH 依赖
       abortController: this._ac,             // teardown 拆不动时的硬中止句柄
-      env: buildEnv(wire, this.accessMode === 'api', this.gateway, this.credentialId),   // 恒传: 订阅模式靠它显式清掉外部 ANTHROPIC_* 防劫持
+      env: buildEnv(wire, this.accessMode === 'api', chat ? null : this.gateway, this.credentialId),   // 恒传: 订阅模式靠它显式清掉外部 ANTHROPIC_* 防劫持
       ...(wire ? { model: wire } : {}),           // 空=跟随 Claude Code 默认
       ...(kind === SDK_BUTLER && this.thinking ? { thinking: this.thinking } : {}),   // 人格的思考开关, 只 Butler 引擎认
       permissionMode: 'bypassPermissions',
@@ -144,6 +145,8 @@ class StreamMixin {
     if (kind === SDK_BUTLER) options.imageFit = this._imageFitHook();
     // Butler 引擎: 请求出错时把发出去的完整请求存到 logs/diag(见 api-fail-dump.js)
     if (kind === SDK_BUTLER) options.onRequestFailure = apiFailDump.sinkFor(this.name, options.model || this.preferredModel);
+    // ChatGPT 订阅: 登录且给了额度权限才递 token 口子(每次请求现取, 续期归 chatgpt-auth 单飞); 没登录就不给, 引擎当场报「没登录」挂横幅
+    if (kind === SDK_BUTLER && chat) { const ca = require('../chatgpt-auth').instance(); if (ca.usable()) options.chatgptToken = ca.tokenSource(); }
     const q = query({ prompt: this._queue, options });
     this._q = q;
     // _consumerDone 平时没人 await(只有 teardown 会), 所以子进程自己死掉时 _consume 抛出的错

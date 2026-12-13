@@ -72,7 +72,7 @@ contextBridge.exposeInMainWorld('butler', {
   getToolRows: () => ipcRenderer.invoke('get-tool-rows'),                     // 对话里显不显示工具调用条 { on }(默认关)
   setToolRows: (on) => ipcRenderer.invoke('set-tool-rows', { on }),           // 开关它 → 所有窗口收 tool-rows-changed
   onToolRowsChanged: (cb) => ipcRenderer.on('tool-rows-changed', (_e, d) => cb(d)),
-  getSettings: () => ipcRenderer.invoke('get-settings'),                      // 用户设置 { proxy:{enabled,url,no_proxy}, _file }
+  getSettings: () => ipcRenderer.invoke('get-settings'),                      // 用户设置 { proxy:{mode:'off'|'system'|'manual',enabled,url,no_proxy}, _file, _proxy:此刻生效的代理(含读到的系统代理) }
   setSettings: (patch) => ipcRenderer.invoke('set-settings', patch),          // 存盘 + 立即应用代理
   testProxy: (patch) => ipcRenderer.invoke('test-proxy', patch),              // 用待验证的配置试连 → { ok, detail }
   // 凭据仓库(多条)。key 真值一律不回传, 只给 keyState: none/ok/stale
@@ -90,6 +90,13 @@ contextBridge.exposeInMainWorld('butler', {
   ccSdkDisable: (opts) => ipcRenderer.invoke('cc-sdk-disable', opts),        // 关闭订阅 { deleteFiles } · 删文件要用户在第二个框里确认
   ccSdkRelaunch: () => ipcRenderer.invoke('cc-sdk-relaunch'),                  // 装好 / 移除后重启 app
   onCcSdkProgress: (cb) => ipcRenderer.on('cc-sdk-progress', (_e, p) => cb(p)), // { step: sdk|bin|extract, pct }
+  // ChatGPT 订阅(Sign in with ChatGPT, personal/chatgpt-ipc.js): 登录 / 退出 / 状态; 状态一变推 chatgpt-changed
+  chatgptStatus: () => ipcRenderer.invoke('chatgpt-status'),                   // { signedIn, email, planEnabled, needsLogin, reason, loggingIn, showWelcome, keychain }
+  chatgptLogin: () => ipcRenderer.invoke('chatgpt-login'),                     // 开系统浏览器等授权 → { ok, email?, planEnabled?, error? } · 十分钟超时
+  chatgptLogout: () => ipcRenderer.invoke('chatgpt-logout'),                   // { ok, revoked } · revoked=false = 远端吊销没确认
+  chatgptAckWelcome: () => ipcRenderer.invoke('chatgpt-ack-welcome'),
+  chatgptUsage: () => ipcRenderer.invoke('chatgpt-usage'),                     // 系统浏览器开 ChatGPT 设置(用量)
+  onChatgptChanged: (cb) => ipcRenderer.on('chatgpt-changed', (_e, s) => cb(s)),
   // 订阅长效 token(claude setup-token 产出): 存了就绕开 keychain 那条会偶发断裂的续期链, 根治周期性 401
   subTokenState: () => ipcRenderer.invoke('sub-token-state'),                 // → { state: none|ok|stale, keychain }
   saveSubToken: (token) => ipcRenderer.invoke('save-sub-token', { token }),   // 串=换 / null=删 / ''=不动 · 换完要重起人格才生效

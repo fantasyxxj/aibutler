@@ -109,7 +109,8 @@ const t = (name, ok, extra = '') => { if (ok) { pass++; console.log(`  ✅ ${nam
   const all = await call('plugin_find', {});
   t('列全部时不给完整用法, 只指路', !all.includes('How to use') && all.includes("plugin_find(keyword='say-test')"));
   t('按包的 keywords 也找得到', (await call('plugin_find', { keyword: 'pronunciation' })).includes('How to use say-test'));
-  t('没写说明的包照旧只列标题', /say-test2　跟读二　\[single-page\]\n|say-test2　跟读二　\[single-page\]$/.test(all));
+  // 每个界面包都标上「等不等结果」(包的 await_result 声明, 作者 12-11); 没声明 = 不回传
+  t('没写说明的包照旧只列标题 + 声明标记', /say-test2　跟读二　\[single-page\]　\[no report: opening it is the whole job\](\n|$)/.test(all), all.split('\n').find((l) => l.includes('say-test2')));
   uiPackages.reset();
 
   console.log(`\n结果: ${pass} pass, ${fail} fail`);

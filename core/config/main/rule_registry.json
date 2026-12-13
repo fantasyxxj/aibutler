@@ -14,7 +14,7 @@
     { "id": "redline_output", "kind": "output", "port": "output", "strength": 3, "check": "core/agent/output-rules.js#redlineOutput", "text": "main/redline_output" },
     { "id": "lost_toolcall", "kind": "output", "port": "output", "strength": 3, "check": "core/agent/output-rules.js#lostToolcall", "text": "main/lost_toolcall_retry" },
 
-    { "id": "widget_format", "kind": "output", "port": "host", "strength": 3, "check": "core/widget-gate.js(宿主 personal/widget-gate-host.js · industry/app/form-gate.js)", "text": "main/widget_buttons_retry",
+    { "id": "widget_format", "kind": "output", "port": "host", "strength": 3, "check": "core/widget-gate.js(宿主 personal/widget-gate-host.js · industry/app/form-gate.js)", "text": "main/widget_retry",
       "vars": {
         "_note": "各版渲染器画得出的控件种类与取值写法, 必须和该版 renderer/md.js 里那条 {{kind:spec}} 正则逐字一致(personal/test-rule-registry.js 对照)。",
         "personal": { "kinds": ["cmd", "in", "sel", "btn", "ui", "pin", "mark", "picks", "pick"], "spec": "[^}\\n]*", "renderer": "personal/renderer/md.js" },

@@ -597,3 +597,4 @@ body:not(.show-tools) .msg.tool { display: none; }   /* 设置里打开「对话
 .seg button + button { border-left: 1px solid var(--btn-line); }
 .seg button:hover { background: var(--btn-hi); }
 .seg button.on { background: var(--brand); color: #fff; }
+.board-tag { font-size: 11px; color: var(--muted); align-self: center; padding: 0 4px; }

@@ -193,15 +193,17 @@ console.log('\n[7] 配色体检必须真接在装载链上 —— 只定义不�
   const d = mkData();
   packages.ensureLocalDir(d);
   const mk = (id, css) => fs.writeFileSync(localFile(d, id + '.json'),
-    JSON.stringify({ type: 'ui', id, version: '1.0.0', title: id, css, html: '<div>x</div>', js: '' }));
+    JSON.stringify({ type: 'ui', id, version: '1.0.0', title: id, ...(id === 'undeclared' ? {} : { await_result: false }), css, html: '<div>x</div>', js: '' }));
 
   mk('dirty', '.wrap{background:#fafafc;color:#d0d0d8} .btn{background:#4CAF50;color:#fff}');
   mk('clean', '.wrap{background:var(--panel);color:var(--text)}');
   mk('unpaired', '.only-bg{background:var(--panel)}');
+  mk('undeclared', '.wrap{background:var(--panel);color:var(--text)}');   // 配色干净但没声明 await_result
 
   const got = packages.loadAll({ dataDir: d }).accepted.filter((x) => x.local);
   const byId = Object.fromEntries(got.map((x) => [x.id, x]));
-  ok(got.length === 3, `三份都装上了(装得上但有毛病不该被拒收) — 实得 ${got.length}`);
+  ok(got.length === 4, `四份都装上了(装得上但有毛病不该被拒收) — 实得 ${got.length}`);
+  ok(byId.undeclared.lint.length === 1 && /await_result/.test(byId.undeclared.lint[0]), '没声明 await_result 的 ui 包 → 写完就提醒一句(只看字段写没写, 作者 12-11)');
   ok(Array.isArray(byId.clean && byId.clean.lint), 'loadLocal 给每份都挂了 lint 字段(不是只给脏的)');
   ok(byId.clean.lint.length === 0, '全用 var(--token) 的 → 零投诉');
   const dirtyMsg = (byId.dirty.lint || []).join(' ');

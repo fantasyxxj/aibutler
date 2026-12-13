@@ -72,6 +72,13 @@ function modelForAccess(model, useApi, gateway, credentialId, sdkKind) {
   return mt.personaModel('compat', model);
 }
 
+// ChatGPT 订阅的人格: 型号一律带 chatgpt/ 前缀交给引擎(下拉里现拉的本来就带; 手填裸名或别家前缀的也换成它)
+function chatgptModel(model) {
+  if (!model) return model;
+  const m = String(model);
+  return m.startsWith('chatgpt/') ? m : `chatgpt/${m.replace(/^(deepseek|openai|compat|anthropic)\//, '')}`;
+}
+
 // OpenAI 兼容口的地址要带版本段(…/v1)。网关多半只给根地址(Anthropic 口由 SDK 自己拼 /v1/messages),
 // 路径里一个 vN 段都没有时补 /v1; 厂家地址本来就带(/api/v3 · /compatible-mode/v1 · /v1beta/openai)不动。
 function openaiCompatBase(base) {
@@ -261,6 +268,8 @@ function classifySdkError(sdkErr, mode, status) {
   if (!kind) return null;
   // 走 key 的人格认证失败 = key 不对, 不是登录过期: 给它「重新登录」是指错路
   if (kind === 'oauth_expired' && mode === 'api') kind = 'key_bad';
+  // ChatGPT 订阅认证失败 = 去系统设置重新登录 ChatGPT, 不是 Claude 那套重登(那个按钮修不了它)
+  if (mode === 'chatgpt' && (kind === 'oauth_expired' || kind === 'key_bad' || kind === 'org_forbidden')) kind = 'chatgpt_auth';
   return { kind, retryable: RETRYABLE_KINDS.has(kind), mode: mode || 'subscription', source: 'sdk' };
 }
 
@@ -270,15 +279,16 @@ function classifyAccessError(s, mode) {
   const t = String(s || '').trim();
   if (!t) return null;
   const head = t.slice(0, 500);
-  for (const [kind, sig] of ACCESS_ERR_KINDS) {
+  for (const [k, sig] of ACCESS_ERR_KINDS) {
     if (!sig.test(head)) continue;
+    const kind = mode === 'chatgpt' && (k === 'oauth_expired' || k === 'key_bad' || k === 'org_forbidden') ? 'chatgpt_auth' : k;
     return { kind, retryable: RETRYABLE_KINDS.has(kind), mode: mode || 'subscription' };
   }
   return null;
 }
 
 module.exports = {
-  GATEWAY_MODEL_KEYS, GATEWAY_ENV_KEYS, accessConfig, pickCredential, buildEnv, applyAccessEnv, modelForAccess, openaiCompatBase,
+  GATEWAY_MODEL_KEYS, GATEWAY_ENV_KEYS, accessConfig, pickCredential, buildEnv, applyAccessEnv, modelForAccess, openaiCompatBase, chatgptModel,
   ACCESS_ERR_KINDS, classifyAccessError, SDK_ERR_KIND, classifySdkError,
   SUBSCRIPTION_TOKEN_ENV, SUBSCRIPTION_TOKEN_KEY, subscriptionToken, dropSubscriptionToken,
 };

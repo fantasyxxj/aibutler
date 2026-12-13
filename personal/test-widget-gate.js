@@ -90,9 +90,9 @@ ok('a line of nothing but backticked buttons was meant to be tapped: unwrapped o
   assert.strictEqual(b.submitted.length + b.lessons.length, 0, 'no rewrite, no ask for buttons');
 });
 
-ok('a template variable named in the text is not a control', () => {
+ok('a template variable named in backticks is not a control (a bare one is: {{…}} is reserved, 作者 12-11)', () => {
   const b = fakeButler(), g = host.attach(b, render);
-  const t = '末尾加一行「Reply in {{langName}}」。\n{{btn:好}}';
+  const t = '末尾加一行「Reply in `{{langName}}`」。\n{{btn:好}}';
   assert.strictEqual(stream(g, [t]), t);
   g.settle(t, { screen: true });
   assert.strictEqual(b.submitted.length + b.lessons.length, 0);
@@ -143,13 +143,47 @@ ok('personal markers may not carry a `}` inside (md.js:333) — that one is malf
   assert.strictEqual(stream(g, ['{{btn:a}b}}']), '');
 });
 
-ok('a question with nothing to tap on this screen asks for the buttons; not on other channels', () => {
+ok('{{…}} is reserved for controls: a whole sentence in braces is broken, the same in backticks is talk (作者 12-11)', () => {
+  const gate = require('../core/widget-gate'), kinds = ['in', 'sel', 'pick', 'picks', 'btn', 'cmd'];
+  const bad = gate.check('桌面上有 4 个文件。 {{4 个就按实数说，够了}} {{要连隐藏项一起看}}', { kinds });
+  assert.strictEqual(bad[0] && bad[0].code, 'malformed');
+  assert.deepStrictEqual(gate.check('模板里写 `{{name}}` 就会被替换。', { kinds }), []);
+  assert.deepStrictEqual(gate.check('好的 {{btn:再查一批}} {{btn:就这些}}', { kinds }), []);
+});
+
+ok('a bare {{…}} with no colon is held while streaming and sent back at the end (1.2.8 dev: {{接着查别的}} reached the screen)', () => {
+  const b = fakeButler(), g = host.attach(b, render);
+  const shown = stream(g, ['三项都查完了。\n\n', '{{接着查别的}} {{把 .log 清一清}}']);
+  assert.ok(!shown.includes('{{'), shown);
+  g.settle('三项都查完了。\n\n{{接着查别的}} {{把 .log 清一清}}', { screen: true });
+  assert.strictEqual(b.submitted.length, 1);
+  assert.strictEqual(stream(host.attach(fakeButler(), render), ['模板里写 `{{name}}` 就会被替换。']), '模板里写 `{{name}}` 就会被替换。');
+});
+
+ok('the rewrite request spells out the right form: a bare {{text}} is shown as {{btn:text}} (作者 12-11)', () => {
+  const b = fakeButler(), g = host.attach(b, (k, v) => v.problems);
+  stream(g, ['好了。\n\n{{接着查别的}} {{就这些}}']);
+  g.settle('好了。\n\n{{接着查别的}} {{就这些}}', { screen: true });
+  const ask = b.submitted[0] && b.submitted[0].text;
+  assert.ok(/\{\{btn:text\}\}/.test(ask) && ask.includes('`{{btn:接着查别的}} {{btn:就这些}}`'), ask);
+  assert.ok(!/Controls section/.test(ask), ask);
+});
+
+ok('raw HTML and wrong parameters are told the shapes to write (作者 12-11: a rejection gives the right form)', () => {
+  for (const bad of ['选一个：\n<button>好</button>', '选一个：\n{{sel:city|{"a":1}}}\n{{btn:好}}']) {
+    const b = fakeButler(), g = host.attach(b, (k, v) => v.problems);
+    stream(g, [bad]);
+    g.settle(bad, { screen: true });
+    const ask = (b.submitted[0] && b.submitted[0].text) || '';
+    assert.ok(ask.includes('{{btn:text}}') && ask.includes('{{sel:key|A,B,C}}'), `${bad} → ${ask}`);
+  }
+});
+
+ok('a reply with nothing to tap is left alone — whether to give buttons is the assistant\'s call (作者 12-11: 139 asks in 11 days, none for a question)', () => {
   const b = fakeButler(), g = host.attach(b, render);
   g.settle('要我现在改吗？', { screen: true });
-  assert.ok(b.submitted[0].text.startsWith('main/widget_buttons_retry::'));
-  const c = fakeButler(), h = host.attach(c, render);
-  h.settle('要我现在改吗？', { screen: false });
-  assert.strictEqual(c.submitted.length, 0);
+  g.settle('这次结果已经更新进记忆。', { screen: true });
+  assert.strictEqual(b.submitted.length, 0);
 });
 
 ok('the rewrite turn itself is never sent back again', () => {

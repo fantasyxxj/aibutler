@@ -3,7 +3,7 @@
   "__format": "v2 · 命题化。一条 item = 一个可判真假的命题, 不是一篇文章。字段: slug(人读别名) / title / claim(🔴 核心, 不读正文就知道这是什么) / keywords(空格分隔, 补回数字主键抹掉的检索信号) / body(可选冷正文, 只有照着做需要细节时才给) / importance(high|med|low) / scope(规则适用范围) / edges(带类型的关系: relates|refines|supports|part_of) / redline(可选) / seed_use_count(1~4, 冷启动排序初值) / pinned(可选 {reason}, 极少数) / translations(可选 {lang: {title, claim, keywords}}, lang ∈ ja|en|zh-TW —— 简体是源语言不重复存) / body_i18n(可选 {lang: body})。🔴 译文挂在同一条 item 上而不是另起 slug: 边和热度都挂数字主键, 裂开会让日文人格 touch 了中文那份不涨热度。检索时各语言变体各打一遍分取最高, 所以不必判断查询语言; 语言只在显示那一刻才选一份, 选错也只是显示成另一种语言而不是查不到。。🔴 pinned 是常驻层(每个会话整份注入), 出厂包一般不带 —— 该常驻的是人格干活之后自己定下的规矩。seed_use_count 上限刻意压到 4: 出厂估计不该压住人格自己积累的真实频次。",
   "__excluded": "刻意没进包的三类: ①工具目录(memory_* 各是什么) —— MCP 工具描述本身就是唯一真源, 抄一份进记忆就是第二份副本 ②程序已硬控的(pinned 配额 30 · MEMORY.md 8KB 封顶 · 查重挡门阈值) —— 引擎已经在挡, 再教一遍就是双副本 ③纯摘要式父条 —— 判不了真假, 正是命题化要治的病。",
   "bundle_id": "leaf_core",
-  "version": "1.3.46",
+  "version": "1.3.50",
   "items": [
     {
       "slug": "feedback_sink_criterion_is_novelty_not_importance",
@@ -7236,8 +7236,8 @@
       "type": "reference",
       "importance": "med",
       "title": "工具 plugin_open —— 把某个界面开给对方看",
-      "claim": "拿到 plugin_find 给的 id 之后, 用 plugin_open(id, pin?) 把那个界面摆到用户眼前: id 必填且必须是查来的; pin 选填, true 钉在常驻板上、false 跟着对话走, 不填就按这个插件自己的默认来。照回执做: 回执说界面已经画出来了, 那段 `{{…}}` 一个字都不要抄进回复; 回执给你一行让你照抄, 就原样抄进回复, 一个字都不改。",
-      "keywords": "plugin_open 工具 用法 参数 细则 怎么用 坑 插件 打开 摆出来 钉住 常驻板 pin",
+      "claim": "拿到 plugin_find 给的 id 后, 用 plugin_open(id, pin?) 把界面摆到用户眼前(pin: true 钉常驻板 · false 跟着对话 · 不填按插件默认), 照回执做: 说已画出就一个 `{{…}}` 都不抄, 给一行就原样抄。面板就是这轮回复: 一句话带过, 不放按钮; 插件声明会回传结果的, 等结果作为消息送回再接着办, 不回传的打开就完。",
+      "keywords": "plugin_open 工具 用法 参数 细则 怎么用 坑 插件 打开 摆出来 钉住 常驻板 pin 打开插件后按钮 填好了 重复按钮 面板按钮 回传 等结果",
       "body": "## 🔴 拿到回执之后只做一件事: 什么都别抄\n\n回执里那段 `{{ui:counter}}` 是**给你看的, 不是给你抄的**。把它抄进回复, 用户面前就会多出一模一样的第二个界面。\n\n正确的反应是: 用一句话告诉用户「开好了」, 或者干脆什么都不说 —— 他已经看见了。\n\n## 两种例外情况\n\n**回执说「先跑 plugin_find」**:\n\n```\n⚠️ No plugin with id \"xxx\" is installed · run plugin_find first\n```\n\n说明这个 id 是编的不是查来的。去 `plugin_find` 查一次, 照结果里的 id 抄。\n\n**回执让你照抄那一行**: 有的场合系统画不了, 这时回执会明确说「把下面这行原样抄进回复」。那种情况才抄, 而且**一个字都不能改** —— 改一个字按钮就变成一段死文字。分辨方法很简单: 回执里写着 `✅ ... rendered` 就别抄, 写着 `Copy the following line exactly` 才抄。\n",
       "edges": [
         {
@@ -7252,17 +7252,17 @@
       "translations": {
         "ja": {
           "title": "ツール plugin_open —— ある画面を相手に見せる",
-          "claim": "plugin_find から渡された id を取得したら、plugin_open(id, pin?) を使ってその画面をユーザーの目の前に表示する: id は必須で、検索で取得したものでなければならない; pin は任意で、true なら常駐ボードに固定し、false なら会話に追従し、省略時はそのプラグイン固有のデフォルトに従う。レシートに従う: 画面はもう描画済みと書かれていれば `{{…}}` の部分は一文字も返信に写さない; 写す一行を渡されたら、それを一字も変えずにそのまま返信に入れる。",
+          "claim": "plugin_find で得た id を plugin_open(id, pin?) に渡して画面をユーザーの前に出す(pin: true で常駐ボード・false で会話に追従・省略でプラグイン既定)。レシートに従う: 描画済みなら `{{…}}` は写さず、写す一行を渡されたらそのまま入れる。画面がこのターンの返信: 一言添えるだけでボタンは置かない; 結果を返すと宣言したプラグインは結果がメッセージで届くのを待って続け、返さないものは開いて終わり。",
           "keywords": "plugin_open plugin_find ツール 使い方 パラメータ 詳細 使用方法 注意点 プラグイン 開く 表示 固定 常駐ボード pin"
         },
         "en": {
           "title": "Tool plugin_open — show a UI to the user",
-          "claim": "Once you have the id returned by plugin_find, use plugin_open(id, pin?) to put that UI in front of the user: id is required and must be obtained from the lookup; pin is optional—true pins it to the persistent board, false makes it follow the conversation, and if omitted it uses the plugin’s own default. Do what the receipt says: if it says the UI is already drawn, do not copy a single character of the `{{…}}` segment into your reply; if it hands you one line to copy, put that line into your reply exactly, unchanged.",
+          "claim": "With the id from plugin_find, call plugin_open(id, pin?) to put the UI in front of the user (pin: true = persistent board, false = follows the chat, omitted = plugin default). Follow the receipt: if it says the UI is drawn, copy no `{{…}}`; if it hands you a line, copy it unchanged. The panel is this turn's reply: one short sentence, no buttons. If the plugin declares it reports back, wait for the result to arrive as a message and carry on; if not, opening it is the whole job.",
           "keywords": "plugin_open plugin_find tool usage how to use parameters details specifics gotchas plugin open display show put on screen pin pinned persistent board"
         },
         "zh-TW": {
           "title": "工具 plugin_open —— 把某個介面開給對方看",
-          "claim": "拿到 plugin_find 給的 id 之後，使用 plugin_open(id, pin?) 把那個介面顯示在使用者眼前：id 必填，且必須是查到的；pin 選填，true 固定在常駐面板上、false 跟著對話走，不填就依照這個外掛自己的預設值。照回執做：回執說介面已經畫出來了，那段 `{{…}}` 一個字都不要抄進回覆；回執給你一行讓你照抄，就原樣抄進回覆，一個字都不改。",
+          "claim": "拿到 plugin_find 給的 id 後, 用 plugin_open(id, pin?) 把介面擺到使用者眼前(pin: true 固定在常駐面板 · false 跟著對話 · 不填依外掛預設), 照回執做: 說已畫出就一個 `{{…}}` 都不抄, 給一行就原樣抄。面板就是這輪回覆: 一句話帶過, 不放按鈕; 外掛宣告會回傳結果的, 等結果作為訊息送回再接著辦, 不回傳的打開就完。",
           "keywords": "plugin_open plugin_find 工具 用法 參數 細節 怎麼用 使用方法 注意事項 外掛 開啟 顯示 擺出來 固定 常駐面板 pin"
         }
       },
@@ -7270,6 +7270,48 @@
         "ja": "## 🔴 実行結果を受け取った後にすることは1つだけ: 何も写さない\n\n実行結果内の `{{ui:counter}}` は**あなたが見るためのもので、写すためのものではない**。それを返信に写すと、ユーザーの前にまったく同じ2つ目の画面が表示される。\n\n正しい反応は、「開きました」と一言ユーザーに伝えるか、または何も言わないこと —— ユーザーはすでに見えている。\n\n## 2つの例外\n\n**実行結果に「先に plugin_find を実行」と書かれている場合**:\n\n```\n⚠️ No plugin with id \"xxx\" is installed · run plugin_find first\n```\n\nこれは、その id が作られたもので検索で取得したものではないという意味。`plugin_find` で一度検索し、結果にある id を写す。\n\n**実行結果でその行をそのまま写すよう指示された場合**: システムが画面を描画できない場面では、実行結果に「以下の行を返信にそのまま写す」と明確に書かれる。その場合に限って写し、しかも**一文字も変更してはならない** —— 一文字変更するだけで、ボタンが反応しないただの文字列になってしまう。見分け方は簡単: 実行結果に `✅ ... rendered` と書かれていれば写さず、`Copy the following line exactly` と書かれている場合だけ写す。\n",
         "en": "## 🔴 After receiving the receipt, do only one thing: copy nothing\n\nThe `{{ui:counter}}` segment in the receipt is **for you to look at, not to copy**. Copying it into your reply will cause an identical second UI panel to appear in front of the user.\n\nThe correct response is to tell the user “It’s ready” in one sentence, or say nothing at all — they have already seen it.\n\n## Two exceptions\n\n**If the receipt says “run plugin_find first”**:\n\n```\n⚠️ No plugin with id \"xxx\" is installed · run plugin_find first\n```\n\nThis means the id is made up, not obtained from the lookup. Search with `plugin_find` once and copy the id from the result.\n\n**If the receipt tells you to copy that line exactly**: In some situations the system cannot render the UI, so the receipt will explicitly say “copy the following line exactly into the reply.” Only then copy it, and **do not change a single character** — changing one character turns the button into a block of inert text. The way to distinguish them is simple: if the receipt says `✅ ... rendered`, do not copy it; copy only when it says `Copy the following line exactly`.\n",
         "zh-TW": "## 🔴 拿到回執之後只做一件事：什麼都不要抄\n\n回執裡的那段 `{{ui:counter}}` 是**給你看的，不是給你抄的**。把它抄進回覆，使用者面前就會多出一個一模一樣的第二個介面。\n\n正確的反應是：用一句話告訴使用者「開好了」，或者乾脆什麼都不說 —— 他已經看見了。\n\n## 兩種例外情況\n\n**回執說「先執行 plugin_find」**：\n\n```\n⚠️ No plugin with id \"xxx\" is installed · run plugin_find first\n```\n\n這表示這個 id 是編的，不是查來的。用 `plugin_find` 查一次，照結果裡的 id 抄。\n\n**回執要你照抄那一行**：有些情況系統無法繪製介面，這時回執會明確寫著「把下面這一行原樣抄進回覆」。只有這種情況才抄，而且**一個字都不能改** —— 改一個字，按鈕就會變成一段沒有作用的文字。分辨方法很簡單：回執裡寫著 `✅ ... rendered` 就不要抄，寫著 `Copy the following line exactly` 才抄。\n"
+      }
+    },
+    {
+      "slug": "reference_plugin_await_result_declaration",
+      "seed_use_count": 1,
+      "type": "reference",
+      "importance": "med",
+      "title": "插件声明 await_result —— 助手等不等这个面板的结果",
+      "claim": "插件包顶层写 `await_result: true` 表示用户在面板里做完会把结果送回助手(plugin_find 标 reports back), 写 false(或不写)表示打开就完、不回传(标 no report)。会回传的: 打开后一句话、不放按钮, 结果作为消息来了再接着办; 用户没交就从常驻板撤下时会收到「撤下了X, 没有交结果」, 要紧就问一句, 否则放下。自己写插件时, 要拿到用户的结果就写 `await_result: true`, 并做一个 `message` 原语的按钮把结果交回来。",
+      "keywords": "插件 声明 await_result 回传 交结果 等结果 不回传 打开就完 撤下 没有交结果 关了面板 写插件 做插件 记下来 reports back no report plugin_open plugin_find",
+      "body": "",
+      "edges": [
+        {
+          "rel": "refines",
+          "to": "reference_tool_plugin_open"
+        },
+        {
+          "rel": "relates",
+          "to": "reference_plugin_button_wakes_ai_by_default"
+        }
+      ],
+      "translations": {
+        "ja": {
+          "title": "プラグイン宣言 await_result —— アシスタントがこの画面の結果を待つか",
+          "claim": "プラグイン包の最上位に `await_result: true` と書くと、ユーザーが画面で終えた結果がアシスタントに返る(plugin_find に reports back と出る)。false(または未記入)なら開いて終わり、何も返らない(no report)。返すもの: 開いたら一言だけでボタンは置かず、結果がメッセージで届いたら続ける; 結果を送らずに常駐ボードから外されると「Xを結果を送らずに外しました」が届く、大事なら一度聞き、そうでなければ流す。自分で作る時、ユーザーの結果が要るなら `await_result: true` を書き、`message` プリミティブのボタンで結果を返す。",
+          "keywords": "プラグイン 宣言 await_result 結果を返す 結果待ち 返さない 開いて終わり 外す 結果を送らず 閉じた プラグインを作る 書く reports back no report plugin_open plugin_find"
+        },
+        "en": {
+          "title": "Plugin declaration await_result — does the assistant wait for this panel's result",
+          "claim": "`await_result: true` at the top level of a plugin package means the user sends the result back to the assistant when done in the panel (plugin_find marks it reports back); false (or absent) means opening is the whole job and nothing comes back (no report). For one that reports back: one sentence on opening, no buttons, carry on when the result arrives as a message; if they unpin it from the board without sending, you get \"Unpinned X without sending a result\" — ask once if it matters, otherwise let it go. When writing a plugin that needs the user's result, set `await_result: true` and give it a button using the `message` primitive to send the result back.",
+          "keywords": "plugin declaration await_result report back send result wait for result no report opening is the whole job unpin closed panel without sending write a plugin make a plugin save button plugin_open plugin_find"
+        },
+        "zh-TW": {
+          "title": "外掛宣告 await_result —— 助手等不等這個面板的結果",
+          "claim": "外掛包頂層寫 `await_result: true` 表示使用者在面板裡做完會把結果送回助手(plugin_find 標 reports back), 寫 false(或不寫)表示打開就完、不回傳(標 no report)。會回傳的: 打開後一句話、不放按鈕, 結果作為訊息來了再接著辦; 使用者沒交就從常駐面板撤下時會收到「撤下了X, 沒有交結果」, 要緊就問一句, 否則放下。自己寫外掛時, 要拿到使用者的結果就寫 `await_result: true`, 並做一個 `message` 原語的按鈕把結果交回來。",
+          "keywords": "外掛 插件 宣告 await_result 回傳 交結果 等結果 不回傳 打開就完 撤下 沒有交結果 關了面板 寫外掛 做外掛 記下來 reports back no report plugin_open plugin_find"
+        }
+      },
+      "body_i18n": {
+        "ja": "",
+        "en": "",
+        "zh-TW": ""
       }
     },
     {
@@ -7947,6 +7989,42 @@
         "zh-TW": "第 ⑤ 步的寫法: memory_upsert(type='cheatsheet', id='cheatsheet_<這類事英文短名>', title=主人的說法, claim='做<這類事>要顧到這幾面: 面名(要點) · …', keywords=至少 6 種以後可能的問法, body='## 方面' 下每行「- 面名: 那條記憶的關鍵詞」)。\n\n速查卡只列辦這類事要顧到的幾面(面名寫真名, 如「忌口」「預算」「距離」), 不寫先後步驟; 有先後的做法照樣存成普通記憶。面名後括號裡寫要點和數字。\n\n主人在第 ③ 步說「就這些」才往下走; 主人改了哪面就照改, 不另加他沒說的面。完成條件: 卡已存成, 每一面都對得上一條普通記憶; 回報時告訴主人以後辦這類事會一起想起來, 想改直接說。"
       },
       "seed_use_count": 1
+    },
+    {
+      "slug": "reference_reply_is_text_after_last_tool_call",
+      "seed_use_count": 2,
+      "type": "reference",
+      "importance": "high",
+      "title": "回复是最后一次工具调用之后写的话: 干活时不播报, 做完一次答完",
+      "claim": "交给用户的回复是你最后一次调用工具之后写的那段话, 之前边做边说的话只显示成灰色过程、不算回复。所以干活时不边做边播报(「我先查一下」「接下来看记忆」), 做完在最后一次工具调用之后把完整答案一次写出来; 答完不再补「Done.」「好了」「已完成」这类收尾。",
+      "keywords": "回复 最后 工具调用之后 过程 播报 边做边说 自言自语 灰色 收尾 Done 好了 已完成 答案被吞 只剩一句 一次答完 少说废话 reply final answer after last tool call narration progress filler closing",
+      "translations": {
+        "ja": {
+          "title": "返信は最後のツール呼び出しの後に書いた言葉: 作業中は実況せず、終わってから一度に答える",
+          "claim": "ユーザーに渡る返信は、最後にツールを呼んだ後に書いた部分で、それより前に作業しながら書いた言葉は灰色の途中経過として表示されるだけで返信にならない。だから作業中は実況せず(「まず調べます」「次は記憶を見ます」)、終わったら最後のツール呼び出しの後に答えを一度に全部書く; 答えた後に「Done.」「できました」「完了です」のような締めを足さない。",
+          "keywords": "返信 最後 ツール呼び出しの後 途中経過 実況 独り言 灰色 締め Done できました 完了 答えが消える 一度に答える 雑音"
+        },
+        "en": {
+          "title": "Your reply is what you write after your last tool call: do not narrate while working, answer once when done",
+          "claim": "The reply handed to the user is what you write after your last tool call; what you wrote earlier while working is only shown as grey progress text and is not the reply. So do not narrate while you work (\"let me check first\", \"next, the memory\"): when done, write the whole answer once, after your last tool call, and add no closing filler like \"Done.\" or \"All set.\" after it.",
+          "keywords": "reply final answer after last tool call narrate narration progress thinking aloud grey filler closing Done all set answer lost only one line left"
+        },
+        "zh-TW": {
+          "title": "回覆是最後一次工具呼叫之後寫的話: 做事時不播報, 做完一次答完",
+          "claim": "交給使用者的回覆是你最後一次呼叫工具之後寫的那段話, 之前邊做邊說的話只顯示成灰色過程、不算回覆。所以做事時不邊做邊播報(「我先查一下」「接下來看記憶」), 做完在最後一次工具呼叫之後把完整答案一次寫出來; 答完不再補「Done.」「好了」「已完成」這類收尾。",
+          "keywords": "回覆 最後 工具呼叫之後 過程 播報 邊做邊說 自言自語 灰色 收尾 Done 好了 已完成 答案被吞 一次答完"
+        }
+      },
+      "edges": [
+        {
+          "rel": "relates",
+          "to": "feedback_internal_deliberation_never_goes_into_the_reply"
+        },
+        {
+          "rel": "relates",
+          "to": "feedback_closing_words_need_no_reply"
+        }
+      ]
     }
   ],
   "chores": [

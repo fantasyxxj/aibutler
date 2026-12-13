@@ -36,7 +36,7 @@
 
   // 一行小字: 走订阅还是 key · 用哪个模型。卡片和下拉都用, 一眼分清两个同名风格的人格
   function metaLine(p, t) {
-    const acc = p.accessMode === 'api' ? t('pc_access_api') : t('pc_access_sub');
+    const acc = p.accessMode === 'api' ? t('pc_access_api') : p.accessMode === 'chatgpt' ? t('pc_access_chatgpt') : t('pc_access_sub');
     return `${acc} · ${p.model || t('mgr_model_default')}`;
   }
 

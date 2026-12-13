@@ -2,7 +2,7 @@
 // 跑法: node test-proxy.js
 // 验的是「配了代理之后, 出网到底走没走它」—— 起一个真代理进程数命中次数, 不看代码看行为。
 // 覆盖: 内建 fetch 无视环境变量(问题本身) · apply 后 fetch 真走代理 · NO_PROXY 白名单 ·
-//       关掉后回到直连 · 子进程 env 白名单 · 设置读写与默认值
+//       关掉后回到直连 · 子进程 env 白名单 · 设置读写与默认值 · 三选一里的「使用系统代理」
 
 const http = require('http');
 const net = require('net');
@@ -140,6 +140,36 @@ const originSrv = http.createServer((req, res) => res.end('origin-ok'));
   catch (e) { threw = e; }
   ok(threw && /404/.test(threw.message), `HTTP 错误会抛出且带状态码 (${threw && threw.message})`);
   eq(fs.readdirSync(dlDir).length, before, '失败不留半成品文件');
+
+  console.log('\n[9] 三选一: 使用系统代理(resolveProxy 由测试注入)');
+  eq(proxy.parsePac('PROXY 127.0.0.1:7890; DIRECT').url, 'http://127.0.0.1:7890', 'PAC「PROXY h:p」→ http 代理');
+  eq(proxy.parsePac('HTTPS 10.0.0.1:443').url, 'https://10.0.0.1:443', 'PAC「HTTPS h:p」→ https 代理');
+  eq(proxy.parsePac('DIRECT').url, null, 'PAC「DIRECT」→ 没有代理');
+  eq(proxy.parsePac('SOCKS5 127.0.0.1:7891').socks, true, 'PAC 只有 SOCKS → 标出 socks, 不拿来用');
+  const portOf = proxyUrl.split(':').pop();
+  let pac = `PROXY 127.0.0.1:${portOf}; DIRECT`;
+  proxy._setResolver(async () => pac);
+  proxy.apply({ proxy: { mode: 'system', url: '', no_proxy: '' } });
+  let sst = await proxy.refreshSystem();
+  ok(sst.on && sst.mode === 'system' && sst.url === proxyUrl, `选系统代理且系统有 HTTP 代理 → 用它 (${sst.url})`);
+  ok(/127\.0\.0\.1/.test(sst.no_proxy), `跟系统代理时本机回环默认直连 (${sst.no_proxy})`);
+  proxy.apply({ proxy: { mode: 'system', url: '', no_proxy: 'example.com' } });   // 白名单填别的, 才好拿本机假源站数命中
+  hits.length = 0;
+  await fetch(originUrl).then((r) => r.text());
+  ok(hits.length === 1, `请求真走了系统代理 (命中 ${hits.length})`);
+  pac = 'SOCKS5 127.0.0.1:7891';
+  sst = await proxy.refreshSystem();
+  ok(!sst.on && sst.system.socks, '系统代理变成只有 SOCKS → 直连并标出 socks');
+  pac = `PROXY 127.0.0.1:${portOf}`;
+  proxy.apply({ proxy: { mode: 'off', url: proxyUrl, enabled: true } });
+  sst = await proxy.refreshSystem();
+  ok(!sst.on && sst.mode === 'off', '选「不使用」时系统有代理也不用 (mode 优先于旧 enabled)');
+  ok(proxy.apply({ proxy: { enabled: true, url: proxyUrl } }).mode === 'manual', '旧设置没有 mode: enabled+url 当手动');
+  ok(proxy.apply({ proxy: { enabled: false, url: proxyUrl } }).mode === 'off', '旧设置 enabled=false 当不使用');
+  proxy._setResolver(async () => { throw new Error('no electron'); });
+  proxy.apply({ proxy: { mode: 'system' } });
+  sst = await proxy.refreshSystem();
+  ok(!sst.on, '读系统代理出错 → 当作系统没设, 直连不炸');
 
   console.log(`\n${fail === 0 ? '✅' : '❌'} ${pass} pass / ${fail} fail`);
   proxy.apply({ proxy: { enabled: false, url: '' } });

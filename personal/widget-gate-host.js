@@ -60,13 +60,6 @@ function attach(butler, render) {
         return kept;
       }
       if (hints) butler.noteWidgetMistake(hints, 1);   // a form in an html fence beside buttons, buttons beside a panel: a hint, not a rewrite
-      // A reply with nothing to tap: only on turns typed on this screen (buttons do not exist on
-      // Telegram / LINE, and reminders or wake-ups are not answers to anyone). Same rule as the shop (作者 11-15 17:30).
-      const q = screen && !panel ? widgetGate.finalProblems(finalText) : [];
-      if (q.length) {
-        butler.noteWidgetMistake(widgetGate.describe(q));
-        ask(render('main/widget_buttons_retry', { question: q[0].sample }), `${q[0].code} → asking for buttons: ${q[0].sample}`);
-      }
       return kept;
     },
   };

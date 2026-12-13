@@ -170,5 +170,29 @@ console.log('\n[side] 包写 display:side 的挂侧板, 别的挂上面那块');
   ok(side.querySelector('[data-slot="resv"]') && !top.querySelector('[data-slot="resv"]'), '同一槽换了摆法 → 搬过去, 不留两份');
 }
 
+console.log('\n[await_result] 声明会回传结果的面板: 标题栏挂标签; 只有用户点 ✕ 才通知「关了」(作者 12-11)');
+{
+  const host = document.createElement('div'); document.body.appendChild(host);
+  const closed = [];
+  const pkgs = { counter: { id: 'counter', title: '计数器', await_result: true }, todo: { id: 'todo', title: '待办' } };
+  const board = Board.create({
+    document,
+    strings: () => ({ board_close: '撤', board_reports_back: '做完会告诉助手' }),
+    host: () => host,
+    uiPackage: (id) => pkgs[id] || null,
+    mountUi: () => {},
+    onUserClose: (slot) => closed.push(slot),
+  });
+  board.paintUi('counter', 'counter');
+  board.paintUi('todo', 'todo');
+  const card = (slot) => host.querySelector(`[data-slot="${slot}"]`);
+  ok(/做完会告诉助手/.test(card('counter').querySelector('.board-head').textContent), '声明 await_result 的面板标题栏有「做完会告诉助手」');
+  ok(!card('todo').querySelector('.board-tag'), '没声明的面板不挂标签');
+  board.remove('todo');
+  ok(closed.length === 0, 'AI 撤面板(remove)不算用户关了, 不通知');
+  card('counter').querySelector('.board-x').click();
+  ok(closed.join() === 'counter' && !card('counter'), '用户点 ✕: 面板撤下并通知 onUserClose(counter)');
+}
+
 console.log(`\n✅ test-board: ${pass} pass / ${fail} fail`);
 process.exit(fail ? 1 : 0);

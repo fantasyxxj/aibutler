@@ -35,16 +35,18 @@
   const thinkBox = think.querySelector('input');
   let thinkProbe = null, thinkSeq = 0;
   let homeDir = '', persona = null, auth = { credentials: [], defaultCredentialId: '', subLoggedIn: true, ccAvailable: true };   // 凭据拿不到就当订阅能用, 别把唯一一项也藏掉
+  let chatgpt = { usable: false };   // ChatGPT 订阅登录了没有(没登录就不在下拉里给, 正用着它的除外)
   let pop = null, closeTimer = 0, opening = false;
   let enabled = false;   // 设置里「快速切换模型」开了才显示, 默认关(作者 11-07)
 
   const credOf = (p) => p.credentialId || auth.defaultCredentialId || '';
   const credName = (id) => { const c = auth.credentials.find((x) => x.id === id); return c ? c.name : 'API Key'; };
-  const accessLabel = (access, cred) => (access === 'api' ? credName(cred) : t('ms_sub'));
+  const accessLabel = (access, cred) => (access === 'api' ? credName(cred) : access === 'chatgpt' ? t('mgr_access_chatgpt') : t('ms_sub'));
   const modelLabel = (m) => m || t('mgr_model_default');
 
   async function refresh() {
-    const [r, a] = await Promise.all([window.butler.listPersonas(), window.butler.listCredentials().catch(() => null)]);
+    const [r, a, cg] = await Promise.all([window.butler.listPersonas(), window.butler.listCredentials().catch(() => null), window.butler.chatgptStatus().catch(() => null)]);
+    chatgpt = { usable: !!(cg && cg.signedIn && cg.planEnabled) };
     if (a) auth = { credentials: a.credentials || [], defaultCredentialId: a.defaultCredentialId || '', subLoggedIn: a.subLoggedIn !== false, ccAvailable: a.ccAvailable !== false };
     persona = ((r && r.personas) || []).find((p) => p.homeDir === homeDir) || null;
     if (!persona || !enabled) { chip.classList.add('hidden'); think.classList.add('hidden'); close(); return; }
@@ -88,9 +90,10 @@
     pop = document.createElement('div');
     pop.className = 'ms-pop';
     // 订阅那项: 这台没有 Claude Code 就不出现; 没登录则只在它正用着订阅时摆着(别让人挑一个必挂的)
-    const subOk = auth.ccAvailable && (auth.subLoggedIn || baseAccess !== 'api');
+    const subOk = auth.ccAvailable && (auth.subLoggedIn || baseAccess === 'subscription');
     const accOpts = [
-      ...(subOk ? [`<option value="sub"${baseAccess !== 'api' ? ' selected' : ''}>${esc(t('ms_sub'))}</option>`] : []),
+      ...(subOk ? [`<option value="sub"${baseAccess === 'subscription' ? ' selected' : ''}>${esc(t('ms_sub'))}</option>`] : []),
+      ...(chatgpt.usable || baseAccess === 'chatgpt' ? [`<option value="chatgpt"${baseAccess === 'chatgpt' ? ' selected' : ''}>${esc(t('mgr_access_chatgpt'))}</option>`] : []),
       ...auth.credentials.map((c) => `<option value="api:${esc(c.id)}"${baseAccess === 'api' && c.id === baseCred ? ' selected' : ''}>${esc(c.name)}${c.keyState === 'ok' ? '' : ' ⚠'}</option>`),
     ];
     // 正用着的那一对必须在下拉里(凭据被删了 / 订阅退出了也一样), 否则下拉默认停在别的项上, 一点切换就换掉了
@@ -111,17 +114,17 @@
     pop.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - pop.offsetWidth - 8))}px`;
     const accSel = pop.querySelector('.ms-acc'), modelSel = pop.querySelector('.ms-model');
     const customIn = pop.querySelector('.ms-custom'), note = pop.querySelector('.ms-note');
-    const picked = () => { const v = accSel.value; return v === 'sub' ? { access: 'subscription', cred: '' } : { access: 'api', cred: v.slice(4) }; };
+    const picked = () => { const v = accSel.value; return v === 'sub' ? { access: 'subscription', cred: '' } : v === 'chatgpt' ? { access: 'chatgpt', cred: '' } : { access: 'api', cred: v.slice(4) }; };
     const curModel = () => (modelSel.value === CUSTOM ? customIn.value.trim() : modelSel.value);
 
     const fill = async (switched) => {
       const { access, cred } = picked();
       modelSel.disabled = true;
-      const { options } = await MP.load(access === 'api', cred);
-      if (!pop || accSel.value !== (access === 'api' ? `api:${cred}` : 'sub')) return;   // 等的时候他又换了
+      const { options } = await MP.load(MP.useApiOf(access), cred);
+      if (!pop || accSel.value !== (access === 'api' ? `api:${cred}` : access === 'chatgpt' ? 'chatgpt' : 'sub')) return;   // 等的时候他又换了
       let cur = p.model || '', probe = false;
       if (switched) ({ model: cur, probe } = MP.choose(p, access, cred, options));
-      const list = access === 'api' ? options.filter((o) => o.id) : options;
+      const list = access !== 'subscription' ? options.filter((o) => o.id) : options;
       const known = list.some((o) => o.id === cur);
       modelSel.innerHTML = list.map((o) => `<option value="${esc(o.id)}"${o.id === cur ? ' selected' : ''}>${esc(MP.label(o) || t('mgr_model_default'))}</option>`).join('')
         + `<option value="${CUSTOM}"${known ? '' : ' selected'}>${esc(t('mgr_model_custom'))}</option>`;
@@ -139,7 +142,7 @@
       if (modelSel.disabled) return;   // 清单还没拉完: 下拉里还是占位或上一把 key 的清单
       const { access, cred } = picked();
       const model = curModel();
-      if (access === 'api' && !model) { note.textContent = t('mgr_model_required'); return; }
+      if (access !== 'subscription' && !model) { note.textContent = t('mgr_model_required'); return; }
       const sameKey = access === baseAccess && (access !== 'api' || cred === baseCred);
       if (sameKey && model === (p.model || '')) { note.textContent = t('ms_same'); return; }
       MP.rememberModel(p, access, access === 'api' ? cred : '', model);

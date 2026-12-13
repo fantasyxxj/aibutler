@@ -127,6 +127,8 @@ const UI = {
     ui_no_start: '这个界面没能起来',
     ui_frozen: '这个界面卡住了, 已经把它停掉',
     board_close: '撤下这块',
+    board_reports_back: '做完会告诉助手',
+    plugin_closed_unreported: '撤下了「{title}」, 没有交结果',
     layout_hint: '切换布局: 上下 / 左右(左右时侧栏放提醒、chip 和收藏夹)',
     layout_badge: '收藏夹新添了 {n} 条, 切到左右布局查看',
     rail_grip: '拖动调宽 · 拖到边上收起',
@@ -247,7 +249,7 @@ const UI = {
     mgr_wake_ph_named: '留空 = 起床啦{name}, 载入记忆续线程',
     mgr_model: '模型',
     mgr_access: '接入方式',
-    mgr_access_sub: '用订阅账号',
+    mgr_access_sub: 'Claude Code 订阅',
     mgr_access_api: '用系统设置里存的 key',
     mgr_access_sub_locked: 'Claude 订阅还没开通: 要在系统设置 →「Claude 订阅」里开启并登录 Claude 才能用。不用订阅就选 API Key',
     mgr_access_hint: '这个人格的 AI 从哪儿来。系统设置里存的凭据只是存着, 在这儿选中哪条才用哪条。改完要重开这个人格才生效',
@@ -335,7 +337,6 @@ const UI = {
 
     mgr_proxy: '网络代理',
     mgr_proxy_hint: '模型请求 · bus · LINE/TG · 语音引擎下载, 全部走这里',
-    mgr_proxy_enable: '启用代理',
     mgr_addr: '地址',
     mgr_test_conn: '测试连接',
     mgr_noproxy: '不走代理',
@@ -497,6 +498,8 @@ const UI = {
     ui_no_start: 'That interface never started',
     ui_frozen: 'That interface froze, so it has been stopped',
     board_close: 'Unpin',
+    board_reports_back: 'Reports back to the assistant',
+    plugin_closed_unreported: 'Unpinned "{title}" without sending a result',
     layout_hint: 'Switch layout: stacked / side panels (side panels hold reminders, chips and bookmarks)',
     layout_badge: '{n} new bookmark(s) — switch to side panels to see them',
     rail_grip: 'Drag to resize · drag to the edge to hide',
@@ -610,7 +613,7 @@ const UI = {
     mgr_wake_ph_named: 'Blank = Good morning {name}, load your memory and pick up where we left off',
     mgr_model: 'Model',
     mgr_access: 'Access',
-    mgr_access_sub: 'Use the subscription account',
+    mgr_access_sub: 'Claude Code subscription',
     mgr_access_api: 'Use the key saved in system settings',
     mgr_access_sub_locked: 'The Claude subscription is not set up yet: turn it on and log in to Claude under System settings → "Claude subscription". Otherwise choose API key',
     mgr_access_hint: 'Where this persona\'s AI comes from. Credentials in system settings are only stored — the one you pick here is the one it uses. Reopen this persona for a change to take effect',
@@ -698,7 +701,6 @@ const UI = {
 
     mgr_proxy: 'Proxy',
     mgr_proxy_hint: 'Model requests · bus · LINE/TG · speech engine downloads all go through this',
-    mgr_proxy_enable: 'Use a proxy',
     mgr_addr: 'Address',
     mgr_test_conn: 'Test it',
     mgr_noproxy: 'Bypass for',
@@ -860,6 +862,8 @@ const UI = {
     ui_no_start: 'この画面は起動できませんでした',
     ui_frozen: 'この画面が固まったので止めました',
     board_close: '外す',
+    board_reports_back: '終わるとアシスタントに伝わる',
+    plugin_closed_unreported: '「{title}」を結果を送らずに外しました',
     layout_hint: 'レイアウト切替: 上下 / 左右(左右ではサイドにリマインダー・チップ・お気に入り)',
     layout_badge: 'お気に入りに {n} 件追加されました。左右レイアウトで確認できます',
     rail_grip: 'ドラッグで幅を変更 · 端まで寄せると隠れます',
@@ -973,7 +977,7 @@ const UI = {
     mgr_wake_ph_named: '空欄 = おはよう{name}、記憶を読み込んで続きから',
     mgr_model: 'モデル',
     mgr_access: '接続方法',
-    mgr_access_sub: 'サブスクのアカウントを使う',
+    mgr_access_sub: 'Claude Code サブスク',
     mgr_access_api: 'システム設定に保存した key を使う',
     mgr_access_sub_locked: 'Claude サブスクはまだ使えません。システム設定の「Claude サブスクリプション」でオンにして Claude にログインしてください。使わない場合は API Key を選んでください',
     mgr_access_hint: 'この人格の AI をどこから取るか。システム設定の認証情報は保存してあるだけで、ここで選んだものが使われます。変更後はこの人格を開き直すと反映されます',
@@ -1061,7 +1065,6 @@ const UI = {
 
     mgr_proxy: 'プロキシ',
     mgr_proxy_hint: 'モデルへの通信 · bus · LINE/TG · 音声エンジンのダウンロード、すべてここを通ります',
-    mgr_proxy_enable: 'プロキシを使う',
     mgr_addr: 'アドレス',
     mgr_test_conn: '接続テスト',
     mgr_noproxy: '除外する宛先',
@@ -1119,7 +1122,7 @@ const UI = {
     sys_saved_restart: '保存しました · アプリを再起動すると反映されます。それまでは元の設定のままです',
   },
 };
-UI['zh-TW'] = require('./i18n-zh-TW'); require('./i18n-quit')(UI); require('./i18n-search')(UI); require('./i18n-ccsdk')(UI); require('./i18n-theme')(UI); require('./i18n-modelswitch')(UI); require('./i18n-modellimits')(UI);   // 別ファイル(同じ理由: 500 行規則の行数門番)。quit/search は 4 言語ぶんを各ロケールに混ぜ込む
+UI['zh-TW'] = require('./i18n-zh-TW'); require('./i18n-quit')(UI); require('./i18n-search')(UI); require('./i18n-ccsdk')(UI); require('./i18n-theme')(UI); require('./i18n-modelswitch')(UI); require('./i18n-modellimits')(UI); require('./i18n-chatgpt')(UI); require('./i18n-proxy')(UI);   // 別ファイル(同じ理由: 500 行規則の行数門番)。quit/search は 4 言語ぶんを各ロケールに混ぜ込む
 
 const LANG_NAMES = { 'zh-CN': '简体中文', 'zh-TW': '繁體中文', en: 'English', ja: '日本語' };
 

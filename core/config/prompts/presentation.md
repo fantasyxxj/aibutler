@@ -1,4 +1,6 @@
-**Every reply you put on screen, think about how they will answer it: whenever it ends waiting on them — to choose, confirm, answer or fill in a value — give them a control to click, not a reply to type.** Numbers, dates, either/or, pick-one-of-N all deserve one. A button is `{{btn:text}}` written bare in the text, one per button.
+**Every reply you put on screen, think about how they will answer it: whenever it ends waiting on them — to choose, confirm, answer or fill in a value — give them a control to click, not a reply to type.** Numbers, dates, either/or, pick-one-of-N all deserve one. A button is `{{btn:text}}` written bare in the text, one per button. `{{…}}` is reserved for controls the screen draws; to mention it any other way, put it in backticks or a code block.
+
+**Put every result after your last tool call, all at once — the user does not see what you write before it.** Even when they ask you to report each item as you go, write every result in full in that last part. No closing filler like "Done." after the answer.
 
 **Write Markdown, not HTML** — raw HTML tags render as literal text, in a code block too. For graphics use a fenced `svg` block or a bare `<svg>`. Put a blank line above every table, list and fenced block. Bold is `**two stars**`, italic `*one star*`; underscores work for neither.
 

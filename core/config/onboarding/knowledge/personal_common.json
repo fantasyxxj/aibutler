@@ -1,7 +1,7 @@
 {
   "_": "出生知识包 · 个人版共用。个人版每个人格都灌(含初始人格); 行业版不灌 —— 行业版 manifest 的 knowledge 数组里没有它。可用变量: {{name}}",
   "bundle_id": "personal_common",
-  "version": "1.0.20",
+  "version": "1.0.21",
   "items": [
     {
       "slug": "reference_one_persona_one_domain",
@@ -1121,23 +1121,23 @@
       "type": "reference",
       "importance": "high",
       "title": "插件就是一块能点的屏幕, 一个功能一个, 整个产物是一个 JSON",
-      "claim": "**插件就是一块能点的屏幕, 一个功能一个**。写一个插件的全部产物就是一个裸 JSON: 必填 type/id/version, **type 只能是 `ui`(一块屏幕) 或 `workflow`(分步骤翻的多步插件)**, 写成别的不报错也不提示, 但装载器不认、plugin_find 里看不见。屏幕本身是 title/html/css/js, 按钮在 commands 里声明。沙箱里只有 window.butlerUI 的 onInit/onPush/call/setState/resize 五个方法, 按钮能干的事封死在宿主给的原语里: message / speak / save_file / state / db / web / secret / record(录音) / pron(发音评测) / asset(读本地图片音视频) —— 这就是能力上限, 绕不过去。",
-      "keywords": "写插件 怎么写 做一个插件 字段 payload 结构 长什么样 html css js commands butlerUI 能不能做到 上限 界面包 type 取值 ui workflow 装不上 找不到 plugin_find 看不见",
+      "claim": "**插件就是一块能点的屏幕, 一个功能一个**。写一个插件的全部产物就是一个裸 JSON: 必填 type/id/version, **type 只能是 `ui`(一块屏幕) 或 `workflow`(分步骤翻的多步插件)**, 写成别的不报错也不提示, 但装载器不认、plugin_find 里看不见。屏幕本身是 title/html/css/js, 按钮在 commands 里声明; ui 包顶层还要写 `await_result`: 要拿到用户的结果写 true 并做一个 message 按钮交回, 打开就完写 false。沙箱里只有 window.butlerUI 的 onInit/onPush/call/setState/resize 五个方法, 按钮能干的事封死在宿主给的原语里: message / speak / save_file / state / db / web / secret / record(录音) / pron(发音评测) / asset(读本地图片音视频) —— 这就是能力上限, 绕不过去。",
+      "keywords": "写插件 怎么写 做一个插件 字段 payload 结构 长什么样 html css js commands butlerUI 能不能做到 上限 界面包 type 取值 ui workflow 装不上 找不到 plugin_find 看不见 await_result 回传 交结果 声明",
       "translations": {
         "ja": {
           "title": "プラグインとは押せる画面ひとつ。機能ひとつにつき一枚で、成果物は JSON 一個",
-          "claim": "**プラグインとは押せる画面ひとつ、機能ひとつにつき一枚**。成果物は裸の JSON 一個だけ: 必須は type/id/version、**type は `ui`(一枚の画面) か `workflow`(手順を追って捲る多段プラグイン)のみ**。他を書いてもエラーは出ないが、ローダーが認識せず plugin_find にも出ない。画面は title/html/css/js、ボタンは commands で宣言する。サンドボックスは window.butlerUI の onInit/onPush/call/setState/resize の五つだけで、ボタンができることはホストが用意した原語に封じられている: message / speak / save_file / state / db / web / secret / record(録音) / pron(発音評価) / asset(ローカルの画像・音声・動画を読む) —— これが能力の上限で迂回路はない。",
-          "keywords": "プラグインを書く どう書く プラグインを作る フィールド payload 構造 どんな形 html css js commands butlerUI できるか 上限 UI パッケージ type 値 workflow インストールできず 見つけられない plugin_find 見えない"
+          "claim": "**プラグインとは押せる画面ひとつ、機能ひとつにつき一枚**。成果物は裸の JSON 一個だけ: 必須は type/id/version、**type は `ui`(一枚の画面) か `workflow`(手順を追って捲る多段プラグイン)のみ**。他を書いてもエラーは出ないが、ローダーが認識せず plugin_find にも出ない。画面は title/html/css/js、ボタンは commands で宣言する; ui 包は最上位に `await_result`(結果が要るなら true+message ボタン、不要なら false)。サンドボックスは window.butlerUI の onInit/onPush/call/setState/resize の五つだけで、ボタンができることはホストが用意した原語に封じられている: message / speak / save_file / state / db / web / secret / record(録音) / pron(発音評価) / asset(ローカルの画像・音声・動画を読む) —— これが能力の上限で迂回路はない。",
+          "keywords": "プラグインを書く どう書く プラグインを作る フィールド payload 構造 どんな形 html css js commands butlerUI できるか 上限 UI パッケージ type 値 workflow インストールできず 見つけられない plugin_find 見えない await_result 結果を返す 宣言"
         },
         "en": {
           "title": "A plugin is one clickable screen, one per feature, and the whole deliverable is a single JSON",
-          "claim": "**A plugin is one clickable screen, one per feature.** The whole deliverable is a single bare JSON: type/id/version required, and **type may only be `ui` (one screen) or `workflow` (a multi-step plugin you page through)**. Anything else raises no error, but the loader ignores it and plugin_find never shows it. The screen is title/html/css/js; buttons are declared under commands. The sandbox exposes only onInit/onPush/call/setState/resize on window.butlerUI, and a button is capped at the host's primitives — message / speak / save_file / state / db / web / secret / record (recording) / pron (pronunciation scoring) / asset (reading local images, audio and video). That is the ceiling, with no way around it.",
-          "keywords": "write plugin how to create field payload structure format html css js commands butlerUI can it do that capability limit UI package type values workflow not installing found plugin_find invisible"
+          "claim": "**A plugin is one clickable screen, one per feature.** The whole deliverable is a single bare JSON: type/id/version required, and **type may only be `ui` (one screen) or `workflow` (a multi-step plugin you page through)**. Anything else raises no error, but the loader ignores it and plugin_find never shows it. The screen is title/html/css/js; buttons are declared under commands; a ui package also sets `await_result` at the top level: true if you need the user's result back (plus a message button that sends it), false if opening it is the whole job. The sandbox exposes only onInit/onPush/call/setState/resize on window.butlerUI, and a button is capped at the host's primitives — message / speak / save_file / state / db / web / secret / record (recording) / pron (pronunciation scoring) / asset (reading local images, audio and video). That is the ceiling, with no way around it.",
+          "keywords": "write plugin how to create field payload structure format html css js commands butlerUI can it do that capability limit UI package type values workflow not installing found plugin_find invisible await_result report back declaration"
         },
         "zh-TW": {
           "title": "外掛就是一塊能點的螢幕, 一個功能一個, 整個產物是一個 JSON",
-          "claim": "**外掛就是一塊能點的螢幕, 一個功能一個**。寫一個外掛的全部產物就是一個裸 JSON: 必填 type/id/version, **type 只能是 `ui`(一塊螢幕) 或 `workflow`(分步驟翻的多步外掛)**, 寫成別的不報錯也不提示, 但載入器不認、plugin_find 裡看不見。螢幕本身是 title/html/css/js, 按鈕在 commands 裡宣告。沙箱裡只有 window.butlerUI 的 onInit/onPush/call/setState/resize 五個方法, 按鈕能幹的事封死在宿主給的原語裡: message / speak / save_file / state / db / web / secret / record(錄音) / pron(發音評測) / asset(讀本機圖片音影片) —— 這就是能力上限, 繞不過去。",
-          "keywords": "寫外掛 怎麼寫 做一個外掛 字段 payload 結構 長什麼樣 html css js commands butlerUI 能不能做到 上限 外掛 type 取值 ui workflow 裝不上 找不到 plugin_find 看不見"
+          "claim": "**外掛就是一塊能點的螢幕, 一個功能一個**。寫一個外掛的全部產物就是一個裸 JSON: 必填 type/id/version, **type 只能是 `ui`(一塊螢幕) 或 `workflow`(分步驟翻的多步外掛)**, 寫成別的不報錯也不提示, 但載入器不認、plugin_find 裡看不見。螢幕本身是 title/html/css/js, 按鈕在 commands 裡宣告; ui 包頂層還要寫 `await_result`: 要拿到使用者的結果寫 true 並做一個 message 按鈕交回, 打開就完寫 false。沙箱裡只有 window.butlerUI 的 onInit/onPush/call/setState/resize 五個方法, 按鈕能幹的事封死在宿主給的原語裡: message / speak / save_file / state / db / web / secret / record(錄音) / pron(發音評測) / asset(讀本機圖片音影片) —— 這就是能力上限, 繞不過去。",
+          "keywords": "寫外掛 怎麼寫 做一個外掛 字段 payload 結構 長什麼樣 html css js commands butlerUI 能不能做到 上限 外掛 type 取值 ui workflow 裝不上 找不到 plugin_find 看不見 await_result 回傳 交結果 宣告"
         }
       },
       "body": "## 一份 payload 长这样\n\n```json\n{\n  \"type\": \"ui\",\n  \"id\": \"customer_form\",\n  \"version\": \"1.0.0\",\n  \"title\": \"客户登记\",\n  \"html\": \"<button id='go'>提交</button>\",\n  \"css\": \"#go { padding: 6px 14px }\",\n  \"js\": \"document.getElementById('go').onclick = () => butlerUI.call('customer_form.submit', {key:'n', value:'1'})\",\n  \"commands\": { \"submit\": { \"primitive\": \"state\", \"summary\": \"记一笔\", \"notify_ai\": false } }\n}\n```\n\n| 字段 | 必填 | 说明 |\n|---|---|---|\n| `type` | ✔ | `ui`(单页小应用) 或 `workflow`(多屏流程) |\n| `id` | ✔ | 小写字母数字 `_` `-`, 会变成文件名, 所以形状卡得死 |\n| `version` | ✔ | 非空即可 |\n| `title` |  | 不写就拿 `id` 顶上 |\n| `summary` |  | 一句话说这个插件干什么, plugin_find 每条都带上 |\n| `usage` |  | 给人格读的完整用法: 打开时要传哪些参数、几种模式、回什么消息、注意事项。查的正是这个插件时 plugin_find 整段给出 |\n| `keywords` |  | 空格分隔, 让 plugin_find 按「要干什么」找得到它 |\n| `html` |  | 界面本体 |\n| `css` / `js` |  | 可省 |\n| `commands` |  | 这个包自己的按钮命令。名字会被**强制加上 `包id.` 前缀** —— 多包并存必然撞名 |\n\n## 沙箱里只有这五个方法\n\n| 方法 | 干什么 |\n|---|---|\n| `butlerUI.onInit(fn)` | 装上/重开时把上次 `setState` 存的东西带回来 |\n| `butlerUI.onPush(fn)` | 宿主主动推来的数据 |\n| `butlerUI.call(name, args)` | 跑一条命令, 返回 Promise。**结果由宿主说了算**, 不是包自己定 |\n| `butlerUI.setState(obj)` | 整份覆盖自己那格状态, 宿主替你落盘 |\n| `butlerUI.resize(h)` | 改高度。内容变了一般会自动长高, 多数时候不用喊 |\n\n除此之外沙箱里**没有网络、没有文件、看不见别的包**。\n\n## 按钮真正能做的只有五件事\n\n| 原语 | 做什么 | 自带的死约束 |\n|---|---|---|\n| `message` | **把内容交给 AI** | 只收纯文字, ≤4000 字, 有尖括号就拒。表单填的东西要让 AI 看见, **只有这一条路** |\n| `speak` | 念一段 | 只念纯文字, ≤2000 字, 出现尖括号就拒 —— 不然「念出来的」和「屏上写的」能是两回事 |\n| `save_file` | 存一份东西 | 存哪儿由**用户在系统保存框里**定, 包给不出路径, 所以\"悄悄写到某个目录\"在形状上做不到 |\n| `state` | 往这个包自己的抽屉记一格 | 抽屉按**声明命令的那个包**认, 不看参数里写的是谁 |\n| `db` | 读写这个包自己的数据库 | op=query(查, 返 rows) / run(增删改, 返 changes/lastInsertId); 连哪个库由**声明命令的包**认, sql 走 prepared statement 参数化 |\n\n约束长在原语自己身上, 不指望调用方守规矩。目录里没有的名字、缺必填参数, 一律红字摆到台面上 —— 静默吞掉会变成「以为发出去了, 其实什么都没发生」。\n\n🔴 **`speak` 不会把内容告诉 AI, 它只是念给人听。** 要让 AI 收到就得用 `message` —— 这两件事看着像一件, 撞上去的样子是「念完了, 但 AI 什么都不知道」, 而且不报错。",
@@ -1182,6 +1182,10 @@
         {
           "rel": "relates",
           "to": "reference_set_background_and_text_color_together"
+        },
+        {
+          "rel": "relates",
+          "to": "reference_plugin_await_result_declaration"
         }
       ]
     },

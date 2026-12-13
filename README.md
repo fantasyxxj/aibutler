@@ -34,17 +34,18 @@ In the back-and-forth with "Teacher", whatever my child imagines gets an answer 
 
 - **Purpose-built graph memory engine**: embedded, single-file, entirely on your machine. The unit of memory is a proposition, and recall fuses three signals (lexical · on-device embeddings · spreading activation over the graph).
 - **Engine-enforced memory governance**: save before replying, query before acting, red lines hard-blocked, all enforced at the tool-call layer rather than left to the model's goodwill.
+- **Learns from correction**: correct it once and it rewrites the rule it already had instead of keeping two; correct the same thing again and the rule is shown right before that action, and a third time the action is blocked outright.
 - **Persistent identity**: when the context fills, the persona compacts itself, writes a handoff and wakes up with its thread intact. A persona exports to one file and moves machines whole.
 - **Plugins the agent writes for you**: the persona builds small tools with their own UI on the spot. They hot-install and run sandboxed.
-- **Model-agnostic**: a native agent engine that connects to official APIs, OpenAI-compatible endpoints or your own gateway, with a model chosen per persona.
+- **Model-agnostic**: a native agent engine that connects to official APIs, OpenAI-compatible endpoints or your own gateway, or runs on your Claude subscription (Claude Code) or ChatGPT plan, with a model chosen per persona.
 - **Event-driven, plugs into any software**: a persona doesn't just wait for you to speak. A script, a scheduled job, a monitoring alert or another system sends one `POST /v1/poke` and the named persona wakes up to handle it. It checks its memory before acting and records what it concludes, so the next event of the same kind finds it already knowing what to do.
-- **Many channels**: desktop, Telegram, LINE and the agent bus. Wherever you are, the persona is reachable.
+- **Many channels**: desktop, Telegram, Feishu / Lark, DingTalk, WeCom, Discord, Slack, LINE and the agent bus. Personas answer even with their window closed, so wherever you are, they are reachable.
 
 ## Quick start
 
 1. Download from [Releases](https://github.com/fantasyxxj/aibutler/releases): `arm64.dmg` for Apple Silicon Macs, `x64.dmg` for Intel Macs (both macOS 11 or later), `setup.exe` for Windows.
 2. Install, launch, and follow the guide to create your first persona.
-3. Pick a model and enter an API key in Settings, and start talking.
+3. Connect a model: enter an API key (choose how capable a model you need and the key is tested on the spot), or sign in with your Claude subscription or ChatGPT plan. Then start talking.
 
 The [user guide](https://fantasyxxj.github.io/aibutler/docs/) (Chinese for now) walks through installing, connecting models, channels and plugins. To run from source, see [Build from source](#build-from-source).
 
@@ -95,6 +96,7 @@ Most agent-memory systems *ask* the model to remember. aibutler **enforces** it 
 - **Query before acting.** Before certain actions, the runtime requires the persona to consult its memory first.
 - **Claims must be claims.** Writes are checked for shape: a falsifiable proposition, linked to where it belongs, de-duplicated against what already exists.
 - **Red lines are hard filters.** Rules marked as red lines are denied outright by a pre-execution hook.
+- **Corrections rewrite, repetition hardens.** A correction replaces the old rule rather than sitting beside it, and a changed decision marks the old one as superseded. A rule corrected a second time is shown right before the action it governs; a third time it becomes a hard block. An instruction you keep repeating is offered back as a cheat sheet.
 - **Action hooks.** Each persona maintains its own map from "about to use this tool" to "here is the memory you need right now", so knowledge arrives at the moment of action instead of sitting in an ever-growing system prompt.
 
 ### 3 · Persistent identity and continuity
@@ -113,12 +115,12 @@ Most agent-memory systems *ask* the model to remember. aibutler **enforces** it 
 | Area | Features |
 |---|---|
 | Memory | Proposition graph store · three-signal hybrid recall · conflict arbitration · code anchors · multilingual nodes · revision history · pinned rules and red lines |
-| Personas | Many personas side by side · separate identity and memory · self-compaction and handoff · personas consult each other · whole-persona export / import |
-| Reasoning | Native agent loop · model and credentials per persona · web search · real context telemetry |
-| Workflow | Task lists · timed reminders · action hooks · background self-maintenance |
+| Personas | Many personas side by side · create one from a single sentence · separate identity and memory · self-compaction and handoff · personas consult each other · whole-persona export / import |
+| Reasoning | Native agent loop · API keys, Claude subscription or ChatGPT plan · model, thinking and context limit per persona · pick a model by capability tier · background helpers · web search with your own engines · real context telemetry |
+| Workflow | Task lists · reminders for you or jobs for the persona itself · cheat sheets · action hooks · background self-maintenance |
 | Plugins | Agent-written plugins · hot install · sandboxed primitives · local vault for secrets · signature checks for delivered plugins |
-| Channels | Desktop · Telegram · LINE (via relay) · agent bus · local HTTP API |
-| Interface | Tables, charts, flowcharts, math and clickable form controls rendered right in the chat |
+| Channels | Desktop · Telegram · Feishu / Lark · DingTalk · WeCom · Discord · Slack · LINE (via relay) · agent bus · local HTTP API |
+| Interface | Tables, charts, flowcharts, math and clickable form controls rendered right in the chat · light and dark themes · side panels with bookmarks and always-open tools · voice input · update notices |
 
 ## Plugin development
 
@@ -207,6 +209,7 @@ Voice input uses a local whisper.cpp. The official installers bundle it; when bu
   - macOS: `~/Library/Application Support/butler`
   - Windows: `%APPDATA%\butler`
   - Development mode: `~/.butler-dev`, override with the `BUTLER_DATA_DIR` environment variable
+  - To move it to another drive: Settings → Advanced → Data folder → Move elsewhere…
 - **Your own plugins**: `packages.local/` under the data directory.
 
 ## Theory: proposition-level memory
@@ -226,7 +229,7 @@ Recall is grounded in cognitive science: spreading activation (Collins & Loftus,
 
 ## Roadmap
 
-- Local audio playback for plugins
+- Step-by-step procedures (SOPs) that personas follow and report progress on
 - Finer-grained memory export and import
 - More channels
 

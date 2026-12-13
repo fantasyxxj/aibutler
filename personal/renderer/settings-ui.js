@@ -245,38 +245,47 @@ LA.enabled.addEventListener('change', laSave);
 LA.copy.addEventListener('click', () => { navigator.clipboard.writeText(LA.curl.textContent); toast(t('mgr_copied')); });
 
 // ---- 网络代理 (进程级; 国内用户基本必配, 地址每台机器不同, 只能让用户自己填) ----
-const PX = { enabled: document.getElementById('px-enabled'), url: document.getElementById('px-url'),
+// 三选一(作者 2026-12-10 定): 不使用 / 使用系统代理(主进程用 resolveProxy 读) / 手动填写。地址框只在手动时可填。
+const PX = { modes: document.getElementById('px-modes'), url: document.getElementById('px-url'),
              noproxy: document.getElementById('px-noproxy'), test: document.getElementById('px-test'),
              save: document.getElementById('px-save'), status: document.getElementById('px-status') };
 
 function pxStatus(text, color) { PX.status.textContent = text; PX.status.style.color = color; }
+const pxMode = () => (PX.modes.querySelector('input[name=px-mode]:checked') || {}).value || 'off';
+const pxSyncUrl = () => { PX.url.disabled = pxMode() !== 'manual'; };
+PX.modes.addEventListener('change', pxSyncUrl);
 
 // 测试结果是这一刻真跑出来的实况, 切语言时不该被"已启用/直连"这种静态文案盖掉
 let _pxLast = null, _pxShowingTest = false;
-function pxRenderSaved(p) {
-  if (p) _pxLast = p;
-  const s = _pxLast || {};
+function pxRenderSaved(cur) {   // cur = 主进程此刻实际生效的代理(get-settings 的 _proxy)
+  if (cur) _pxLast = cur;
+  const s = _pxLast || {}, sys = s.system || {};
   _pxShowingTest = false;
-  pxStatus(s.enabled && s.url ? t('mgr_px_on', { url: s.url }) : t('mgr_px_direct'), s.enabled && s.url ? 'var(--ok)' : 'var(--muted)');
+  if (s.on) pxStatus(t(s.mode === 'system' ? 'mgr_px_sys_on' : 'mgr_px_on', { url: s.url }), 'var(--ok)');
+  else if (s.mode === 'system') pxStatus(t(sys.socks ? 'mgr_px_sys_socks' : 'mgr_px_sys_none'), 'var(--warn)');
+  else pxStatus(t('mgr_px_direct'), 'var(--muted)');
 }
 
 function pxPatch() {
-  return { proxy: { enabled: PX.enabled.checked, url: PX.url.value.trim(), no_proxy: PX.noproxy.value.trim() } };
+  const mode = pxMode();   // enabled 照旧写: 老版本只认它
+  return { proxy: { mode, enabled: mode === 'manual', url: PX.url.value.trim(), no_proxy: PX.noproxy.value.trim() } };
 }
 
 async function pxRefresh() {
   try {
     const s = await window.butler.getSettings();
     const p = (s && s.proxy) || {};
-    PX.enabled.checked = !!p.enabled;
+    const mode = (s && s._proxy && s._proxy.mode) || 'off';
+    PX.modes.querySelectorAll('input[name=px-mode]').forEach((r) => { r.checked = r.value === mode; });
     PX.url.value = p.url || '';
     PX.noproxy.value = p.no_proxy || '';
-    pxRenderSaved(p);
+    pxSyncUrl();
+    pxRenderSaved(s && s._proxy);
   } catch (e) { console.error('[settings] getSettings failed:', e && e.message); }
 }
 
 async function pxSave() {
-  if (PX.enabled.checked && !PX.url.value.trim()) { toast(t('mgr_px_need_url')); return; }
+  if (pxMode() === 'manual' && !PX.url.value.trim()) { toast(t('mgr_px_need_url')); return; }
   PX.save.disabled = true;
   const r = await window.butler.setSettings(pxPatch());
   PX.save.disabled = false;
@@ -285,7 +294,7 @@ async function pxSave() {
 }
 
 async function pxTest() {
-  if (!PX.url.value.trim()) { toast(t('mgr_px_need_url')); return; }
+  if (pxMode() === 'manual' && !PX.url.value.trim()) { toast(t('mgr_px_need_url')); return; }
   PX.test.disabled = true;
   pxStatus(t('mgr_px_testing'), 'var(--muted)');
   const r = await window.butler.testProxy(pxPatch());

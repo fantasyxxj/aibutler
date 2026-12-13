@@ -108,7 +108,7 @@
       x.type = 'button';
       x.textContent = '✕';
       x.title = S().board_close || '';
-      x.addEventListener('click', () => remove(slot));
+      x.addEventListener('click', () => { remove(slot); if (typeof deps.onUserClose === 'function') deps.onUserClose(slot); });   // 只有用户点 ✕ 才算「关了」, AI 撤不算
       tools.appendChild(x);
       card.appendChild(head);
       const bodyEl = doc().createElement('div');
@@ -135,7 +135,14 @@
       const loc = typeof deps.locale === 'function' ? deps.locale() : '';
       const own = pickLang(pkg && pkg.title, loc);
       const label = title || own || slot;
-      const { bodyEl } = shell(slot, label, pkg && pkg.display === 'side' ? 'side' : 'top');
+      const { bodyEl, tools } = shell(slot, label, pkg && pkg.display === 'side' ? 'side' : 'top');
+      // 包声明了会把结果交回助手(await_result), 标题栏挂个小标签让人知道「做完会告诉助手」
+      if (pkg && pkg.await_result && S().board_reports_back) {
+        const tag = doc().createElement('span');
+        tag.className = 'board-tag';
+        tag.textContent = S().board_reports_back;
+        tools.insertBefore(tag, tools.firstChild);
+      }
       if (!pkg) {
         note(bodyEl, `${S().ui_unknown || 'unknown interface package'}: ${pkgId}`, true);
         return;

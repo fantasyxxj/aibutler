@@ -2,7 +2,7 @@
 // 由 agent.js 拆出(内核抽包第 1 步)。方法体逐字搬运, 经 util.mixin 挂回 Butler.prototype。
 const { cfg } = require('../host');
 const { hasCjkEscape } = require('../escape-guard');
-const { FORCE_SEDIMENT_TOOLS, MEMORY_WRITE_TOOLS, BOOKKEEPING_TOOLS, sumInput, deliveredText } = require('./util');
+const { FORCE_SEDIMENT_TOOLS, MEMORY_WRITE_TOOLS, NON_BOUNDARY_TOOLS, sumInput, deliveredText, replyPlan, isFormattedSeg } = require('./util');
 const { classifyAccessError, classifySdkError, dropSubscriptionToken } = require('./env');
 const { OUTPUT_CHECKS } = require('./output-rules');
 const { outputVerdict } = require('../rule-registry');
@@ -162,10 +162,16 @@ class ConsumeMixin {
             if (b.type === 'text' && b.text) { outChars += b.text.length; if (!this._deltaText || msg.error) { this._cur += b.text; this._emit('onText', b.text); } }
             // 每个工具调用抛成一条持久条目(而非挤成一条转瞬 activity), 渲染层排进消息流、不清除
             else if (b.type === 'tool_use') {
-              // 段落边界: 到这里为止说的话是过程, 交出去的回复从下一段算起(deliveredText); 记账类工具不算边界
-              const bookkeeping = BOOKKEEPING_TOOLS.test(b.name || '');
-              if (!bookkeeping && this._cur.length > (this._segStart || 0)) { this._prevSegStart = this._segStart || 0; this._segStart = this._cur.length; }
-              else if (bookkeeping && this._cur && !/\n\s*$/.test(this._cur)) this._cur += '\n\n';   // 不切段, 但记账前后两段话分开, 别粘成「{{btn:晚安}}两步都…」
+              // 段落边界: 到这里为止说的话是过程, 交出去的回复从下一段算起(deliveredText); 记账类和 plugin_open 不算边界(NON_BOUNDARY_TOOLS)
+              const boundary = !NON_BOUNDARY_TOOLS.test(b.name || '');
+              // 刚结束的这段带格式(表格/列表/图/控件)就是结果: 记进 _keptSegs 照交, keep 告诉屏幕别退灰(util.js isFormattedSeg)
+              let keep = false;
+              if (boundary && this._cur.length > (this._segStart || 0)) {
+                keep = isFormattedSeg(this._cur.slice(this._segStart || 0));
+                if (keep) (this._keptSegs ||= []).push([this._segStart || 0, this._cur.length]);
+                this._prevSegStart = this._segStart || 0; this._segStart = this._cur.length;
+              }
+              else if (!boundary && this._cur && !/\n\s*$/.test(this._cur)) this._cur += '\n\n';   // 不切段, 但前后两段话分开, 别粘成「{{btn:晚安}}两步都…」
               argChars += JSON.stringify(b.input || {}).length;
               // 入参空不空只有这条组装后的消息说了算。SDK 的 assistant 消息可能先于 content_block_stop 到达,
               // 那时分片还没收全, 落盘会存下一截假的半成品 —— 所以没 stop 就只打标记, 交给 stop 那边落。
@@ -176,7 +182,7 @@ class ConsumeMixin {
                 else { frag.emptyInput = true; if (frag.stopped) this._dumpLostArgs(frag, frag.raw ? 'assembled_but_dropped' : 'no_fragments'); }
               }
               toolLog.start(this.name, b);
-              this._emit('onTool', { desc: this._describeTool(b), name: b.name, bookkeeping });   // bookkeeping: 屏上前一段别退成过程行
+              this._emit('onTool', { desc: this._describeTool(b), name: b.name, boundary, keep });   // boundary=false: 屏上前一段别退成过程行
               // 🔴 存在实例上而不是走事件: 沉淀轮是自言自语, `onTool` 在 UI_EVENTS 里被静音掐掉,
               // 退出遮罩靠事件永远收不到"它正在干什么"。这里记的是状态, 静音管不着。
               // 写了几条记忆**不在这里另记** —— 下面已有 `_turnMemoryWrites`, 再加一个必然漂。
@@ -291,8 +297,10 @@ class ConsumeMixin {
             this._emit('onCtxSample', { kind: 'wake_base', seq: this._ctxSeq, ctx: this.lastInput, base: this.wakeCtxBase, delta: null, tools: [], model: this.model });
           }
           this._emit('onUsage', this.usage());
-          const finalText = deliveredText(this._cur, this._segStart, this._prevSegStart);
-          this._segStart = 0; this._prevSegStart = 0;
+          const finalText = deliveredText(this._cur, this._segStart, this._prevSegStart, this._keptSegs);
+          // 前一段算不算回复(短收尾/只有控件), 屏幕收尾照这个把它的灰去掉 —— 跟 deliveredText 同一判据(util.js replyPlan)
+          const withPrev = replyPlan(this._cur, this._segStart, this._prevSegStart).withPrev;
+          this._segStart = 0; this._prevSegStart = 0; this._keptSegs = [];
           // 🔴 这段文本是模型逐字产出的, 还是 CLI 整块塞进来的 —— 判认证失效只认后者。
           // 模型开口必然走 stream_event/text_delta(_deltaText 累积); CLI 注入的 401 不经过模型、
           // 没有 token 流, _deltaText 必空。这是结构性事实, 比"文本长得像不像报错"可靠:
@@ -385,7 +393,7 @@ class ConsumeMixin {
           if (this.compactRequested && !interrupted) { compactReason = this.compactRequested; this.compactRequested = null; }
           this._logUtterance('assistant', finalText, 'reply');
           this._evalMemoryNudge();   // 本回合有沉淀特征却零 memory_* → 挂一条提醒, 下条真人消息带出去
-          this._emit('onResult', { finalText, interrupted });
+          this._emit('onResult', { finalText, interrupted, withPrev });
           // 多人格互通: 有挂起的 askOnce → 用本轮 finalText 回给它。UI 已经通过 onResult 显示了, 一举两得。
           if (this._askPending.length) {
             const resolve = this._askPending.shift();
@@ -438,7 +446,7 @@ class ConsumeMixin {
       // _q/_queue/_busy —— 新流从此没人认得它, 下一条 submit 又建一条, 分身越滚越多。
       if (this._q === q) {
         if (died) this._endTurnWithoutResult({ died: true });   // 子进程自己死了: 这一轮等不到 result, 补收尾(stream.js)
-        this._q = null; this._queue = null; this._busy = false; this._cur = ''; this._deltaText = ''; this._segStart = 0; this._prevSegStart = 0;
+        this._q = null; this._queue = null; this._busy = false; this._cur = ''; this._deltaText = ''; this._segStart = 0; this._prevSegStart = 0; this._keptSegs = [];
         this._turnStreamed = false;
       }
       // 流【死】了(子进程自己退了/管道断了)= 等在它上面的 askOnce 再也等不到 result。不放行,

@@ -55,9 +55,10 @@ class Butler {
     // 切换后要等会话重开(关标签重开/重启 app/下次压缩)才生效——SDK query 的 model 每次启动定死, 中途不能改。
     this.preferredModel = opts.model || null;
     // 接入方式(人格级, 持久化到 registry.accessMode): 'api' = 用系统设置里存的那把 key,
-    // 其余(含缺省) = 用登录的订阅账号。系统设置只是凭据仓库, 启不启用由这里说了算。
+    // 'chatgpt' = 用系统设置里登录的 ChatGPT 订阅(只走 Butler 引擎, token 由 core/chatgpt-auth.js 现给),
+    // 其余(含缺省) = 用登录的 Claude 订阅账号。系统设置只是凭据仓库, 启不启用由这里说了算。
     // 与 preferredModel 同命: env 在 spawn 那刻定死, 改完要重开这个人格才生效。
-    this.accessMode = opts.accessMode === 'api' ? 'api' : 'subscription';
+    this.accessMode = opts.accessMode === 'api' || opts.accessMode === 'chatgpt' ? opts.accessMode : 'subscription';
     // 凭据仓库里认领哪一条(registry.credentialId)。空 = 跟默认那条走 ——
     // 老人格没有这个字段, 空着照常能起, 这是"多把 key"不惊动存量的关键。
     this.credentialId = opts.credentialId || '';
@@ -389,7 +390,8 @@ class Butler {
     // 生成标题或压缩时才炸。所以不切主对话, 改成把流叠掉: 下一句话 ensureStream 自动重建,
     // buildEnv 带的是新模型名, 全套一致。park 保留会话对象与 LINE/TG 通路, 还会补一次唤醒 ——
     // 对店主是无感的, app 不用退。
-    if (access && access.base_url) {
+    // ChatGPT 订阅同理: Butler 引擎没有 setModel, 叠流重建最干净(token 每次请求现取, 重建不用重登)
+    if ((access && access.base_url) || this.accessMode === 'chatgpt') {
       if (next) { this.model = next; this._applyModelWindow(next); }
       const parked = await this.park();
       // 刻意不发 model-switch-notice: submit 会把刚叠掉的流又建起来, park 就白做了;

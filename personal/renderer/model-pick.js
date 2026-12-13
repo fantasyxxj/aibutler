@@ -5,14 +5,15 @@
 
 (function () {
   // 缓存按【接入方式 + 哪条凭据】分桶: 两条凭据多半是两个网关, 能开的模型清单不一样。
+  // useApi 三态: true = 用 key · false = Claude 订阅 · 'chatgpt' = ChatGPT 订阅(清单现拉那个账号的)
   const cache = {};
-  const keyOf = (useApi, cred) => (useApi ? `api:${cred || ''}` : 'sub');
+  const keyOf = (useApi, cred) => (useApi === 'chatgpt' ? 'chatgpt' : useApi ? `api:${cred || ''}` : 'sub');
   async function load(useApi, credentialId, { fresh = false } = {}) {
     const k = keyOf(useApi, credentialId);
     if (!fresh && cache[k]) return cache[k];
     let v;
     try {
-      const r = await window.butler.listModelOptions({ useApi: !!useApi, credentialId: credentialId || '' });
+      const r = await window.butler.listModelOptions({ useApi: useApi === true, credentialId: credentialId || '', access: useApi === 'chatgpt' ? 'chatgpt' : '' });
       v = { options: (r && r.options) || [], src: r || null };
     } catch (e) { console.error('[model-pick] listModelOptions failed:', e && e.message); v = { options: [], src: null }; }
     cache[k] = v;
@@ -25,7 +26,9 @@
   // 登记簿里存着的那一对(接入方式 + key)以登记簿为准。
   const LAST_MODEL_KEY = 'butler.lastModelByKey';
   const lastModels = () => { try { return JSON.parse(localStorage.getItem(LAST_MODEL_KEY) || '{}'); } catch (_) { return {}; } };
-  const accessOf = (p) => (p.accessMode === 'api' ? 'api' : 'subscription');
+  const accessOf = (p) => (p.accessMode === 'api' || p.accessMode === 'chatgpt' ? p.accessMode : 'subscription');
+  // 接入方式 → load / peek 认的那个 useApi 三态
+  const useApiOf = (access) => (access === 'chatgpt' ? 'chatgpt' : access === 'api');
   function lastModelFor(p, access, cred) {
     if (access === accessOf(p) && (access !== 'api' || cred === (p.credentialId || ''))) return p.model || '';
     return lastModels()[`${p.id}|${access}|${cred}`] || '';
@@ -52,5 +55,5 @@
   // id 不在 label 里就补上 —— 手写清单的 label 只有中文描述, 走网关时 id 才是关键信息
   const label = (o) => (!o.id || String(o.label || '').includes(o.id) ? (o.label || o.id) : `${o.label || o.id} — ${o.id}`);
 
-  window.ModelPick = { load, peek, accessOf, lastModelFor, rememberModel, choose, probeDaily, label };
+  window.ModelPick = { load, peek, accessOf, useApiOf, lastModelFor, rememberModel, choose, probeDaily, label };
 })();

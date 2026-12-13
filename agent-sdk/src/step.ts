@@ -17,6 +17,7 @@ export interface StepCall { id: string; name: string; input: any; invalid?: stri
 
 export interface StepResult {
   blocks: any[];
+  pending: any[];           // blocks not yet handed to the host (server-tool blocks already went out via emitBlock)
   calls: StepCall[];
   usage: ReturnType<typeof toCcUsage>;
   stopReason: string;
@@ -34,6 +35,10 @@ export interface StepArgs {
   providerOptions?: any;    // 如 Anthropic 推理: { anthropic: { thinking: { type: 'enabled', budgetTokens } } }
   signal: AbortSignal;
   emitEvent: (ev: any) => void;
+  // Server-run tool blocks (web_search) are handed out the moment they finish, not with the rest at step end:
+  // the text after them has already streamed, and a search reported after the text reads as "tool called after
+  // the answer" on screen, which greys the whole answer out (12-12, every OpenAI reply that searched).
+  emitBlock?: (block: any) => void;
 }
 
 // AI SDK 的兼容性警告(如 "unsupported reasoning metadata")每次调用都打一遍。同一句只记一次。
@@ -80,6 +85,8 @@ export async function runStep(a: StepArgs): Promise<StepResult> {
   let text = '';
   let failed: unknown = null;
   let cut = false;
+  const early = new Set<number>();
+  const handOut = (i: number) => { if (a.emitBlock) { early.add(i); a.emitBlock(blocks[i]); } };
 
   const open = (key: string, block: any) => {
     const i = blocks.length;
@@ -142,7 +149,7 @@ export async function runStep(a: StepArgs): Promise<StepResult> {
           }
           const input = p.input && typeof p.input === 'object' ? p.input : {};
           blocks[i].input = input;
-          if (p.providerExecuted) break;      // 服务端自己执行(web_search), 不归 loop 跑
+          if (p.providerExecuted) { handOut(i); break; }      // 服务端自己执行(web_search), 不归 loop 跑
           const call: StepCall = { id: p.toolCallId, name: p.toolName, input };
           if (p.invalid) call.invalid = String(p.error?.message || p.error || 'invalid tool call');
           calls.push(call);
@@ -155,6 +162,7 @@ export async function runStep(a: StepArgs): Promise<StepResult> {
           const out = p.type === 'tool-error' ? { type: 'web_search_tool_result_error', error_code: String(p.error?.message || p.error || 'error') } : p.output;
           const i = open(`x:${p.toolCallId}`, { type: 'web_search_tool_result', tool_use_id: p.toolCallId, content: out });
           close(i);
+          handOut(i);
           break;
         }
         case 'finish-step':
@@ -193,7 +201,7 @@ export async function runStep(a: StepArgs): Promise<StepResult> {
   responseMessages = responseMessages
     .map((m) => m.role !== 'assistant' || !Array.isArray(m.content) ? m : { ...m, content: m.content.filter((p: any) => !blank(p)) })
     .filter((m) => m.role !== 'assistant' || !Array.isArray(m.content) || m.content.length);
-  return { blocks: blocks.filter((b) => !blank(b)), calls, usage, stopReason, responseMessages, text };
+  return { blocks: blocks.filter((b) => !blank(b)), pending: blocks.filter((b, i) => !early.has(i) && !blank(b)), calls, usage, stopReason, responseMessages, text };
 }
 
 function rebuildAssistant(blocks: any[]): any {

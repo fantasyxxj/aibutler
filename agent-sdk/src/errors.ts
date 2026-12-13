@@ -3,6 +3,7 @@
 // billing_error / rate_limit / invalid_request; 认不出的给 server_error / unknown, 宿主会退回原文判断。
 
 import { NoOutputGeneratedError, InvalidResponseDataError } from 'ai';
+import { chatgptErrorOf } from './providers/chatgpt.js';
 
 // 回复说到一半流就断了: AI SDK 不抛错, 只把这一步的 finishReason 标成 interrupted(Anthropic / OpenAI / DeepSeek 实测)。
 // step.ts 认到它就抛这个, 走和断流一样的重试。
@@ -51,6 +52,10 @@ export function classify(e: any): ClassifiedError {
     : typeof e?.status === 'number' ? e.status : null;
   const body = String(e?.responseBody || '');
   const message = String(e?.message || e || 'unknown error') + (body ? ` · ${body.slice(0, 300)}` : '');
+  // ChatGPT 订阅的专用错误码(开流前的 HTTP 错误和流里的 response.failed 都带): 照官方文档的处置定种类和要不要重试,
+  // 人话放最前面, 原文跟在后面(宿主横幅显示原文时用户看得见该去哪处理)
+  const cg = chatgptErrorOf(`${e?.message || ''} ${body}`);
+  if (cg) return { kind: cg.kind, status, retryable: cg.retryable, message: `${cg.text}${cg.param ? ` (param: ${cg.param})` : ''} [${cg.code}] · ${message}` };
   if (status == null) {
     // 没有状态码: 网络层(断线 / 超时 / DNS)值得重试; 请求本身不合法(AI SDK 的 InvalidPrompt 之类)重试也是白费
     // 流中途断开、没收到结束块: AI SDK 抛 NoOutputGeneratedError —— 按错误类型认, 网关抖一下重发就好

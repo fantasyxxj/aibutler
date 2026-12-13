@@ -10,13 +10,21 @@ export interface ModelInfo { contextWindow: number; maxOutput: number }
 // 官方没写清的型号不收, 认不出的走最后的兜底。正则不锚开头, 网关常加 `openai/` 之类前缀。
 const D = '(-\\d{4}-\\d{2}-\\d{2})?$';   // 可选的日期快照后缀
 const TABLE: Array<[RegExp, ModelInfo]> = [
+  // ChatGPT 订阅(chatgpt/<slug>): 型号由账号的清单现给, 官方没公布这条路的窗口 —— 取保守的 200K;
+  // 输出上限这条路不许传(max_output_tokens 在禁用字段里), 这里的数只用于本地估算
+  [/^chatgpt\//i,                                     { contextWindow: 200_000,   maxOutput: 32_000 }],
   // Anthropic
   [/\[1m\]$/i,                                        { contextWindow: 1_000_000, maxOutput: 32_000 }],
   [/claude-(opus-4-[78]|opus-5|sonnet-5|fable-5)/i,   { contextWindow: 1_000_000, maxOutput: 32_000 }],
   [/claude-(opus|sonnet)/i,                           { contextWindow: 200_000,   maxOutput: 32_000 }],
   [/claude-haiku/i,                                   { contextWindow: 200_000,   maxOutput: 32_000 }],
-  // OpenAI  developers.openai.com/api/docs/models/<id>
-  [new RegExp('gpt-5(\\.1)?(-mini|-nano|-pro)?' + D, 'i'), { contextWindow: 400_000, maxOutput: 32_000 }],
+  // OpenAI  developers.openai.com/api/docs/models/<id>(12-12 核)。官方的 context window 含输出,
+  // 这里写的是能放进去的最大输入 = 窗口 − 128K 输出(gpt-6.2 页面直接写了 922,000 max input), 压缩按它算。
+  // 之后的新型号由服务器那份表补(core/model-windows-remote.js), 不必等发版。
+  [new RegExp('gpt-5\\.4-(mini|nano)' + D, 'i'),        { contextWindow: 272_000,   maxOutput: 32_000 }],
+  [new RegExp('gpt-5\\.6-cyber' + D, 'i'),              { contextWindow: 272_000,   maxOutput: 32_000 }],
+  [new RegExp('gpt-(6(\\.\\d+)?|5\\.[4-9])(-(astra|sol|terra|luna))?(-pro)?' + D, 'i'), { contextWindow: 922_000, maxOutput: 32_000 }],
+  [new RegExp('gpt-5(\\.[1-3])?(-codex(-max|-mini)?|-mini|-nano|-pro)?' + D, 'i'), { contextWindow: 272_000, maxOutput: 32_000 }],
   [new RegExp('gpt-4\\.1(-mini|-nano)?' + D, 'i'),      { contextWindow: 1_047_576, maxOutput: 32_000 }],
   [new RegExp('gpt-4o' + D, 'i'),                       { contextWindow: 128_000,   maxOutput: 16_384 }],
   [new RegExp('(^|/)(o3|o4-mini)' + D, 'i'),            { contextWindow: 200_000,   maxOutput: 32_000 }],
