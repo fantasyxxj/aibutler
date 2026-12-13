@@ -1,6 +1,6 @@
 // empty-state.js — 一个人格都没有时的那一屏: 两步建出第一个人格。
 //
-// ① 接上 AI: 两张卡片「用 Claude 订阅」/「用 API Key」, 右上角能改界面语言(首启不再弹框问语言,
+// ① 接上 AI: 三张卡片「用 API Key」/「用 Claude 订阅」/「用 ChatGPT 订阅」(文案在 i18n-chatgpt.js 的 cg_es_*), 右上角能改界面语言(首启不再弹框问语言,
 //    出生教育读的是建人格那一刻的语言, 在这里改就来得及)。
 // ② 起名字: 名字(默认「管家」)+ 可选头像 + 模型(有推荐默认值); 引擎、人格目录收进「高级」。
 // 作者 2026-11-06 定: 首启压到两屏, 技术决策不压在用户说第一句话之前。
@@ -89,7 +89,7 @@
 #emptyState .es-top .es-step{flex:1}
 #emptyState h3{margin:0 0 6px;font-size:19px}
 #emptyState .es-lede{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.6}
-#emptyState .es-opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#emptyState .es-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 #emptyState .es-opt{border:1.5px solid var(--line);border-radius:var(--radius);padding:14px;cursor:pointer;background:var(--panel-2);color:var(--text);display:flex;flex-direction:column;gap:6px}
 #emptyState .es-opt:hover{border-color:var(--btn-line)}
 #emptyState .es-opt.on{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 22%,transparent)}
@@ -109,6 +109,7 @@
 #emptyState select,#emptyState input[type=text]{background:var(--field);color:var(--text);
   border:1px solid var(--line);border-radius:var(--radius-sm);padding:7px 9px;font-size:13px;width:100%;min-width:0}
 #emptyState .es-top select{width:auto;font-size:12px;padding:3px 6px}
+#emptyState .es-top .es-sys{font-size:12px;padding:3px 8px;margin-right:8px}
 #emptyState .es-opt-s select{font-size:12px;padding:4px 6px}
 #emptyState .es-name-row{display:flex;gap:12px;align-items:center}
 #emptyState .es-av{width:48px;height:48px;font-size:22px}
@@ -131,7 +132,7 @@
 
   let lang = 'zh-CN', S = {}, locales = [];
   const tt = (k, vars) => String((T[lang] || T['zh-CN'])[k] || T['zh-CN'][k] || '').replace(/\{(\w+)\}/g, (_, n) => (vars && vars[n] != null ? vars[n] : ''));
-  // 「Claude 订阅」卡片里的下载那段照搬系统设置的区块(cc-sdk-ui.js), 文案也用它那份(i18n-ccsdk.js)
+  // 「Claude 订阅」卡片里的下载那段照搬系统设置的区块(cc-sdk-ui.js), 文案也用它那份(i18n-ccsdk.js); ChatGPT 卡片用 i18n-chatgpt.js
   const st = (k, vars) => String(S[k] || '').replace(/\{(\w+)\}/g, (_, n) => (vars && vars[n] != null ? vars[n] : ''));
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const EMOJIS = ['🤖', '🦉', '🐱', '🦊', '🐼', '🌸', '🚀', '⭐', '🧠', '☕', '🎨', '📚'];
@@ -140,18 +141,19 @@
   async function probeAccess() {
     try {
       const d = await window.butler.listCredentials();
+      const cg = await window.butler.chatgptStatus().catch(() => null);
       return { sub: !!(d && d.subLoggedIn), cc: !(d && d.ccAvailable === false),
         creds: ((d && d.credentials) || []).filter((c) => c.keyState === 'ok'),
-        defCred: (d && d.defaultCredentialId) || '' };
-    } catch (_) { return { sub: false, cc: true, creds: [], defCred: '' }; }
+        defCred: (d && d.defaultCredentialId) || '', cg: !!(cg && cg.signedIn && cg.planEnabled), cgSt: cg };
+    } catch (_) { return { sub: false, cc: true, creds: [], defCred: '', cg: false, cgSt: null }; }
   }
 
   // 模型清单跟着【接入方式 + 哪条凭据】走: 订阅问 SDK, 走 key 问那个端点, 都拉不到才回落内置清单。
   const MODEL_CUSTOM = '__custom__';
   let _opts = [], _src = null;
-  async function loadModels(useApi, credentialId) {
+  async function loadModels(access, credentialId) {
     try {
-      const r = await window.butler.listModelOptions({ useApi: !!useApi, credentialId: credentialId || '' });
+      const r = await window.butler.listModelOptions({ useApi: access === 'api', credentialId: credentialId || '', access: access === 'chatgpt' ? 'chatgpt' : '' });
       _opts = (r && r.options) || []; _src = r || null;
     } catch (_) { _opts = []; _src = null; }
   }
@@ -179,7 +181,7 @@
     const ov = document.createElement('div');
     ov.id = 'emptyState';
     ov.innerHTML = `<div class="es-card">
-      <div class="es-top"><span class="es-step"></span><select class="es-lang"></select></div>
+      <div class="es-top"><span class="es-step"></span><button class="es-sys" data-s="sys_title"></button><select class="es-lang"></select></div>
       <section class="es-s1">
         <h3 data-t="s1Title"></h3><p class="es-lede" data-t="s1Lede"></p>
         <div class="es-opts">
@@ -199,6 +201,10 @@
               <span class="es-cc-state"></span>
               <button class="es-cc-on"></button><button class="es-cc-relaunch"></button>
             </div>
+          </div>
+          <div class="es-opt" data-acc="chatgpt">
+            <div class="es-opt-h" data-s="cg_es_title"></div><div class="es-opt-d" data-s="cg_es_desc"></div>
+            <div class="es-opt-s"><span class="es-cg-state"></span><button class="es-cg-login" data-s="sys_cc_on"></button></div>
           </div>
         </div>
         <div class="es-actions"><span></span><button class="es-next es-primary" data-t="next"></button></div>
@@ -239,6 +245,7 @@
     let acc = null, chosen = '', avatar = '', step = 1, dirUnsafe = false, ccProg = null, lastKey = '', lastCredSig = '', nameTouched = false;
     const paint = () => {   // 换语言后整屏重刷一遍文字
       ov.querySelectorAll('[data-t]').forEach((e) => { e.textContent = tt(e.dataset.t); });
+      ov.querySelectorAll('[data-s]').forEach((e) => { e.textContent = st(e.dataset.s); });
       q('.es-step').textContent = `${step} / 2`;
       q('.es-model-custom').placeholder = tt('modelPh');
       q('.es-model-sum').textContent = tierT('tier_manual'); tier.paint();
@@ -253,7 +260,7 @@
         if (r && r.ok) {
           lang = T[r.locale] ? r.locale : lang; S = r.strings || S; paint();
           const sel = q('.es-model'), keep = sel.value;   // 清单是拼好的文字, 换语言要重拼, 选中的那项保住
-          if (!sel.disabled && _src) { sel.innerHTML = modelHtml(useApi()); sel.value = keep; q('.es-model-src').textContent = srcNote(); }
+          if (!sel.disabled && _src) { sel.innerHTML = modelHtml(needModel()); sel.value = keep; q('.es-model-src').textContent = srcNote(); }
           await refresh();
         }
       } catch (_) {}
@@ -281,7 +288,9 @@
     };
 
     const useApi = () => chosen === 'api';
-    const usable = (a) => (a === 'api' ? acc.creds.length > 0 : acc.sub);
+    const needModel = () => chosen !== 'subscription';   // 只有 Claude 订阅有「跟随默认」, key 和 ChatGPT 都得选定一个型号
+    const usable = (a) => (a === 'api' ? acc.creds.length > 0 : a === 'chatgpt' ? acc.cg : acc.sub);
+    let cgBusy = false;
 
     // 🔴 拉清单要走网络, 这中间下拉里摆着的还是上一个端点的清单 —— 锁住, 否则会选中新端点不认识的模型。
     //    序号防连切: 快速换两次凭据时先发的可能后回。
@@ -292,9 +301,9 @@
       sel.disabled = true;
       sel.innerHTML = `<option value="">${esc(tt('modelLoading'))}</option>`;
       q('.es-model-src').textContent = '';
-      await loadModels(useApi(), q('.es-cred').value);
+      await loadModels(chosen, q('.es-cred').value);
       if (seq !== modelsSeq) return;
-      sel.innerHTML = modelHtml(useApi());
+      sel.innerHTML = modelHtml(needModel());
       sel.disabled = false;
       q('.es-model-src').textContent = srcNote();
       const manual = sel.value === MODEL_CUSTOM;   // 清单空着(拉不到)而又必须选: 直接落到手填
@@ -332,6 +341,12 @@
       q('.es-opt[data-acc=subscription]').style.display = acc.cc || ccBlock ? '' : 'none';
       q('.es-sub-ok').style.display = acc.sub ? '' : 'none';
       q('.es-login').style.display = acc.cc && !acc.sub ? '' : 'none';
+      const cg = acc.cgSt || {};   // 跟 Claude 卡片一样「未开启 + 开启」, 登录中/已登录沿用系统设置卡片(chatgpt-ui.js)的文字
+      q('.es-cg-state').textContent = cgBusy || cg.loggingIn ? st('cg_state_waiting') : acc.cg ? '✓ ' + st('cg_state_in', { email: cg.email || '—' })
+        : cg.signedIn ? st('cg_state_noplan', { email: cg.email }) : cg.keychain === false ? st('cg_no_keychain') : st('sys_cc_state_off');
+      q('.es-cg-state').className = acc.cg ? 'es-cg-state es-ok' : 'es-cg-state';
+      q('.es-cg-login').style.display = acc.cg ? 'none' : '';
+      q('.es-cg-login').disabled = cgBusy || !!cg.loggingIn || cg.keychain === false;
       q('.es-keys-ok').style.display = acc.creds.length ? '' : 'none';
       q('.es-keys-ok').textContent = tt('keysOk', { n: acc.creds.length });
       q('.es-setkey').textContent = tt(acc.creds.length ? 'manageKey' : 'addKey');
@@ -346,7 +361,7 @@
       }
       q('.es-cred').style.display = acc.creds.length > 1 ? '' : 'none';
       // 默认选 API Key(作者 11-07: key 卡放前面、默认它); 还没存 key 就停在这张上等他去添加, 下一步先灰着
-      if (!chosen || (chosen === 'subscription' && !usable(chosen))) chosen = 'api';
+      if (!chosen || (chosen !== 'api' && !usable(chosen) && !(chosen === 'chatgpt' && cgBusy))) chosen = 'api';
       ov.querySelectorAll('.es-opt').forEach((o) => o.classList.toggle('on', o.dataset.acc === chosen));
       q('.es-next').disabled = !chosen || !usable(chosen);
       // 只在"接入方式/凭据"真的变了才重拉, 否则轮询会把下拉一直重置
@@ -383,6 +398,15 @@
     // 配 key 发生在另一个窗口里, 这边收不到通知 —— 轮询是这里唯一靠得住的办法。
     const timer = setInterval(refresh, 2000);
 
+    q('.es-cg-login').addEventListener('click', async () => {
+      chosen = 'chatgpt'; cgBusy = true; q('.es-note1').textContent = ''; refresh();
+      let r = null;
+      try { r = await window.butler.chatgptLogin(); } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+      cgBusy = false;
+      if (!r || !r.ok) q('.es-note1').textContent = st('cg_login_failed', { err: (r && r.error) || '' });
+      refresh();
+    });
+    if (window.butler.onChatgptChanged) window.butler.onChatgptChanged(() => refresh());
     q('.es-login').addEventListener('click', async () => {
       chosen = 'subscription';
       q('.es-login').disabled = true;
@@ -405,6 +429,8 @@
       refresh();
     });
     q('.es-cc-relaunch').addEventListener('click', () => window.butler.ccSdkRelaunch());
+    // 还没人格时这是进系统设置的唯一入口: 网络代理(登 ChatGPT / Claude 常要先开)等都在那边
+    q('.es-sys').addEventListener('click', () => { try { window.butler.openSettingsWindow(); } catch (_) {} });
     q('.es-setkey').addEventListener('click', () => {
       chosen = 'api';
       try { window.butler.openSettingsWindow('models'); } catch (_) {}
@@ -423,13 +449,13 @@
       const mv = q('.es-model').value;
       let model = mv === MODEL_CUSTOM ? (q('.es-model-custom').value.trim() || undefined) : (mv || undefined);
       if (useApi() && !manualTouched && tier.model()) model = tier.model();   // 没动「自己选型号」就用按档试通的那个
-      if (useApi() && !model) { q('.es-note2').textContent = tt('needModel'); return; }
+      if (needModel() && !model) { q('.es-note2').textContent = tt('needModel'); return; }
       btn.disabled = true;
       btn.textContent = tt('creating');
       try {
         const r = await window.butler.createPersonaUI({
           name, avatar: avatar || undefined, homeDir: dir || undefined, isButler: true,
-          accessMode: useApi() ? 'api' : 'subscription',
+          accessMode: chosen,
           credentialId: useApi() ? (q('.es-cred').value || undefined) : undefined,
           model,
         });

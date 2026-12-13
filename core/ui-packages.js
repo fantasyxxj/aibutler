@@ -37,6 +37,11 @@ function registerPackage(payload) {
     display: payload.display === 'board' || payload.display === 'side' ? payload.display : undefined,
     // 切界面语言时能不能推一条 {locale} 进去让它自己重画。不声明的宿主只能整个重挂, 会冲掉没保存的输入。
     locale_push: payload.locale_push === true || undefined,
+    // 助手等不等这个面板的结果, 写包的人定(作者 12-11): true = 用户做完会把结果送回助手(包里必须有回传按钮),
+    // 没交就从常驻板撤下时宿主替它告诉助手; 不写 = 打开就完, 助手不等。plugin_find / plugin_open 回执照它说。
+    await_result: payload.await_result === true || undefined,
+    // 本机包写完时查出的毛病(core/packages.js lint): 谁打开它, plugin_open 回执里就告诉谁(作者 12-11, 不广播)
+    lint: Array.isArray(payload.lint) && payload.lint.length ? payload.lint.slice() : undefined,
     // 给人格读的说明跟包放在一起: summary 一句话(plugin_find 每条都带), usage 完整用法(要用时才读)。
     // keywords 供 plugin_find 按「要干什么」找到它。都可以是四语对象。
     summary: payload.summary || '',
@@ -70,7 +75,7 @@ function loadFromPackages(loaded) {
 function summary(locale) {
   // display = 包自己声明的默认摆法(`board` = 钉在聊天面板上面 / `side` = 挂右侧栏 / 不写 = 随对话流走)。**摆法是包的属性, 不是调用方式**:
   // 「营业中一直点」(预约名单/待办板)还是「偶尔用一次」由写包的人知道, 让 AI 每次现猜, 猜错了也没人反馈。
-  return all().map((p) => ({ id: p.id, title: pickTitle(p.title, locale), version: p.version, display: p.display,
+  return all().map((p) => ({ id: p.id, title: pickTitle(p.title, locale), version: p.version, display: p.display, await_result: p.await_result, lint: p.lint,
     summary: pickLang(p.summary, locale) || '', usage: pickLang(p.usage, locale) || '', keywords: pickLang(p.keywords, locale) || '' }));
 }
 

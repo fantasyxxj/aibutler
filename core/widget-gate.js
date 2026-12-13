@@ -9,7 +9,7 @@
 //
 // Per text block (a block ends at each tool call and at the end of the turn), line by line (12-02):
 //   - a line with no control in it goes on as it is written; inside a line only from a `{` `<` or
-//     backtick on does it wait for the line's end (a `{{word}}` template variable is not a control)
+//     backtick on does it wait for the line's end (a backticked `{{word}}` is talk, a bare one is held)
 //   - a line with a control, and everything after it in the block, is held to the block's end;
 //     a ```json / ```html / unnamed fence is held to its closing ``` and judged alone
 //   - opts.placeholder (personal 12-05): a held control line shows as that mark instead and the lines after
@@ -18,8 +18,9 @@
 //   - a line that is nothing but backticked controls was meant to be tapped: the backticks come off
 //   - held part broken → its controls (and only those) stay off the screen, the words around them show;
 //     at the turn's end the host asks once for the controls again (main/widget_retry)
-// Choices asked in plain words with no button at all are only visible once the reply is complete:
-// finalProblems() looks at the whole answer and the host asks for the buttons (main/widget_buttons_retry).
+// Whether a reply needs buttons at all is the assistant's call (presentation.md), not the gate's: the old
+// whole-reply check (finalProblems) asked 139 times in 11 days, every time for a reply that was not waiting on
+// anyone, and the assistant padded it with stale buttons — removed 12-11 (作者). Only the form of controls is checked here.
 'use strict';
 
 const FIELD = /\{\{(?:in|sel|pick|picks):/;
@@ -47,9 +48,12 @@ const INLINE = /`[^`\n]*`/g;
 const stripCode = (s) => String(s).replace(FENCE, '').replace(INLINE, '');
 
 const KINDS = ['in', 'sel', 'pick', 'picks', 'btn', 'cmd', 'ui', 'pin', 'mark'];
-// A {{…}} that tries to be a control: a word and a colon, or a control kind's name. A template variable
-// named in the text ({{ + one word + }}) is neither and stays plain text (12-02: it held back half a reply).
+// A {{…}} that tries to be a control: a word and a colon, or a control kind's name — caught even when the
+// closing }} never comes. Any other closed {{…}} outside code is broken too: {{…}} is reserved for controls
+// the screen draws, and talking about it goes in backticks (作者 12-11: `{{4 个就按实数说}}` showed as raw text).
 const CONTROLISH = new RegExp(`\\{\\{\\s*(?:[A-Za-z_-]+\\s*:|(?:${KINDS.join('|')})\\b)`);
+const BRACED = /\{\{[^\n]*?\}\}/;
+const brokenAt = (rest) => { const a = CONTROLISH.exec(rest), b = BRACED.exec(rest); return a && b ? (a.index <= b.index ? a : b) : a || b; };
 // A line that is nothing but backticked controls was meant to be tapped (作者 12-02: real buttons often come
 // wrapped in code) — take the backticks off. Words around a backticked control mean it is being talked about.
 const tapLines = (kinds) => new RegExp(`^[ \\t]*(?:\`\\{\\{(?:${kinds.join('|')}):[^\`\\n]*?\\}\\}\`[ \\t·|/、,，]*)+$`, 'gm');
@@ -74,6 +78,7 @@ function cutsOf(raw, opts = {}) {
   const good = new RegExp(`\\{\\{(?:${(opts.kinds || KINDS).join('|')}):${opts.spec || '[^\\n]*?'}\\}\\}`, 'g');
   cuts.push(...(bare.match(good) || []));
   for (const m of bare.replace(good, '').matchAll(new RegExp(CONTROLISH.source + '[^\\n]*?(?:\\}\\}|$)', 'gm'))) cuts.push(m[0]);
+  for (const m of bare.replace(good, '').matchAll(new RegExp(BRACED.source, 'g'))) cuts.push(m[0]);
   return [...new Set(cuts.filter(Boolean))];
 }
 // A line that is only <quiet/> means "nothing to say" on a turn the persona opened itself (daily note,
@@ -140,7 +145,7 @@ function check(text, opts = {}) {
   const marks = [];
   let m;
   while ((m = good.exec(s))) marks.push({ at: m.index, end: m.index + m[0].length, text: m[0], ...parseMarker(m[1], m[2]) });
-  const rest = s.replace(good, ''), lo = CONTROLISH.exec(rest);
+  const rest = s.replace(good, ''), lo = brokenAt(rest);
   if (lo) out.push({ code: 'malformed', sample: rest.slice(lo.index).split('\n')[0].slice(0, 60) });
   for (const k of marks) {
     const why = paramProblem(k, opts);
@@ -167,45 +172,30 @@ function check(text, opts = {}) {
   return out;
 }
 
-/**
- * The whole reply offers nothing to tap. 作者 11-15: almost every reply should end with controls —
- * so on a turn the person started, a reply without a single button or field asks for its next-step
- * buttons; the sample is the question in its last lines when there is one (the choices it lists sit
- * below it), else its last line.
- */
-function finalProblems(text) {
-  const s = stripCode(unwrapTaps(text)).trim();
-  if (!s || BUTTON.test(s) || FIELD.test(s) || /\{\{(?:ui|pin):/.test(s)) return [];
-  const tail = s.split('\n').map((l) => l.trim()).filter(Boolean).slice(-6);
-  const q = tail.filter((l) => /[?？]/.test(l)).pop();
-  return [{ code: q ? 'no_buttons_for_question' : 'no_buttons', sample: (q || tail[tail.length - 1] || '').slice(-80) }];
-}
-
 // What the assistant is told about each problem — English, the retry note is not shown to the person.
 const HOW = {
   fake_fence: 'a code block used as controls — write controls as {{…}} markers in the text, never inside ```',
   in_code: 'a control marker inside code formatting (backticks or a fence) shows as plain text — if you meant it to be tapped, write it bare; if you were showing how it is written, that is fine',
   json_control: 'controls written as JSON — they show as source text; write one {{btn:…}} per button, bare in the text',
-  raw_html: 'HTML form tags — they show as source text; use {{…}} markers',
+  raw_html: 'HTML form tags — they show as source text; a button is {{btn:text}}, a field {{in:key}}, a choice {{sel:key|A,B,C}} (or pick / picks), and fields end with one {{btn:…}} that sends them',
   html_fence: 'a form or button inside a ```html block — a fence is drawn only when it holds an <svg>, so this shows as code; write one {{btn:…}} per button, bare in the text',
   html_fence_hint: 'a form or button inside a ```html block shows as code — if you meant it to be tapped, write {{btn:…}} bare; if you were showing HTML code, that is fine',
-  malformed: 'a {{…}} marker the screen cannot draw — use only the kinds and the shape the Controls section gives',
-  bad_params: 'a marker with wrong parameters — `name|A,B,C|key=value`, plain values, no JSON or brackets',
+  malformed: 'a {{…}} marker the screen cannot draw — a button is {{btn:text}}, one marker per button ({{Yes}} → {{btn:Yes}}); {{…}} is only for controls, to mention it any other way put it in backticks',
+  bad_params: 'a marker with wrong parameters — the shapes are {{btn:text}} · {{in:key}} · {{sel:key|A,B,C}} · {{pick:key|A,B,C}} · {{picks:key|A,B,C}}: plain values split by commas, no JSON or brackets',
   unknown_command: 'a {{cmd:}} naming a command that does not exist — to open a panel call the plugin_open tool (it draws the panel itself, no button needed); {{cmd:}} only takes the `write:` line of a plugin_find entry',
   unknown_workflow: 'a {{cmd:wf_go}} naming a procedure that does not exist — wf_go only pages through a procedure whose button plugin_open already placed; a one-page panel (e.g. store-setup) opens with the plugin_open tool and the id plugin_find gives',
   button_groups: 'buttons in more than one group — put all buttons together once, at the end of the reply',
   button_fixes_value: 'a button that names a value the field beside it lets them change — to ask for a value keep the field and name the action on the button ("OK", "Save"); to offer a few values drop the field and give one button per value',
   no_button: 'a field with no button — fields never send by themselves; end with one button that sends them',
-  no_buttons_for_question: 'a question with nothing to tap — every choice or answer gets buttons',
-  buttons_in_panel_turn: 'buttons in a turn that opened a panel — the panel is the reply; they act in it and press its own Save, so write no buttons and no question beside it',
-  no_buttons: 'a reply with nothing to tap — end every reply with buttons for the likely next steps',
 };
-// buttons and commands other than plugin_open (an open-panel button is the panel's own entry)
-const TAP = /\{\{(?:btn:[^\n]*?|cmd:(?!plugin_open\b)[^\n]*?)\}\}/;
-const TAP_ALL = new RegExp(TAP.source, 'g');
 // Only a hint, never held back: the assistant may be talking about how controls are written (作者 11-15).
 const SOFT = new Set(['in_code', 'html_fence_hint']);
-const describe = (problems) => problems.map((p) => `- ${HOW[p.code] || p.code}: \`${p.sample}\``).join('\n');
+// A bare {{text}} was meant as a button: show the very line rewritten (作者 12-11: a rejection must give the right form).
+const asButtons = (sample) => sample.replace(/\{\{(?![A-Za-z_-]+\s*:)([^{}\n]+?)\}\}/g, '{{btn:$1}}');
+const describe = (problems) => problems.map((p) => {
+  const fix = p.code === 'malformed' ? asButtons(p.sample) : p.sample;
+  return `- ${HOW[p.code] || p.code}: \`${p.sample}\`${fix !== p.sample ? ` → \`${fix}\`` : ''}`;
+}).join('\n');
 
 function create(opts = {}) {
   const kinds = opts.kinds || KINDS;
@@ -218,12 +208,12 @@ function create(opts = {}) {
   let problems = [];
   let soft = [];             // hints only (SOFT): shown as written, the next turn gets one line about it
   let redo = false;          // something kept off still has to reach them (see needsRedo)
-  let panel = false;         // plugin_open ran this turn: the panel is the reply, so no buttons (作者 11-20)
+  let panel = false;         // plugin_open ran this turn: the panel is the reply, so the turn is not asked for buttons (作者 11-20)
   const tapLine = new RegExp(tapLines(kinds).source);
 
   const controlLine = (l) => {
     const bare = l.replace(INLINE, '');
-    return tapLine.test(l.replace(/\n$/, '')) || CONTROLISH.test(bare) || RAW_HTML.test(bare)
+    return tapLine.test(l.replace(/\n$/, '')) || CONTROLISH.test(bare) || BRACED.test(bare) || RAW_HTML.test(bare)
       || /^\s*\{\s*$/.test(l) || JSON_CONTROL.test(bare);
   };
   // How much of an unfinished line may go now: up to a `{` `<` or a code span that may hold one.
@@ -315,12 +305,6 @@ function create(opts = {}) {
       let h = unwrapTaps(held, kinds);
       endBlock();
       swap = shown;
-      // the panel is what they act on next; a button beside it competes with its own Save (11-20 dev: 「已经填好了」)
-      if (panel && TAP.test(h)) {
-        soft.push({ code: 'buttons_in_panel_turn', sample: (h.match(TAP) || [''])[0] });
-        h = h.replace(TAP_ALL, '').replace(/[ \t]+\n/g, '\n');
-        if (!h.trim()) return out;
-      }
       const p = check(h, opts), hard = p.filter((x) => !SOFT.has(x.code));
       soft = soft.concat(p.filter((x) => SOFT.has(x.code)));
       return out + (hard.length ? keepOff(h, hard) : h);
@@ -341,7 +325,8 @@ function create(opts = {}) {
     discardBlock() { endBlock(); },
     /** Next turn. */
     reset() { endBlock(); cuts = []; problems = []; soft = []; redo = false; panel = false; },
-    /** plugin_open ran in this turn: from here on buttons are taken off, and the turn is not asked for any. */
+    /** plugin_open ran in this turn: the turn is not asked for buttons. Which buttons may stand beside the panel is
+     *  the plugin_open receipt's business (core/agent/plugin-tools.js): none that repeat the panel's own (作者 12-11). */
     panelOpened() { panel = true; },
     opened() { return panel; },
   };
@@ -356,4 +341,4 @@ function shownBefore(finalText, held) {
   return line ? `"${line.slice(-120)}"` : 'the sentences before it';
 }
 
-module.exports = { create, check, finalProblems, describe, shownBefore, unwrapTaps, forHistory, SOFT, FIELD, BUTTON };
+module.exports = { create, check, describe, shownBefore, unwrapTaps, forHistory, SOFT, FIELD, BUTTON };

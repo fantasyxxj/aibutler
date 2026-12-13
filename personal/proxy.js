@@ -8,33 +8,75 @@
 //
 // 注意 ②: npm 装的 undici 和 Node 内建 fetch 是**两个实例**, 只调 setGlobalDispatcher 不换 fetch
 // 是没用的(实测内建 fetch 命中代理 0 次)。所以这里直接把 globalThis.fetch 换掉。
+//
+// 三种模式(settings.proxy.mode): off 直连 · manual 用户填的地址 · system 跟系统代理(作者 2026-12-10 定: 要用户自己选,
+// 不是测到系统有代理就用)。旧设置没有 mode: enabled+url 当 manual, 否则 off。系统代理靠 Electron 的 resolveProxy 读,
+// 结果缓存在 _sys; refreshSystem() 重读一次 —— 启动 · 保存设置 · 每次登 ChatGPT 前各调一次(用户常常装完才开代理软件),
+// 另有 watchSystem() 在后台定时重读。
 'use strict';
 
 const { fetch: undiciFetch, EnvHttpProxyAgent, Agent, setGlobalDispatcher } = require('undici');
 
 const ENV_KEYS = ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'NO_PROXY', 'no_proxy'];
 let _fetchPatched = false;
-let _current = { on: false, url: null, no_proxy: '' };
+let _current = { on: false, mode: 'off', url: null, no_proxy: '', system: null };
+let _last = null;                                   // 最近一次 apply 的设置, refreshSystem 读完系统代理后照它重套
+let _sys = { url: null, raw: '', socks: false };    // 系统代理: raw 是 resolveProxy 原话, url 是能用的那条 HTTP(S) 代理
+let _resolve = (target) => require('electron').session.defaultSession.resolveProxy(target);
+const SYS_NO_PROXY = 'localhost,127.0.0.1,::1';     // 跟系统代理时本机回环永远直连(ChatGPT 登录回调 · 本机 API)
 
-function current() { return { ..._current }; }
+function current() { return { ..._current, system: { ..._sys } }; }
+const modeOf = (p) => (['off', 'system', 'manual'].includes(p.mode) ? p.mode : (p.enabled && String(p.url || '').trim() ? 'manual' : 'off'));
 
 // current() → apply() 能吃的形状, 供"测试连接"结束后原样还原。
 function _asSettings(c) {
-  return { proxy: { enabled: c.on, url: c.url || '', no_proxy: c.no_proxy || '' } };
+  return { proxy: { mode: c.mode, enabled: c.mode === 'manual', url: c.mode === 'manual' ? c.url || '' : '', no_proxy: c.userNoProxy || '' } };
+}
+
+// resolveProxy 的回话是 PAC 写法: "PROXY h:p; DIRECT" · "DIRECT" · "HTTPS h:p" · "SOCKS5 h:p"。只认 HTTP(S) 代理, undici 不会 SOCKS。
+function parsePac(raw) {
+  const parts = String(raw || '').split(';').map((x) => x.trim()).filter(Boolean);
+  for (const t of parts) {
+    const m = /^(PROXY|HTTP|HTTPS)\s+(\S+)$/i.exec(t);
+    if (m) return { url: `${m[1].toUpperCase() === 'HTTPS' ? 'https' : 'http'}://${m[2]}`, socks: false };
+  }
+  return { url: null, socks: parts.some((t) => /^SOCKS/i.test(t)) };
+}
+
+// 重读系统代理并按最近的设置重套。读不到(不在 Electron 里 / 出错)当作系统没设代理。
+async function refreshSystem(target = 'https://api.openai.com') {
+  let raw = '';
+  try { raw = String((await _resolve(target)) || ''); } catch (_) {}
+  if (raw !== _sys.raw && _current.mode === 'system') console.log(`[proxy] 系统代理: ${_sys.raw || '(没读过)'} → ${raw || '(空)'}`);
+  _sys = { ...parsePac(raw), raw };
+  if (_last) apply(_last);
+  return current();
+}
+
+// 选了系统代理时在后台跟着系统走: Chromium 刚启动时代理配置还没载入, resolveProxy 会先回 DIRECT(12-10 dev 实测),
+// 所以启动 2 秒后再读一次; 之后每分钟读一次, 用户中途开关代理软件也跟得上。没选系统代理时什么都不做。
+let _watch = null;
+function watchSystem(firstMs = 2000, everyMs = 60000) {
+  if (_watch) return;
+  const tick = () => { if (_current.mode === 'system') refreshSystem().catch(() => {}); };
+  const t = setTimeout(tick, firstMs); if (t.unref) t.unref();
+  _watch = setInterval(tick, everyMs); if (_watch.unref) _watch.unref();
 }
 
 // 幂等: 设置面板改一次调一次。
 function apply(settings) {
+  _last = settings;
   const p = (settings && settings.proxy) || {};
-  const url = String(p.url || '').trim();
-  const on = !!(p.enabled && url);
+  const mode = modeOf(p);
+  const url = mode === 'manual' ? String(p.url || '').trim() : mode === 'system' ? (_sys.url || '') : '';
+  const on = !!url;
 
   for (const k of ENV_KEYS) delete process.env[k];
   if (on) {
     // 大小写两套都设: 各家 CLI 认哪个的都有, 少设一个就有工具漏网。
     process.env.HTTP_PROXY = url;  process.env.http_proxy = url;
     process.env.HTTPS_PROXY = url; process.env.https_proxy = url;
-    const np = String(p.no_proxy || '').trim();
+    const np = String(p.no_proxy || '').trim() || (mode === 'system' ? SYS_NO_PROXY : '');
     if (np) { process.env.NO_PROXY = np; process.env.no_proxy = np; }
   }
 
@@ -42,7 +84,7 @@ function apply(settings) {
   setGlobalDispatcher(on ? new EnvHttpProxyAgent() : new Agent());
   if (!_fetchPatched) { globalThis.fetch = undiciFetch; _fetchPatched = true; }
 
-  _current = { on, url: on ? url : null, no_proxy: on ? String(p.no_proxy || '').trim() : '' };
+  _current = { on, mode, url: on ? url : null, no_proxy: on ? (process.env.NO_PROXY || '') : '', userNoProxy: String(p.no_proxy || '').trim() };
   return current();
 }
 
@@ -62,6 +104,7 @@ async function test(settings, timeoutMs = 8000) {
   const t0 = Date.now();
   try {
     apply(settings);
+    if (modeOf((settings && settings.proxy) || {}) === 'system') await refreshSystem();
     const resp = await fetch('https://api.anthropic.com/v1/models', {
       method: 'GET', signal: AbortSignal.timeout(timeoutMs),
     });
@@ -75,4 +118,4 @@ async function test(settings, timeoutMs = 8000) {
   }
 }
 
-module.exports = { apply, test, current, envForChild };
+module.exports = { apply, test, current, envForChild, refreshSystem, watchSystem, parsePac, _setResolver: (f) => { _resolve = f; } };

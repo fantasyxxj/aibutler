@@ -34,6 +34,7 @@ export class Session {
   modelId = '';
   family: Family = 'anthropic';
   providerOptions: any = undefined;
+  baseOptions: any = undefined;   // 这家协议每次都要带的(ChatGPT 订阅的 store:false), 与 providerOptions 合并后发
   contextWindow = 200_000;
   windowKnown = false;   // 模型表认得这个型号才是真窗口; 认不出时 contextWindow 只是兜底值
   maxOutput = 16_384;
@@ -71,8 +72,8 @@ export class Session {
   async setup(): Promise<void> {
     this.system = buildSystemPrompt(this.opts.systemPrompt, this.cwd);
     try {
-      const r = resolveModel(this.opts.model, this.env, this.tap.fetch, this.sessionId);
-      this.model = r.model; this.modelId = r.id; this.family = r.family;
+      const r = resolveModel(this.opts.model, this.env, this.tap.fetch, this.sessionId, { chatgptToken: this.opts.chatgptToken, log: this.log });
+      this.model = r.model; this.modelId = r.id; this.family = r.family; this.baseOptions = r.baseOptions;
       // 用户在设置里加了搜索引擎(且没勾禁用)就只走本机那几家, 否则只用模型服务端自带的(有就有, 没有就没有)
       if (r.serverSearch && !this.localEngines.length) this.serverSearch = r.serverSearch();
       const info = modelInfo(r.id);
@@ -131,14 +132,14 @@ export class Session {
       disallowedTools: [...(parent.opts.disallowedTools || []), ...NO_NESTING],
     });
     c.isChild = true;
-    c.model = parent.model; c.modelId = parent.modelId; c.family = parent.family; c.tap = parent.tap;   // 同一个模型实例, 请求走的是主代理那层
+    c.model = parent.model; c.modelId = parent.modelId; c.family = parent.family; c.tap = parent.tap; c.baseOptions = parent.baseOptions;   // 同一个模型实例, 请求走的是主代理那层
     c.contextWindow = parent.contextWindow; c.windowKnown = parent.windowKnown; c.maxOutput = parent.maxOutput;
     const want = subagentModelId(parent, model || (def && def.model));
     if (want && want !== parent.modelId) {
       c.tap = failureTap(parent.opts.fetch || fetch, parent.opts.onRequestFailure);
-      const r = resolveModel(want, parent.env, c.tap.fetch, c.sessionId);   // 认不出 / 缺 key 就抛, Agent 工具把它报成调用失败
+      const r = resolveModel(want, parent.env, c.tap.fetch, c.sessionId, { chatgptToken: parent.opts.chatgptToken, log: parent.log });   // 认不出 / 缺 key 就抛, Agent 工具把它报成调用失败
       const info = modelInfo(r.id);
-      c.model = r.model; c.modelId = r.id; c.family = r.family;
+      c.model = r.model; c.modelId = r.id; c.family = r.family; c.baseOptions = r.baseOptions;
       c.contextWindow = info.contextWindow; c.windowKnown = info.known; c.maxOutput = info.maxOutput;
     }
     c.system = c.opts.systemPrompt;
@@ -155,6 +156,16 @@ export class Session {
   setThinking(t: ThinkingOpt | null | undefined): void {
     this.providerOptions = thinkingOptions(this.family, t);
     this.log(`[agent-sdk] ${this.modelId}: thinking = ${t && t.mode ? `${t.mode}${t.style ? ` (${t.style})` : ''}` : 'default'}${t && t.mode && !this.providerOptions ? ' — no parameter for this protocol, left at server default' : ''}`);
+  }
+
+  // 这一步实际发的 providerOptions: 协议必带的打底, 思考开关那份压在上面(同一家的键合并, 不整块覆盖)
+  stepOptions(): any {
+    const a = this.baseOptions, b = this.providerOptions;
+    if (!a) return b;
+    if (!b) return a;
+    const out: any = { ...a };
+    for (const k of Object.keys(b)) out[k] = { ...(a[k] || {}), ...b[k] };
+    return out;
   }
 
   rememberAgent(rec: AgentRec): void {

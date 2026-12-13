@@ -22,6 +22,11 @@ const MEMORY_WRITE_TOOLS = /^mcp__butler__memory_(upsert|write)$/;
 // 它前面说的话照样是回答, 不退成过程(12-05 老师写完整份总结后存一笔「已发总结」, 再补一句收尾,
 // 整份总结被当过程话降级, 交出去的只剩那句收尾)。
 const BOOKKEEPING_TOOLS = /^mcp__butler__(memory_(upsert|write|touch)|task|reminder)$/;
+// 摆界面的工具: plugin_open 把面板画到对方眼前, 面板本身就是回复的一部分, 它前面那句(「表单开好了」)也是回答, 不是过程。
+// 两版都认: 不管前缀是 mcp__butler__ 还是没前缀(industry/app/main.js 同样按 /plugin_open$/ 认)。
+const PRESENTATION_TOOLS = /(?:^|__)plugin_open$/;
+// 不算段落边界的工具 = 记账类 + 摆界面类。内核切段(consume.js)和两版屏幕退灰(onTool 的 boundary 字段)只认这一个。
+const NON_BOUNDARY_TOOLS = new RegExp(`${BOOKKEEPING_TOOLS.source}|${PRESENTATION_TOOLS.source}`);
 
 // 工具入参会整个丢成 {}。这时 MCP SDK 的 zod 逐字段报「expected string, received undefined」,
 // 读起来像"你忘了传 id" —— AI 于是照字面去补参数重试, 而参数本来就没错, 补了再丢。
@@ -144,6 +149,8 @@ async function ccAvailable() {
 // 以前人格上存过 sdk 引擎字段, 订阅跑 cc 的狂人建 key 人格时抄成 claude-code, 狂小弟就借 CC 跑了
 // (12-01: CC 只从 message_start 取输入用量, nova 网关那里填 0, 上下文条一直 0%)。现在只看接入方式。
 async function resolveSdkKind({ accessMode } = {}) {
+  // ChatGPT 订阅只有 Butler 引擎会讲(Responses API + 宿主给 token), 整台强制 claude-code 也不改它
+  if (accessMode === 'chatgpt') return SDK_BUTLER;
   const forced = sdkChoice();
   if (forced) return forced;
   if (accessMode === 'api') return SDK_BUTLER;
@@ -239,7 +246,7 @@ function makeMsgQueue() {
 //    细节见记忆 [[reference_claude_code_window_resolution_order_decoded]]。
 const W_TIER = {
   certain: 1,   // 我们查准了写进数据目录 models/windows.json 的 —— 谁都别想覆盖
-  server: 2,    // 服务端 /v1/models 的 max_input_tokens(留位: 网关实测不给, 暂无调用点)
+  server: 2,    // our site's model table (core/model-windows-remote.js), checked against official docs
   cli: 3,       // CLI 在 result.modelUsage 里给的(见上, 它也是算的)
   guess: 4,     // 出厂 windowRules 正则猜
   default: 5,   // defaultWindow 兜底
@@ -271,7 +278,7 @@ function windowFor(model, credName) {
   const byCred = credName && known[credName];
   // 协议前缀(`compat/` 等)是建流时 env.js modelForAccess 替引擎加的, 用户写表用的是原名 ——
   // 带前缀的名字先精确查, 查不到再去掉前缀查一次(2026-12-02 狂小弟窗口掉回 200k 就是漏了这步)。
-  const names = [model, String(model).replace(/^(deepseek|openai|compat|anthropic)\//, '')].filter((n, i, a) => a.indexOf(n) === i);
+  const names = [model, String(model).replace(/^(deepseek|openai|compat|anthropic|chatgpt)\//, '')].filter((n, i, a) => a.indexOf(n) === i);
   for (const n of names) {
     const credHit = byCred && typeof byCred === 'object' ? byCred[n] : undefined;
     if (Number.isFinite(credHit) && credHit > 0) return { value: credHit, tier: W_TIER.certain, why: `windows.json·${credName}` };
@@ -279,6 +286,12 @@ function windowFor(model, credName) {
   for (const n of names) {
     const hit = known[n];
     if (Number.isFinite(hit) && hit > 0) return { value: hit, tier: W_TIER.certain, why: 'windows.json' };
+  }
+  // The table we maintain on our site (core/model-windows-remote.js): new models get a real figure without waiting for a release
+  const remote = require('../model-windows-remote');
+  for (const n of names) {
+    const v = remote.lookup(n);
+    if (v > 0) return { value: v, tier: W_TIER.server, why: 'site table' };
   }
   for (const rule of (list.windowRules || [])) {
     if (new RegExp(rule.pattern, 'i').test(model)) {
@@ -323,17 +336,40 @@ function mixin(target, ...fragments) {
   return target;
 }
 
-// 交出去的回复只取最后一步的话, 跟 Claude Code CLI 的 result 一样: 中间几步是边做边说的过程, 屏幕上照画,
-// 但不进回复、聊天记录和发给别的人格的答话。唯一例外: 最后一步去掉控件后没有一句话(只放了个按钮),
-// 那句说明在前一步, 一起带上(11-08 统计 273 轮里仅 1 轮如此)。cur 是整轮累加的正文, segStart 是最后一次
-// 工具调用时 cur 的长度(记账类工具不算, 见 BOOKKEEPING_TOOLS), prevStart 是再前一次。
-function deliveredText(cur, segStart = 0, prevStart = 0) {
+// 交出去的回复只取最后一步的话, 跟 Claude Code CLI 的 result 一样: 中间几步是边做边说的过程, 屏幕上照画(灰),
+// 但不进回复、聊天记录和发给别的人格的答话。cur 是整轮累加的正文, segStart 是最后一次工具调用时 cur 的长度
+// (NON_BOUNDARY_TOOLS 不算), prevStart 是再前一次。两种情况把前一段一起带上:
+//  ① 最后一段去掉控件后没有一句话(只放了个按钮), 那句说明在前一段(11-08 统计 273 轮里仅 1 轮如此);
+//  ② 最后一段只是一句短收尾(≤ SHORT_TAIL_CHARS 个字, 如「Done.」「已记下」), 而前一段话比它多 —— 答案在前一段(12-11 只交出 Done. 那次)。
+// 判据只在 replyPlan 一处, 屏幕收尾时按 onResult 带的 withPrev 把前一段的灰去掉, 不各自再判一遍。
+const SHORT_TAIL_CHARS = 30;
+const proseOf = (t) => String(t || '').replace(/\{\{[^}]*\}\}/g, '').replace(/\s+/g, ' ').trim();
+function replyPlan(cur, segStart = 0, prevStart = 0) {
   const s = String(cur || '');
-  const at = Math.min(segStart || 0, s.length);
-  const last = s.slice(at).trim();
-  if (last.replace(/\{\{[^}]*\}\}/g, '').trim()) return last;
-  const prev = s.slice(Math.min(prevStart || 0, at), at).trim();
-  return [prev, last].filter(Boolean).join('\n\n') || s.trim();   // 都取不到(重试撤回了半截)宁可整段交, 空回复更糟
+  const at = Math.min(segStart || 0, s.length), from = Math.min(prevStart || 0, at);
+  const last = proseOf(s.slice(at)).length, prev = proseOf(s.slice(from, at)).length;
+  const withPrev = at > 0 && (!last || (last <= SHORT_TAIL_CHARS && prev > last));
+  return { at, from, withPrev };
+}
+// 带格式的段 —— Markdown 表格 / 列表、图(svg · mermaid)、控件 —— 是摆给人看的结果, 写在工具调用前也照交、屏上不退灰
+// (作者 12-11: 逐项汇报时每项结果写在两次工具调用之间, 纯文字认不出是结果还是过程, 带格式的能认)。
+// consume.js 切段时用它判刚结束的那段, 记进 kept 交给 deliveredText, 同时随 onTool 的 keep 告诉两版屏幕。
+const FENCE_RE = /^```[^\n]*\n[\s\S]*?^```[ \t]*$/gm;
+function isFormattedSeg(text) {
+  const s = String(text || '');
+  if (/^```[ \t]*(?:svg|mermaid)\b/im.test(s) || /<svg\b/i.test(s) || /\{\{(?:btn|cmd|in|sel|pick|picks):/.test(s)) return true;
+  const body = s.replace(FENCE_RE, '');   // 代码块里碰巧以「- 」「|」开头的行不算
+  if (/^[ \t]*\|.*\|[ \t]*$/m.test(body) && /^[ \t]*\|?[ \t]*:?-{3,}/m.test(body)) return true;
+  return /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\S/m.test(body);
+}
+// kept: 本轮工具调用前那些带格式的段 [起, 止), 排在最终回复前面一起交
+function deliveredText(cur, segStart = 0, prevStart = 0, kept = []) {
+  const s = String(cur || '');
+  const { at, from, withPrev } = replyPlan(s, segStart, prevStart);
+  const upTo = withPrev ? from : at;
+  const early = (kept || []).filter(([, b]) => b <= upTo).map(([a, b]) => s.slice(a, b).trim());
+  const tail = withPrev ? [s.slice(from, at).trim(), s.slice(at).trim()] : [s.slice(at).trim()];
+  return [...early, ...tail].filter(Boolean).join('\n\n') || s.trim();   // 都取不到(重试撤回了半截)宁可整段交, 空回复更糟
 }
 
-module.exports = { deliveredText, memSplitIds, CLAUDE_BIN, FORCE_SEDIMENT_TOOLS, MEMORY_WRITE_TOOLS, BOOKKEEPING_TOOLS, guardEmptyArgs, HAS_EXTERNAL_TEXT, WEEK_EN, nowStamp, renderConflictPairs, loadSdk, ccAvailable, resolveSdkKind, isSdkKind, SDK_CLAUDE_CODE, SDK_BUTLER, stripSsmlForPlainText, makeMsgQueue, windowFor, W_TIER, tierName, sumInput, withTimeout, WAKE_MEMORY_INDEX_MAX_BYTES, mixin };
+module.exports = { deliveredText, replyPlan, isFormattedSeg, SHORT_TAIL_CHARS, memSplitIds, CLAUDE_BIN, FORCE_SEDIMENT_TOOLS, MEMORY_WRITE_TOOLS, BOOKKEEPING_TOOLS, PRESENTATION_TOOLS, NON_BOUNDARY_TOOLS, guardEmptyArgs, HAS_EXTERNAL_TEXT, WEEK_EN, nowStamp, renderConflictPairs, loadSdk, ccAvailable, resolveSdkKind, isSdkKind, SDK_CLAUDE_CODE, SDK_BUTLER, stripSsmlForPlainText, makeMsgQueue, windowFor, W_TIER, tierName, sumInput, withTimeout, WAKE_MEMORY_INDEX_MAX_BYTES, mixin };

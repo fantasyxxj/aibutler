@@ -1,13 +1,14 @@
 {
   "type": "ui",
   "id": "todo",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "title": {
     "zh-CN": "待办",
     "zh-TW": "待辦",
     "ja": "やること",
     "en": "To-do"
   },
+  "await_result": false,
   "keywords": "待办 todo 记一下 要做的事 等定 备忘 长期 清单 やること to-do list",
   "display": "board",
   "db_setup": [

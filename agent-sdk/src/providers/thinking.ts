@@ -25,6 +25,6 @@ export function thinkingOptions(family: Family, t: ThinkingOpt | null | undefine
     if (t.style === 'template') return { compat: { chat_template_kwargs: { thinking: on, enable_thinking: on } } };
     if (t.style === 'effort') return { compat: { reasoningEffort: on ? 'high' : 'low' } };
   }
-  if (family === 'openai' && t.style === 'effort') return { openai: { reasoningEffort: on ? 'high' : 'low' } };
+  if ((family === 'openai' || family === 'chatgpt') && t.style === 'effort') return { openai: { reasoningEffort: on ? 'high' : 'low' } };
   return undefined;
 }

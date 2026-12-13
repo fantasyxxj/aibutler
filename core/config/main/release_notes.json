@@ -1586,5 +1586,107 @@
         "en": "The installer now ends the old version together with its child processes; if it still can't, it explains step by step how to end it in Task Manager or to restart and install again."
       }
     }
+  ],
+  "1.2.8": [
+    {
+      "title": {
+        "zh-CN": "用 ChatGPT 订阅也能驱动人格",
+        "zh-TW": "用 ChatGPT 訂閱也能驅動人格",
+        "ja": "ChatGPT のサブスクでもパーソナを動かせる",
+        "en": "Run personas on your ChatGPT plan"
+      },
+      "detail": {
+        "zh-CN": "首次启动页和系统设置里多了「用 ChatGPT 订阅」：在浏览器里登录 ChatGPT 账号，就能用订阅额度驱动人格，每个人格可以单独选。",
+        "zh-TW": "首次啟動頁和系統設定裡多了「用 ChatGPT 訂閱」：在瀏覽器裡登入 ChatGPT 帳號，就能用訂閱額度驅動人格，每個人格可以單獨選。",
+        "ja": "初回画面とシステム設定に「ChatGPT サブスクを使う」を追加しました。ブラウザで ChatGPT にログインすると、サブスクの枠でパーソナを動かせます。パーソナごとに選べます。",
+        "en": "The first-run screen and Settings now offer \"Use ChatGPT plan\": sign in to ChatGPT in your browser and your plan's usage drives the persona. Each persona can choose it on its own."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "网络代理可直接用系统代理",
+        "zh-TW": "網路代理可直接用系統代理",
+        "ja": "ネットワークプロキシでシステム設定を使える",
+        "en": "Network proxy can follow the system proxy"
+      },
+      "detail": {
+        "zh-CN": "系统设置 → 高级 → 网络代理 新增「使用系统代理」，开着代理软件就不用再手填端口；还没建人格时，首次启动页右上角的「系统设置」也能进去设。",
+        "zh-TW": "系統設定 → 進階 → 網路代理 新增「使用系統代理」，開著代理軟體就不用再手填連接埠；還沒建人格時，首次啟動頁右上角的「系統設定」也能進去設。",
+        "ja": "システム設定 → 詳細 → ネットワークプロキシに「システムのプロキシを使う」を追加しました。プロキシソフトを使っていればポートを手入力する必要はありません。パーソナを作る前でも、初回画面右上の「システム設定」から設定できます。",
+        "en": "Settings → Advanced → Network proxy gains \"Use system proxy\", so with a proxy app running you no longer type a port. Before any persona exists, the Settings button at the top right of the first-run screen gets you there."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "回复结果完整地放在最后",
+        "zh-TW": "回覆結果完整地放在最後",
+        "ja": "回答の結果は最後にまとめて",
+        "en": "Results come together at the end of a reply"
+      },
+      "detail": {
+        "zh-CN": "助手做完事后把结果一次写在最后一段；中途给出的表格、列表、图表和按钮不再被折成灰色。",
+        "zh-TW": "助手做完事後把結果一次寫在最後一段；中途給出的表格、清單、圖表和按鈕不再被折成灰色。",
+        "ja": "助手は作業を終えてから結果を最後の段落にまとめて書きます。途中に出した表・リスト・グラフ・ボタンも灰色に折りたたまれなくなりました。",
+        "en": "The assistant writes its results in one last part once the work is done; tables, lists, charts and buttons shown along the way are no longer greyed out."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "按钮更少、更准",
+        "zh-TW": "按鈕更少、更準",
+        "ja": "ボタンは必要なときだけ",
+        "en": "Fewer, better-placed buttons"
+      },
+      "detail": {
+        "zh-CN": "只有助手在等你选择、确认或填值时才给按钮，不再每条回复都硬塞一组；写错的按钮不会再以 {{…}} 的样子露在屏幕上。打开插件面板时旁边不再多出按钮，助手会说清面板里的结果会不会自动送回来。",
+        "zh-TW": "只有助手在等你選擇、確認或填值時才給按鈕，不再每則回覆都硬塞一組；寫錯的按鈕不會再以 {{…}} 的樣子露在畫面上。打開外掛面板時旁邊不再多出按鈕，助手會說清面板裡的結果會不會自動送回來。",
+        "ja": "ボタンは、助手があなたの選択・確認・入力を待っているときだけ出ます。毎回の返信に無理に付けることはなくなりました。書き損じたボタンが {{…}} のまま画面に出ることもありません。プラグインのパネルを開いたときは横に余計なボタンを置かず、パネルの結果が自動で助手に届くかどうかを伝えます。",
+        "en": "Buttons appear only when the assistant is waiting for you to choose, confirm or fill in a value, instead of being tacked onto every reply, and a mistyped button no longer shows up as raw {{…}}. When a plugin panel opens there are no extra buttons beside it, and the assistant says whether the panel's result comes back to it on its own."
+      }
+    }
+  ],
+  "1.2.9": [
+    {
+      "title": {
+        "zh-CN": "用 GPT 联网搜索后不再出错",
+        "zh-TW": "用 GPT 聯網搜尋後不再出錯",
+        "ja": "GPT でウェブ検索した後のエラーを修正",
+        "en": "No more errors after a GPT web search"
+      },
+      "detail": {
+        "zh-CN": "用 key 接 OpenAI 的人格，联网搜索过之后再接着聊，不会再报 400 卡住；它的回复也不会再整条显示成灰色小字。",
+        "zh-TW": "用 key 接 OpenAI 的人格，聯網搜尋過之後再接著聊，不會再報 400 卡住；它的回覆也不會再整條顯示成灰色小字。",
+        "ja": "key で OpenAI につないだパーソナが、ウェブ検索の後に会話を続けても 400 エラーで止まらなくなりました。返答が丸ごと灰色の小さい文字になることもなくなりました。",
+        "en": "Personas on an OpenAI key no longer get stuck on a 400 error after a web search, and their replies no longer show up entirely as small grey text."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "新模型的上下文上限认得更准",
+        "zh-TW": "新模型的上下文上限認得更準",
+        "ja": "新しいモデルのコンテキスト上限を正しく認識",
+        "en": "Context limits of new models are recognised"
+      },
+      "detail": {
+        "zh-CN": "GPT-5.2 以后和 GPT-6 系列不再一律按 20 万算；以后出的新模型，上限会从官网的模型表自动更新，不用等升级。",
+        "zh-TW": "GPT-5.2 以後和 GPT-6 系列不再一律按 20 萬算；以後出的新模型，上限會從官網的模型表自動更新，不用等升級。",
+        "ja": "GPT-5.2 以降と GPT-6 系が一律 20 万扱いではなくなりました。今後の新しいモデルも、上限は公式サイトのモデル表から自動で更新され、アップデートを待つ必要はありません。",
+        "en": "GPT-5.2 and later and the GPT-6 family are no longer all treated as 200K. Limits for future models update automatically from the model table on our site, without waiting for a new version."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "人格的接入方式重新排了",
+        "zh-TW": "人格的接入方式重新排了",
+        "ja": "パーソナの接続方法の並びを変更",
+        "en": "Persona access options reordered"
+      },
+      "detail": {
+        "zh-CN": "编辑人格时，「用系统设置里存的 key」排在最前，后面是「Claude Code 订阅」和「ChatGPT 订阅」。",
+        "zh-TW": "編輯人格時，「用系統設定裡存的 key」排在最前，後面是「Claude Code 訂閱」和「ChatGPT 訂閱」。",
+        "ja": "パーソナの編集画面で、システム設定に保存した key が先頭になり、その後に「Claude Code サブスク」と「ChatGPT プラン」が並びます。",
+        "en": "When editing a persona, the saved key now comes first, followed by \"Claude Code subscription\" and \"ChatGPT plan\"."
+      }
+    }
   ]
 }

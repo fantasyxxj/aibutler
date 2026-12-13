@@ -183,6 +183,13 @@ function seedFactoryPlugins(dataDir, log = () => {}) {
    为什么不能只靠记忆库: 2026-08-25 实测, 库里三条写得清清楚楚(用 token / 底色文字色成对 /
    有范本可拷), 人格自己写插件时一条都没用上, 照样写了 `border:1px solid #ddd`。
    沙箱是深色底(--bg:#1e1e28)且已注入整套 token, 自编颜色的结果就是白底白字 —— 不报错, 只有肉眼看得见。 */
+/* 写完就提醒: 界面包得自己定「助手等不等它的结果」(await_result, 作者 12-11)。只看字段写没写,
+   不去猜里面的按钮 —— 怎么定是写包的人知道的事。true / false 都算定了。 */
+function lintPluginDeclaration(payload) {
+  if (!payload || payload.type !== 'ui' || Object.prototype.hasOwnProperty.call(payload, 'await_result')) return [];
+  return ['没声明 await_result —— 要拿到用户在这块屏幕上的结果, 顶层写 "await_result": true, 并做一个 primitive 为 message 的按钮把结果交回来;'
+    + ' 打开就完、不用回传的写 "await_result": false。'];
+}
 const TOKEN_HEX = /^#(1e1e28|262633|2c2c3c|15151d|34344a|e6e6ef|8a8aa5|3b5bdb|4a6bff|f0b000|4ade80|f87171)$/i;
 function lintPluginCss(css) {
   const out = [];
@@ -230,7 +237,7 @@ function loadLocal(dir, accepted, rejected, hostVersion) {
     // 为什么非在这儿不可: 记忆库里那三条规矩写得清清楚楚, 实测两次(08-25 / 08-27)人格自己写
     // 插件时一条都没用上 —— 它是从常驻那行「插件地盘」知道自己能写的, 拿到路径就动手了,
     // 没有任何理由先去查记忆。规矩放对了位置也没用, 得在它动手之后立刻撞它一下。
-    accepted.push({ file, local: true, ...payload, lint: lintPluginCss(payload.css) });
+    accepted.push({ file, local: true, ...payload, lint: [...lintPluginCss(payload.css), ...lintPluginDeclaration(payload)] });
   }
 }
 
@@ -239,5 +246,5 @@ function remove(type, id, { dataDir }) {
 }
 
 module.exports = { DIR_NAME, LOCAL_DIR_NAME, dirOf, localDirOf, ensureLocalDir, fileOf, install, loadAll, remove, SAFE_NAME,
-                   FACTORY_PLUGIN_DIR, seedFactoryPlugins, lintPluginCss,
+                   FACTORY_PLUGIN_DIR, seedFactoryPlugins, lintPluginCss, lintPluginDeclaration,
                    cmpVersion, checkHost, VERSION_RE };

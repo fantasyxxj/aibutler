@@ -402,6 +402,7 @@ const uiSandbox = window.UiSandbox.create({
       sysMsgTo(tab, `${label} ${body}`);
       window.emitUserMessage(sid, `[${name}] ${body}`, '');
     } else if (r.notifyAi) {
+      reportedPkgs.add(String(name).split('.')[0]);   // 这个面板交过结果了, 撤下时不用再告诉助手「没交」
       if (r.message) sysMsgTo(tab, `${label} ${r.message}`);
       window.emitUserMessage(sid, `[${name}] ${r.message || ''}`.trim(), '');
     }
@@ -416,7 +417,10 @@ const uiSandbox = window.UiSandbox.create({
 
 /* 挂之前先把它上次存的东西取回来 —— 沙箱起来后第一件事就是收 init, 那时候
    状态得已经在手上。晚一步的话包会看到"我明明存过却是空的", 而且只在第一次出现。 */
+// 面板交过结果的包 id(按包算, 重新挂上时清掉)。声明 await_result 的面板被用户从常驻板撤下时, 没交过才告诉助手。
+const reportedPkgs = new Set();
 function mountUi(node, pkg, openArgs) {
+  reportedPkgs.delete(pkg && pkg.id);
   window.butler.uiStateRead(pkg.id)
     .then((r) => { uiStateCache[pkg.id] = (r && r.state) || null; })
     .catch(() => {})
@@ -598,7 +602,7 @@ function settleBubble(tab, bub, text) {
 function finalizeAssistantBubble(tab) {
   const bub = tab.activeBubble;
   if (!bub) return;
-  if (settleBubble(tab, bub) !== false) (tab.settledBubbles ||= []).push(bub);   // 紧接着来(非记账)工具调用的话, 它们就是过程话
+  if (settleBubble(tab, bub) !== false) (tab.settledBubbles ||= []).push(bub);   // 紧接着来(算边界的)工具调用的话, 它们就是过程话
   tab.activeBubble = null;
 }
 
@@ -735,6 +739,13 @@ function makeTab(meta, { activate = false } = {}) {
     mountUi,
     // 撤下/钉上的黑名单持久化(写在 board.js 里, 读在 loadHistory 渲染前用 setRemoved 补一次)。
     persistRemoved: (removed) => { window.butler.boardStateWrite(meta.sid, removed).catch(() => {}); },
+    // 用户撤下一个等结果的面板(包声明 await_result)而没交过结果: 替它告诉助手, 助手不会一直干等
+    onUserClose: (slot) => {
+      const pkg = uiPkgs[slot];
+      if (!pkg || !pkg.await_result || reportedPkgs.has(pkg.id)) return;
+      const body = t('plugin_closed_unreported', { title: pickTitle(pkg.title) || pkg.id });
+      window.emitUserMessage(meta.sid, `[${pkg.id}] ${body}`, body);
+    },
   });
 
   const tabEl = document.createElement('div');
@@ -1014,7 +1025,7 @@ window.butler.onTextDone((sid) => {
   finalizeAssistantBubble(tab);
   maybeScroll(tab);
 });
-window.butler.onResult((sid, { finalText, interrupted, card, merged }) => {
+window.butler.onResult((sid, { finalText, interrupted, card, merged, withPrev }) => {
   const tab = tabs.get(sid);
   if (!tab) return;
   clearActivity(tab);   // 一段回复收尾, 撤活动状态行
@@ -1038,6 +1049,9 @@ window.butler.onResult((sid, { finalText, interrupted, card, merged }) => {
   // 这一轮说完了: 最后那段是回答, 下一轮的工具调用不能回头把它标成过程话。放在上面定稿之后 ——
   // 断流的回合没走 onTextDone, 气泡到这里才定稿, 先清再定稿会把它塞回去(12-07 被截断的回答变灰)
   tab.settledBubbles = [];
+  // 内核判定前一段也是回复(最后只剩一句短收尾/只放了控件, core/agent/util.js replyPlan): 把它的灰去掉, 跟交出去的那份一致
+  if (withPrev) for (const b of tab.prevSegBubbles || []) b.classList.remove('narration');
+  tab.prevSegBubbles = [];
   // 程序贴的卡片(速查卡提议): 跟历史里的系统卡片同一种画法, 带按钮
   if (card) renderMd(bodyOf(addMsgTo(tab, 'system update-note', card, Date.now())));
   tab.busy = false;
@@ -1073,8 +1087,14 @@ window.butler.onTool((sid, tool) => {
   if (sid === activeSid) setStatus('tool', tool && tool.desc ? `🟡 ${tool.desc}` : null);
   finalizeAssistantBubble(tab);
   // 工具前说的话是边做边说的过程, 不是回答: 画成过程行(同 Claude Code), 交出去的回复只取最后一步
-  // 记账类工具(存记忆/task/reminder)不是段落边界, 前面的话仍是回答; 跟内核 deliveredText 同一判据(core/agent/util.js BOOKKEEPING_TOOLS)
-  if (!(tool && tool.bookkeeping)) { for (const b of tab.settledBubbles || []) b.classList.add('narration'); tab.settledBubbles = []; }   // 工具前收尾当前文本气泡 → 顺序: 文本→工具→后续文本
+  // 记账类工具和 plugin_open 不是段落边界(boundary=false), 前面的话仍是回答; 跟内核 deliveredText 同一判据(core/agent/util.js NON_BOUNDARY_TOOLS)
+  // 退灰的这几个记下来: 回合收尾内核若说前一段也是回复(withPrev), 再把灰去掉。这次没新话就不动, 跟内核切段一样
+  if (!(tool && tool.boundary === false)) {   // 工具前收尾当前文本气泡 → 顺序: 文本→工具→后续文本
+    const seg = tab.settledBubbles || [];
+    if (!(tool && tool.keep)) for (const b of seg) b.classList.add('narration');   // keep: 这段带格式(表格/列表/图/控件), 是结果不退灰(core/agent/util.js isFormattedSeg)
+    if (seg.length) tab.prevSegBubbles = seg;
+    tab.settledBubbles = [];
+  }
   addToolMsgTo(tab, tool);        // 持久条目, 不清除
   markUnread(tab);
 });
@@ -1118,6 +1138,7 @@ const ACCESS_BANNER_TEXT = {
   org_forbidden: 'access_org_forbidden_named',
   key_bad: 'access_key_bad_named',
   no_model: 'access_no_model_named',
+  chatgpt_auth: 'access_chatgpt_auth_named',   // ChatGPT 订阅: 去系统设置重新登录 ChatGPT, 不给 Claude 那个重登按钮
 };
 window.butler.onAuthExpired((d) => {
   const kind = (d && d.kind) || 'oauth_expired';

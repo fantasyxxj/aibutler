@@ -34,7 +34,7 @@ function registerPluginTools(agent, { tool, z, D }) {
       const about = (p) => `${p.summary ? ` — ${p.summary}` : ''}${p.usage && p !== full ? `　(full usage: plugin_find(keyword='${p.id}'))` : ''}`;
       const txt = hits.map((p) => (p.write
         ? `- ${p.id}　${p.title}${p.params ? `　(${p.params})` : ''}　→ write: ${p.write}`
-        : `- ${p.id}　${p.title}　[${p.kind === 'ui' ? 'single-page' : `${p.pages} screens`}]`) + about(p)).join('\n')
+        : `- ${p.id}　${p.title}　[${p.kind === 'ui' ? 'single-page' : `${p.pages} screens`}]${p.kind === 'ui' ? `　[${p.awaitResult ? 'reports back: the user sends you the result when done' : 'no report: opening it is the whole job'}]` : ''}`) + about(p)).join('\n')
         + (full ? `\n\nHow to use ${full.id}:\n${full.usage}` : '');
       const hint = hits.some((p) => !p.write) ? '\n\nFor the ones without a "write:" line, call the plugin_open tool with that id yourself — it is a tool call, not a marker to write in your reply.' : '';
       // 包开放给人格的命令: 不用打开界面, 直接 plugin_call 调。
@@ -47,6 +47,13 @@ function registerPluginTools(agent, { tool, z, D }) {
       return { content: [{ type: 'text', text: `Found ${hits.length}:\n${txt}${hint}${calls}` }] };
     }
   );
+  const labelText = (l) => (l && typeof l === 'object' ? (l[displayLang()] || Object.values(l)[0] || '') : String(l || ''));
+  // 面板打开后助手怎么说, 只看包自己的声明 await_result(作者 12-11), 不去数面板里有没有回传按钮。
+  // 两种都不补按钮: 会回传的, 结果由面板送回; 不回传的, 打开就完。
+  function panelReplyHint(p) {
+    if (p && p.awaitResult) return 'The panel is your reply, and it reports back: when they finish, the result comes to you as a message, so wait for it and carry on from there. If they unpin it without sending anything, you are told that too — ask once if it matters, otherwise let it go. One short sentence at most, no buttons.';
+    return 'The panel is your reply, and it does not report back: opening it is the whole job, nothing comes to you from it. One short sentence at most, no buttons.';
+  }
   const pluginOpen = tool(
     'plugin_open',
     D.plugin_open,
@@ -71,14 +78,16 @@ function registerPluginTools(agent, { tool, z, D }) {
         const shown = entry.startsWith('{{cmd:')
           ? `A "${p.title}" button has been placed in the conversation, just above your reply — the steps open when the user presses it.\n`
           : `The UI for "${p.title}" has been ${entry.startsWith('{{pin:') ? 'pinned to the always-on board' : 'rendered into the conversation'} — the user can see it right now.\n`;
-        // 面板就是这一轮的回复(作者 11-20): 旁边再问「填好了吗」配按钮, 跟面板自己的保存抢着让人点
+        // 面板就是这一轮的回复(作者 11-20); 旁边的按钮只许做面板做不到的事, 不重复面板自己的按钮(作者 12-11)。
+        // 哪些按钮会回来找人格, 照宿主自己的通知判法数(行业版按 op 判), 不替哪个插件写特例。
         const say = entry.startsWith('{{cmd:')
           ? 'That button is your reply: at most one sentence asking the user to press it — no other buttons, no question.'
-          : 'The panel is your reply: they work in it and press its own Save, which tells you. End the turn now — nothing more, or one short sentence at most; no buttons, no question.';
+          : panelReplyHint(p);
         return { content: [{ type: 'text', text:
           `✅ ${shown}`
           + `🔴 Do NOT copy \`${entry}\` into your reply — every copy creates one more identical UI panel.\n`
-          + `${say}\n\n${tail}` }] };
+          + `${say}\n\n${tail}`
+          + (p.lint && p.lint.length ? `\n\n⚠ Known problems in this plugin's file (fix them only if you wrote it):\n${p.lint.map((x) => `- ${x}`).join('\n')}` : '') }] };
       }
       return { content: [{ type: 'text', text:
         `Copy the following line **exactly** into your reply — the user clicks it to enter. Do not rewrite or manually assemble the syntax:\n\n${entry}\n\n${tail}` }] };

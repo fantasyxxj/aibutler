@@ -65,6 +65,27 @@
     <div style="color:var(--muted);font-size:12px;" data-i18n="sys_docs_hint">安装、接模型、配通道都在里面。不想翻文档, 直接问人格也行。</div>
   </div>
 
+  <!-- ChatGPT 订阅(Sign in with ChatGPT): 登录 / 已登录(邮箱) / 退出。登录态在 core/chatgpt-auth.js, 界面在 chatgpt-ui.js -->
+  <div class="m-form" data-group="models" id="cg-form">
+    <label data-i18n="cg_title">ChatGPT 订阅</label><div style="color:var(--muted);font-size:12px;" data-i18n="cg_hint"></div>
+    <div></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <span id="cg-state" style="font-size:12px;color:var(--muted)"></span>
+      <span style="flex:1"></span>
+      <button id="cg-usage" class="m-btn" data-i18n="cg_usage" style="display:none">管理用量</button>
+      <button id="cg-logout" class="m-btn" data-i18n="cg_logout" style="display:none">退出</button>
+      <button id="cg-login" class="m-btn primary" data-i18n="cg_login">使用 ChatGPT 继续</button>
+    </div>
+    <div></div>
+    <div style="color:var(--muted);font-size:12px;" data-i18n="cg_note"></div>
+    <div></div>
+    <div id="cg-welcome" style="display:none;border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px;background:var(--panel-2);color:var(--text)">
+      <div style="font-weight:600;margin-bottom:4px" data-i18n="cg_welcome_title"></div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px" data-i18n="cg_welcome_body"></div>
+      <button id="cg-welcome-ok" class="m-btn primary" data-i18n="cg_welcome_ok">知道了</button>
+    </div>
+  </div>
+
   <!-- 🔴 这里只是**凭据仓库**: 存一套 key + 端点, 存了不代表启用。
        哪个人格走订阅、哪个走这把 key, 在人格管理里各自选(作者 2026-08-18 定案) —— 用一个全局
        开关去管每个人格的事正是之前"别扭"的来源。 -->
@@ -133,7 +154,7 @@
 
   <div class="m-form" data-group="adv">
     <label data-i18n="mgr_proxy">网络代理</label><div style="color:var(--muted);font-size:12px;" data-i18n="mgr_proxy_hint">模型请求 · bus · LINE/TG · 语音引擎下载, 全部走这里</div>
-    <div></div><div class="m-checkline"><input type="checkbox" id="px-enabled"/><label for="px-enabled" data-i18n="mgr_proxy_enable">启用代理</label><span id="px-status" class="ap-photo-hint" style="margin:0 0 0 8px;"></span></div>
+    <div></div><div class="m-checkline" id="px-modes"><label><input type="radio" name="px-mode" value="off"/> <span data-i18n="mgr_px_mode_off">不使用代理</span></label><label><input type="radio" name="px-mode" value="system"/> <span data-i18n="mgr_px_mode_system">使用系统代理</span></label><label><input type="radio" name="px-mode" value="manual"/> <span data-i18n="mgr_px_mode_manual">手动填写</span></label><span id="px-status" class="ap-photo-hint" style="margin:0 0 0 8px;"></span></div>
     <label data-i18n="mgr_addr">地址</label>
     <div style="display:flex;gap:6px;align-items:center;">
       <input id="px-url" type="text" placeholder="http://127.0.0.1:7890" style="flex:1;min-width:200px"/>
@@ -184,6 +205,7 @@
   <script src="settings-tabs.js"></script>
   <script src="search-ui.js"></script>
   <script src="cc-sdk-ui.js"></script>
+  <script src="chatgpt-ui.js"></script>
   <script src="data-dir-ui.js"></script>
 </body>
 </html>

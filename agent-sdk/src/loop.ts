@@ -2,7 +2,7 @@
 // 消息发什么、什么顺序, 都照 Claude Agent SDK: init → user(回放) → stream_event… → assistant →
 // user(tool_result) → … → result。
 
-import { generateText } from 'ai';
+import { generateText, streamText } from 'ai';
 import { runStep, StepAborted, rid, type StepCall } from './step.js';
 import { classify, backoffMs } from './errors.js';
 import { userToModel, toolOutputToModel, toolOutputToBlock, errorOutput, toCcUsage } from './convert.js';
@@ -51,7 +51,9 @@ export async function runTurn(s: Session, batch: any[], signal: AbortSignal): Pr
     // (`The tools list differs from the one this block was created with`)。丢掉旧思考块再发,
     // 与 API 的 drop_block 同义, 但不依赖网关转发 beta 头。
     const toolKey = Object.keys(tools).sort().join(',');
-    if (s.toolKey && s.toolKey !== toolKey) s.history = dropReasoning(s.history);
+    // 只有 Anthropic 的思考签名绑工具清单。OpenAI Responses 反过来要求推理条目跟着 web_search_call 一起回放,
+    // 剥了就 400 且会话坏死(12-12 钱安安: 加载 compact_context 后每次请求都被拒); DeepSeek V4 也要每轮带推理。
+    if (s.family === 'anthropic' && s.toolKey && s.toolKey !== toolKey) s.history = dropReasoning(s.history);
     s.toolKey = toolKey;
     const system = s.system + s.registry!.deferredNotice();
     const instructions = systemMessages(system, s.family)[0];
@@ -60,11 +62,12 @@ export async function runTurn(s: Session, batch: any[], signal: AbortSignal): Pr
     let messages = markMessages(s.history, s.family);
 
     let step: Awaited<ReturnType<typeof runStep>> | null = null;
+    const stepMsgId = `msg_${rid()}`;
     let rescues = 0, rescuedEdge = 0;
     for (let attempt = 1; ; attempt++) {
       const t0 = Date.now();
       try {
-        step = await runStep({ model: s.model, modelId: s.modelId, instructions, messages, tools, maxOutput: s.maxOutput, providerOptions: s.providerOptions, signal, emitEvent: (ev) => s.emitEvent(ev) });
+        step = await runStep({ model: s.model, modelId: s.modelId, instructions, messages, tools, maxOutput: s.maxOutput, providerOptions: s.stepOptions(), signal, emitEvent: (ev) => s.emitEvent(ev), emitBlock: (b) => emitAssistant(s, [b], toCcUsage(null), null as any, undefined, stepMsgId) });
         apiMs += Date.now() - t0;
         break;
       } catch (e: any) {
@@ -107,7 +110,7 @@ export async function runTurn(s: Session, batch: any[], signal: AbortSignal): Pr
     // 网关回报的输入数会偶发虚高(同一请求体报过 14458 也报过 24160), 占用按回报与自估取小;
     // 自估随 usage 带给宿主(ctx_estimate), 宿主的压缩 / 保活门槛同样取小。计费仍按回报原数。
     const reqEst = reqTokens(system, tools, messages);
-    emitAssistant(s, step.blocks, { ...step.usage, ctx_estimate: reqEst }, step.stopReason);
+    emitAssistant(s, step.pending, { ...step.usage, ctx_estimate: reqEst }, step.stopReason, undefined, stepMsgId);
     s.history.push(...step.responseMessages);
     pendingFrom = s.history.length;   // 到这儿为止的都被收下了
     const reported = step.usage.input_tokens + step.usage.cache_read_input_tokens + step.usage.cache_creation_input_tokens;
@@ -289,9 +292,16 @@ async function execTool(s: Session, call: StepCall, signal: AbortSignal): Promis
   if (v.denied) return errorOutput(v.denied);
   let out: ToolOutput;
   try {
-    const complete = async (system: string, user: string) => (await generateText({
-      model: s.model, instructions: system, messages: [{ role: 'user', content: user }], maxOutputTokens: 2000, abortSignal: signal, maxRetries: 2,
-    })).text;
+    // ChatGPT 订阅只收流式请求(stream:true 是硬要求), 这一家改用 streamText 拿全文; 其余家照旧 generateText
+    const complete = async (system: string, user: string) => {
+      const args = { model: s.model, instructions: system, messages: [{ role: 'user' as const, content: user }], maxOutputTokens: 2000, abortSignal: signal, maxRetries: 2 };
+      if (s.family !== 'chatgpt') return (await generateText(args)).text;
+      let failed: unknown = null;
+      const r = streamText({ ...args, providerOptions: s.stepOptions(), onError: ({ error }) => { failed = error; } });
+      const text = await r.text;
+      if (failed) throw failed;
+      return text;
+    };
     const runSubagent = s.isChild ? undefined : (prompt: string, o: SubagentOpts) => runChild(s, prompt, o, signal);
     const startBackground = s.isChild ? undefined : (o: BgStart) => s.bg.start({ ...o, toolUseId: call.id });
     const sendToAgent = s.isChild ? undefined : (to: string, message: string) => sendToChild(s, to, message, call.id);
@@ -385,10 +395,11 @@ function parseJsonLoose(text: string): any {
 }
 
 // error: 这条是报错不是模型说的话(官方 SDK 的 SDKAssistantMessage.error 同名同义), 宿主据此换成给人看的说法
-function emitAssistant(s: Session, blocks: any[], usage: any, stopReason: string, error?: string): void {
+// id: one step = one API response; blocks handed out early share the step's id, so the host still counts one call
+function emitAssistant(s: Session, blocks: any[], usage: any, stopReason: string, error?: string, id?: string): void {
   s.emit({
     type: 'assistant',
-    message: { id: `msg_${rid()}`, type: 'message', role: 'assistant', model: s.modelId, content: blocks, stop_reason: stopReason, stop_sequence: null, usage },
+    message: { id: id || `msg_${rid()}`, type: 'message', role: 'assistant', model: s.modelId, content: blocks, stop_reason: stopReason, stop_sequence: null, usage },
     parent_tool_use_id: null, session_id: s.sessionId, uuid: uuid(),
     ...(error ? { error } : {}),
   });

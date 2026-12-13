@@ -7,7 +7,7 @@ const crypto = require('crypto');
 
 // 🔴 宿主接线必须排在**任何 core 模块之前** —— core 里有模块在加载那一刻就取 paths
 // (如 agent/util.js 的 CLAUDE_BIN), 接线晚一行都会当场抛"宿主没注入"。
-require('./host-wiring'); require('./image-save-ipc'); require('./model-tier-ipc'); require('./model-limits-ipc').init(() => ({ sessions, sidOf })); require('./quick-create').init(() => ({ openPersonaByRef, sessionFor, sidOf, sendUI, markActivity, currentLocale, mainWin: () => mainWin })); require('./channels/ipc'); const { windowBg } = require('./theme-ipc'); require('./hub-ipc').onClaimed(async (id, { agent } = {}) => { broadcastRegistry(); const c = registry.get(id); const s = c && sessions.get(sidOf(c.homeDir)); if (!s) return; await installPlugins(s); s.butler.submit(`[hub-connected] You are now connected to the hub as ${agent}. Other agents can reach you there, and their messages arrive in your inbox.`, undefined, { sourceKind: 'auto' }).catch(() => {}); });   // 后者=连公网 hub 的 IPC(自注册, 单开文件因 main.js 撞行数闸); 回调=取到 token 当场起收件循环(否则要重启才收件)、刷新人格页、告诉人格它接上了
+require('./host-wiring'); require('./image-save-ipc'); require('./model-tier-ipc'); require('./model-limits-ipc').init(() => ({ sessions, sidOf })); require('./chatgpt-ipc').init({ host: () => ({ sessions }), texts: () => { const S = i18n.uiStrings(currentLocale()); return { ok_title: S.cg_page_ok_title, ok_body: S.cg_page_ok_body, fail_title: S.cg_page_fail_title, fail_body: S.cg_page_fail_body }; } }); require('./quick-create').init(() => ({ openPersonaByRef, sessionFor, sidOf, sendUI, markActivity, currentLocale, mainWin: () => mainWin })); require('./channels/ipc'); const { windowBg } = require('./theme-ipc'); require('./hub-ipc').onClaimed(async (id, { agent } = {}) => { broadcastRegistry(); const c = registry.get(id); const s = c && sessions.get(sidOf(c.homeDir)); if (!s) return; await installPlugins(s); s.butler.submit(`[hub-connected] You are now connected to the hub as ${agent}. Other agents can reach you there, and their messages arrive in your inbox.`, undefined, { sourceKind: 'auto' }).catch(() => {}); });   // 后者=连公网 hub 的 IPC(自注册, 单开文件因 main.js 撞行数闸); 回调=取到 token 当场起收件循环(否则要重启才收件)、刷新人格页、告诉人格它接上了
 
 const { Butler, hasUnconsumedCtxLast, accessConfig } = require('../core/agent');
 const store = require('../core/chat-store');
@@ -165,6 +165,7 @@ function saveImageAttachment(homeDir, a) {
 const sendUI = (ch, payload) => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send(ch, payload); };
 // 提醒由主进程统一盯(personal/reminder-center.js): 给人的挂横幅、人点「处理」才打开人格; 给人格自己的到点打开它并投进会话。
 const reminderCenter = require('./reminder-center').create({ registry, persona, sendUI, log: (m) => console.log(m), wakeSelf: (d, text) => { let s = sessions.get(sidOf(d)); if (!s) { s = openPersona(d); sendUI('persona-opened', { meta: metaOf(s) }); } markActivity(s); return s.butler.submit(text, undefined, { sourceKind: 'auto' }); } }); const updateCheck = require('./update-check').wire({ ipcMain, sendUI, controlDir: paths.controlDir(), log: (m) => console.log(m) });   // 有新版挂一行提示(personal/update-check.js)
+require('../core/model-windows-remote').init({ cacheFile: path.join(paths.controlDir(), 'model-windows.json'), fetch: (u, o) => require('electron').net.fetch(u, o), log: (m) => console.log(m) });   // model window table from our site, read before any persona opens
 // 没打开的人格守着收件通道, 来消息就打开它(personal/dormant-wake.js); 开关在人格配置 wakeOnMessage
 const dormantWake = require('./dormant-wake').create({ registry, log: pluginLog, isOpen: (d) => sessions.has(sidOf(d)),
   wake: (d) => { if (sessions.has(sidOf(d))) return; const s = openPersona(d); sendUI('persona-opened', { meta: metaOf(s) }); } });
@@ -376,7 +377,7 @@ function openPersona(homeDir, { newborn = false } = {}) {
       console.log(`[rate-limit] ${butler.name} 撞铁板 → 全局暂停 ${secs}s (until ${localStamp(new Date(until))}) raw=${JSON.stringify(raw)}`);
       sendUI('rate-limited', { sid, until, retryAfterMs });
     },
-    onResult: async ({ finalText, interrupted }) => {
+    onResult: async ({ finalText, interrupted, withPrev }) => {
       s.hiddenFilter.reset();   // 回合结束复位, 防上轮没闭合的 <hidden> 把下轮正文吞掉
       // auto 轮(提醒 / 体检 / 重试)结束不算有人活动 —— 否则每次提醒都把闲置时钟拨回 0。
       if (butler._turnSourceKind !== 'auto') s.last_activity_ts = Date.now();
@@ -399,7 +400,7 @@ function openPersona(homeDir, { newborn = false } = {}) {
           voiceSay.speak(speakBlock, { voice }).catch((e) => console.error('[voice-say]', e && e.message));
         }
       }
-      sendUI('turn-result', { sid, finalText: merged ? '' : cleanText, merged, interrupted, card });
+      sendUI('turn-result', { sid, finalText: merged ? '' : cleanText, merged, interrupted, card, withPrev: !!withPrev });   // withPrev: 前一段也是回复, 屏上去灰(core/agent/util.js replyPlan)
       maybeContinueTasks(s, { interrupted, sid });
     },
     // v0.0.23 · 关档前对话原话捕获数据源: butler doClearWithSediment 顶部调用, 单一真源 s.convo (拒双写)。
@@ -1297,9 +1298,14 @@ function reloadLocalPackages() {
   const changed = [...snap.ok.filter((x) => !_localPkgFps.has(`${x.file}+${pkgFingerprint(x)}`)), ...snap.bad].map((x) => path.basename(x.file || ''));
   _localPkgFps = new Set(snap.ok.map((x) => `${x.file}+${pkgFingerprint(x)}`));
   const who = changed.reduce((w, f) => w || toolLog.recentLocalPkgWriter(f, 600000), null) || toolLog.recentLocalPkgWriter('', 600000);
-  let s = who ? [...sessions.values()].find((x) => x.butler && x.butler.name === who) || null : null;
-  if (!s) for (const x of sessions.values()) if (!s || (x.last_activity_ts || 0) > (s.last_activity_ts || 0)) s = x;
-  if (!s) return;
+  // 只告诉写它的人格(作者 12-11): 查不到是谁写的(后台脚本 · 服务器下发)就谁都不叫醒, 只记日志 ——
+  // 以前退回发给最近活跃的那个, 老师后台反复重写一个包时一晚上把码上飞叫醒了十几次。插件的毛病另在 plugin_open 回执里告诉打开它的人。
+  const s = who ? [...sessions.values()].find((x) => x.butler && x.butler.name === who) || null : null;
+  if (!s) {
+    _localPkgLintSeen = new Set(snap.ok.filter((x) => (x.lint || []).length).map(lintKeyOf));   // 记成已看过, 别攒着下次塞给不相干的人
+    console.log(`[pkg-local] 变动 ${changed.join(', ') || '(无文件名)'}: 查不到写入的人格, 不通知`);
+    return;
+  }
 
   const lines = [];
   if (snap.ok.length) lines.push('Currently installed: ' + snap.ok.map((x) => `${x.type}.${x.id}@${x.version}`).join(' '));
@@ -1541,6 +1547,7 @@ async function ensureClaudeAuth() {
   // 而 isClaudeLoggedIn 只认订阅凭证, 于是"只用 key"的用户每次开机都被一个
   // 只有【连接/退出】两个按钮的框挡在门外, 连去设置里填 key 的机会都没有。
   if (require('../core/credentials').hasAnyKey({ settings, secrets, defaultName: i18n.uiStrings(currentLocale()).sys_cred_migrated_name })) { console.log('[auth] 未登录但凭据仓库有 API key, 不拦'); return true; }
+  if (require('../core/chatgpt-auth').instance().status().signedIn) { console.log('[auth] 未登录 Claude 但已登录 ChatGPT 订阅, 不拦'); return true; }   // 同理: 只用 ChatGPT 订阅的机器也不需要 Claude 登录
   console.log('[auth] 未登录, 弹连接对话框');
   try { app.focus({ steal: true }); } catch (_) {}   // 启动期无父窗口的对话框在 Win 上可能开在别的窗口后面 → 先抢焦点
   const choice = dialog.showMessageBoxSync({
@@ -1710,8 +1717,8 @@ app.whenReady().then(async () => {
     // 代理: 必须早于任何出网动作(下面 ensureClaudeAuth 就要连 Anthropic)。
     // 依赖数据目录, 所以只能排在首启那两个框之后。
     try {
-      const st = proxy.apply(settings.read());
-      console.log('[proxy]', st.on ? `已启用 → ${st.url}` : '未启用(直连)');
+      proxy.apply(settings.read()); const st = await proxy.refreshSystem(); proxy.watchSystem();   // 跟系统代理: 这里先读一次, 之后后台重读(刚启动常读到 DIRECT)
+      console.log('[proxy]', st.on ? `已启用(${st.mode}) → ${st.url}` : st.mode === 'system' ? `跟系统代理, 但系统没有 HTTP 代理(${st.system.raw || '空'}) → 直连` : '未启用(直连)');
     } catch (e) { console.error('[proxy] 应用失败:', e); }
     // 手顺包 · 必须早于 openPersona: 开人格那一刻就要往提示语里写"装了哪些手顺"
     watchLocalPackages(loadWorkflowPackages());
@@ -1722,7 +1729,7 @@ app.whenReady().then(async () => {
     // 有要跑 Claude Code 的人格而本机缺这一版的 SDK: 先问, 同意就等下载完直接重启 —— 人格和主窗口都不在下载期间起来
     if (await require('./cc-sdk-boot').run({
       S: i18n.uiStrings(currentLocale()),
-      hasSubscriptionPersona: () => registry.list().some((p) => p.accessMode !== 'api'),
+      hasSubscriptionPersona: () => registry.list().some((p) => p.accessMode !== 'api' && p.accessMode !== 'chatgpt'),
       relaunch: () => relaunchApp(),
     })) return;
     // 恢复上次打开的标签。🔴 一个人格都没有时**不兜底创建** —— 渲染层显示空状态屏, 让用户
@@ -1750,7 +1757,7 @@ app.whenReady().then(async () => {
         gift: giftSelfIdentity, onboard: runOnboarding });
     }
     idleWatcher.start();   // spec §1: 每 30s 扫全体 sessions, T1/T2/T3 决策保活/压缩
-    reminderCenter.start(); updateCheck.start();   // 每 30s 扫全部人格的提醒登记簿, 到点挂横幅; 启动 1 分钟后查一次新版
+    reminderCenter.start(); updateCheck.start(); require('../core/model-windows-remote').start();   // 每 30s 扫全部人格的提醒登记簿, 到点挂横幅; 启动 1 分钟后查一次新版
     restartLocalApi();    // 本机戳醒 API (默认关; 登记簿 localApi.enabled 开了才起端口)
   } catch (e) {
     // 启动链任何一环抛异常, 若不接住 = promise 静默吞掉 → 没有窗口、进程僵在后台("窗口没了但进程还在")。
@@ -1794,7 +1801,7 @@ ipcMain.handle('list-personas', async () => ({
   personas: registry.list().map((p) => ({
     id: p.id, name: p.name, avatar: p.avatar || '', homeDir: p.homeDir, isButler: !!p.isButler,
     wakePhrase: p.wakePhrase || '', model: p.model || '', plugins: p.plugins || {}, open: sessions.has(sidOf(p.homeDir)),
-    accessMode: p.accessMode === 'api' ? 'api' : 'subscription', credentialId: p.credentialId || '',
+    accessMode: p.accessMode === 'api' || p.accessMode === 'chatgpt' ? p.accessMode : 'subscription', credentialId: p.credentialId || '',
     thinking: p.thinking || '', thinkingStyle: p.thinkingStyle || '',
     voice: p.voice || { enabled: false, voice: 'Tingting' },
     // 状态: 已开人格的托管子进程实况(pid/exit); 未开=null
@@ -1843,10 +1850,10 @@ ipcMain.handle('set-local-api', async (_e, patch = {}) => {
 });
 
 // —— 代理设置 (进程级, 不属于任何人格) ——
-ipcMain.handle('get-settings', async () => ({ ...settings.read(), _file: settings.file() }));
+ipcMain.handle('get-settings', async () => ({ ...settings.read(), _file: settings.file(), _proxy: await proxy.refreshSystem() }));   // _proxy: 此刻实际生效的代理(含读到的系统代理)
 ipcMain.handle('set-settings', async (_e, patch = {}) => {
   const next = settings.write(patch);
-  const st = proxy.apply(next);
+  proxy.apply(next); const st = await proxy.refreshSystem();
   // 已经在跑的人格子进程不会重新继承 env, 老实告诉用户要重启才全生效。
   return { ok: true, settings: next, proxy: st, needsRestart: true };
 });
@@ -2009,7 +2016,7 @@ ipcMain.handle('board-state-write', async (_e, { sid, removed } = {}) => {
 
 // 模型下拉选项 → model-options.js。opt.useApi = 面板上那个人格此刻选的接入方式
 // (还没保存也算数, 切了单选就该重拉清单); 缺省 false = 订阅, 清单跟着人格走, 不再有全局开关。
-ipcMain.handle('list-model-options', async (_e, opt = {}) => modelOptions.listModelOptions({
+ipcMain.handle('list-model-options', async (_e, opt = {}) => opt.access === 'chatgpt' ? require('../core/chatgpt-auth').instance().listModelOptions(cfg.json('models/list').chatgpt || []) : modelOptions.listModelOptions({   // ChatGPT 订阅: 现拉这个账号的清单
   builtin: cfg.json('models/list').options || [],
   access: accessConfig(!!opt.useApi, null, opt.credentialId || ''),   // 换了凭据下拉就该重拉清单
 }));
@@ -2269,7 +2276,7 @@ ipcMain.handle('update-persona', async (_e, { id, patch } = {}) => {
     // 存进实例但**本轮不生效**: 下次建流(重开人格)时 buildEnv 才读它。写在这儿是为了
     // 万一先发生压缩重建流, 拿到的也是新选择, 而不是又跑回旧的。
     if (cleanPatch.accessMode !== undefined) {
-      s.butler.accessMode = cleanPatch.accessMode === 'api' ? 'api' : 'subscription';
+      s.butler.accessMode = cleanPatch.accessMode === 'api' || cleanPatch.accessMode === 'chatgpt' ? cleanPatch.accessMode : 'subscription';
     }
     if (cleanPatch.credentialId !== undefined) s.butler.credentialId = cleanPatch.credentialId || '';
     // 模型热切换: SDK 支持运行时改(setModel), 下一轮就生效, 不用关标签重开。

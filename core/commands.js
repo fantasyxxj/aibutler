@@ -441,6 +441,20 @@ async function run(name, args, ctx = {}) {
 }
 
 /* 一个包开放给人格的命令(ai:true), 给 plugin_find 列、给 plugin_call 认。 */
+// 这个包里哪些命令跑完会把结果交给 AI —— plugin_open 的回执据此告诉人格: 面板自己的这些按钮已经会回来找你,
+// 旁边别再放做同一件事的按钮; 一条都没有就要补一个让人回来的(作者 12-11「助手不应该重复插件里按钮的事情」)。
+// notify 由宿主传(行业版按 op 判, 判法不同于这里的 notifyAi); 带 op 分支的命令任一分支通知就算。
+function notifyingCommands(pkgId, notify = notifyAi) {
+  const out = [];
+  for (const [full, d] of PKG_COMMANDS) {
+    if (d.pkg !== pkgId) continue;
+    const ops = d.ops && typeof d.ops === 'object' ? Object.keys(d.ops) : [];
+    const yes = ops.length ? ops.some((op) => notify(full, { op })) : notify(full, {});
+    if (yes) out.push({ command: full.slice(pkgId.length + 1), label: d.label_default || '', summary: d.summary || '' });
+  }
+  return out;
+}
+
 function aiCommands(pkgId) {
   const out = [];
   for (const [full, d] of PKG_COMMANDS) {
@@ -450,6 +464,6 @@ function aiCommands(pkgId) {
   return out;
 }
 
-module.exports = { catalog, parseSpec, validate, run, notifyAi, aiCommands,
+module.exports = { catalog, parseSpec, validate, run, notifyAi, aiCommands, notifyingCommands,
                    registerPackageCommands, loadFromPackages, pkgCommandsReset,
                    PRIMITIVES, PKG_DECL_FIELDS, _PKG_COMMANDS: PKG_COMMANDS };

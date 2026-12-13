@@ -41,6 +41,7 @@ for await (const m of q) if (m.type === 'result') console.log(m.result);
 | `deepseek/<id>` | DeepSeek | `DEEPSEEK_API_KEY` (`DEEPSEEK_BASE_URL` optional) |
 | `openai/<id>` | OpenAI | `OPENAI_API_KEY` (`OPENAI_BASE_URL` optional) |
 | `compat/<id>` | any OpenAI-compatible endpoint | `OPENAI_BASE_URL` + `OPENAI_API_KEY` |
+| `chatgpt/<slug>` | OpenAI Responses API billed to the user's ChatGPT plan ("Sign in with ChatGPT") | none — the host passes `options.chatgptToken: ({force}) => Promise<accessToken>` and owns sign-in / refresh |
 | anything else | Anthropic Messages protocol | `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` for gateways |
 
 ### Supported `query()` options
@@ -80,6 +81,7 @@ The returned `Query` is an async iterator with `interrupt()` and `getContextUsag
 | `src/context.ts` | context usage breakdown |
 | `src/channel.ts` | async queues |
 | `src/background.ts` | background tasks: task ids, `task_*` messages, the `<task-notification>` that starts the next turn |
+| `src/providers/chatgpt.ts` | `chatgpt/<slug>`: fetch wrapper that takes a fresh token from the host per request (401 → one forced refresh, then resend), rewrites the body to the ChatGPT-plan rules (`store:false`, `stream:true`, unsupported fields dropped, system/developer items moved into `instructions`, function tools grouped into one namespace, hosted tools removed), and maps `subscription_sharing_*` error codes to kind / retry / plain-language text |
 | `src/providers/` | model resolution, model table (context window), prompt caching, thinking switch → per-protocol request params (`thinking.ts`; `options.thinking` / `query.setThinking()`), failure capture (`failure-tap.ts`: on HTTP ≥ 400 except 429/529, a network failure, or a stream that errors mid-way, hands the full request — keys masked — plus the gateway's reply to `options.onRequestFailure`) |
 | `src/tools/registry.ts` | tool list, filtering, deferral, `ToolSearch`, which tools are read-only |
 | `src/tools/agent.ts` | `Agent` sub-agent tool (optional `model`: haiku / sonnet / opus or a full id; `run_in_background`, `name`, `isolation`), `SendMessage` and `TaskStop` |

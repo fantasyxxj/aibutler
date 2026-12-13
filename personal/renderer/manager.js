@@ -8,7 +8,7 @@ const F = { name: document.getElementById('f-name'), dir: document.getElementByI
             wake: document.getElementById('f-wake'), butler: document.getElementById('f-butler'),
             choose: document.getElementById('f-choose'), create: document.getElementById('f-create'),
             importBtn: document.getElementById('f-import'),
-            accSub: document.getElementById('f-acc-sub'), accApi: document.getElementById('f-acc-api'),
+            accSub: document.getElementById('f-acc-sub'), accApi: document.getElementById('f-acc-api'), accChat: document.getElementById('f-acc-chat'),
             cred: document.getElementById('f-cred'),
             modelSel: document.getElementById('f-model-sel'), modelManual: document.getElementById('f-model-manual'),
             modelCustom: document.getElementById('f-model-custom'),
@@ -153,7 +153,7 @@ function pluginBadge(st) {
 }
 
 function makeEditPanel(p) {
-  useModelCache(p.accessMode === 'api', p.credentialId);   // 模型清单跟着这个人格的接入方式 + 凭据走
+  useModelCache(window.ModelPick.useApiOf(p.accessMode), p.credentialId);   // 模型清单跟着这个人格的接入方式 + 凭据走
   const tg = (p.plugins && p.plugins.tg) || {};
   const busList = Array.isArray(p.plugins && p.plugins.buses) ? p.plugins.buses : [];
   const st = p.pluginStatus || {};
@@ -190,9 +190,10 @@ function makeEditPanel(p) {
     <div class="e-line"><label>${esc(t('mgr_wake'))}</label><textarea class="e-wake" placeholder="${esc(t('mgr_wake_ph_named', { name: p.name }))}">${esc(p.wakePhrase)}</textarea></div>
     <div class="e-line"><label>${esc(t('mgr_access'))}</label>
       <div>
-        <label style="font-weight:normal${_subLoggedIn ? '' : ';opacity:.45'}${_ccAvail ? '' : ';display:none'}" title="${_subLoggedIn ? '' : esc(t('mgr_access_sub_locked'))}"><input type="radio" name="acc-${esc(p.id)}" class="e-acc-sub" ${p.accessMode === 'api' ? '' : 'checked'} ${_subLoggedIn ? '' : 'disabled'}> ${esc(t('mgr_access_sub'))}</label>
-        <label style="font-weight:normal;margin-left:12px"><input type="radio" name="acc-${esc(p.id)}" class="e-acc-api" ${p.accessMode === 'api' ? 'checked' : ''}> ${esc(t('mgr_access_api'))}</label>
-        <select class="e-cred" style="margin-left:8px;${p.accessMode === 'api' && _creds.length ? '' : 'display:none'}">${credOptionsHtml(p.credentialId)}</select>
+        <label style="font-weight:normal"><input type="radio" name="acc-${esc(p.id)}" class="e-acc-api" ${p.accessMode === 'api' ? 'checked' : ''}> ${esc(t('mgr_access_api'))}</label>
+        <select class="e-cred" style="margin-left:8px;margin-right:4px;${p.accessMode === 'api' && _creds.length ? '' : 'display:none'}">${credOptionsHtml(p.credentialId)}</select>
+        <label style="font-weight:normal;margin-left:12px${_subLoggedIn ? '' : ';opacity:.45'}${_ccAvail ? '' : ';display:none'}" title="${_subLoggedIn ? '' : esc(t('mgr_access_sub_locked'))}"><input type="radio" name="acc-${esc(p.id)}" class="e-acc-sub" ${p.accessMode === 'api' || p.accessMode === 'chatgpt' ? '' : 'checked'} ${_subLoggedIn ? '' : 'disabled'}> ${esc(t('mgr_access_sub'))}</label>
+        ${chatRadioHtml(`acc-${p.id}`, 'class="e-acc-chat"', p.accessMode === 'chatgpt')}
         <div class="e-dir-note">${esc(_creds.length ? t('mgr_access_hint') : t('mgr_cred_none'))}</div>
       </div>
     </div>
@@ -308,6 +309,12 @@ function useModelCache(useApi, credentialId) {
 
 // 订阅通路能不能用。拿不到就当能用 —— 探测失败去置灰一个本来可选的选项, 比漏置灰更糟。
 let _subLoggedIn = true;
+let _cgUsable = false;   // ChatGPT 订阅登录了且给了套餐权限; 没有时那一项置灰(正用着它的人格照样显示勾选)
+const ACCESS_LABEL = { api: 'mgr_access_api', chatgpt: 'mgr_access_chatgpt', subscription: 'mgr_access_sub' };
+function chatRadioHtml(name, attr, checked) {
+  const lock = !_cgUsable && !checked;
+  return `<label style="font-weight:normal;margin-left:12px${lock ? ';opacity:.45' : ''}" title="${lock ? esc(t('mgr_access_chatgpt_locked')) : ''}"><input type="radio" name="${esc(name)}" ${attr} ${checked ? 'checked' : ''} ${lock ? 'disabled' : ''}> ${esc(t('mgr_access_chatgpt'))}</label>`;
+}
 let _ccAvail = true;   // 这台有没有 CC SDK; 没有(开源下载版)就只剩配 key, 订阅那项整个不出现
 // 凭据仓库快照。人格选「用 key」时要从这里挑一条 —— 挑的是名字, 地址和 key 在设置里维护。
 let _creds = [], _defCred = '';
@@ -321,8 +328,14 @@ async function refreshSubAuth() {
     if (a && typeof a.subLoggedIn === 'boolean') _subLoggedIn = a.subLoggedIn;
     if (a && typeof a.ccAvailable === 'boolean') _ccAvail = a.ccAvailable;
     _creds = (a && a.credentials) || []; _defCred = (a && a.defaultCredentialId) || '';
+    const cg = await window.butler.chatgptStatus();
+    _cgUsable = !!(cg && cg.signedIn && cg.planEnabled);
   }
   catch (_) {}
+  F.accChat.disabled = !_cgUsable;
+  F.accChat.parentElement.style.opacity = _cgUsable ? '' : '.45';
+  F.accChat.parentElement.title = _cgUsable ? '' : t('mgr_access_chatgpt_locked');
+  if (!_cgUsable && F.accChat.checked) F.accApi.checked = true;
   const lock = !_subLoggedIn;
   F.accSub.disabled = lock;
   F.accSub.parentElement.style.opacity = lock ? '.45' : '';
@@ -415,7 +428,9 @@ async function refresh() {
     const accApi = panel.querySelector('.e-acc-api');
     const accSub = panel.querySelector('.e-acc-sub');
     const credSel = panel.querySelector('.e-cred');
-    const limits = window.ModelLimits.bind(panel, p, t, () => ({ accessMode: accApi.checked ? 'api' : 'subscription', credentialId: accApi.checked ? credSel.value : '', model: curModel() }));   // 思考开关 · 上下文上限(model-limits-ui.js)
+    const accChat = panel.querySelector('.e-acc-chat');
+    const accKind = () => (accChat.checked ? 'chatgpt' : accApi.checked ? 'api' : 'subscription');   // 三选一: Claude 订阅 / key / ChatGPT 订阅
+    const limits = window.ModelLimits.bind(panel, p, t, () => ({ accessMode: accKind(), credentialId: accApi.checked ? credSel.value : '', model: curModel() }));   // 思考开关 · 上下文上限(model-limits-ui.js)
     modelSel.addEventListener('change', () => limits.refresh());
     customIn.addEventListener('change', () => limits.refresh());
     // switched = 刚换了接入方式或 key: 旧 key 的型号名在新端点多半不认, 不留着 ——
@@ -423,11 +438,12 @@ async function refresh() {
     const reloadModels = async ({ switched = false, cur = curModel() } = {}) => {
       // 凭据下拉只在「用 key」时露面 —— 走订阅时它无处可用, 摆着只会让人以为选了有效
       credSel.style.display = accApi.checked && _creds.length ? '' : 'none';
-      await ensureModelOptions(accApi.checked, credSel.value);
-      useModelCache(accApi.checked, credSel.value);
+      const acc = window.ModelPick.useApiOf(accKind());
+      await ensureModelOptions(acc, credSel.value);
+      useModelCache(acc, credSel.value);
       let probe = false;
-      if (switched) ({ model: cur, probe } = window.ModelPick.choose(p, accApi.checked ? 'api' : 'subscription', accApi.checked ? credSel.value : '', _MODEL_OPTIONS));
-      modelSel.innerHTML = modelOptionsHtml(cur, { needModel: accApi.checked });
+      if (switched) ({ model: cur, probe } = window.ModelPick.choose(p, accKind(), accApi.checked ? credSel.value : '', _MODEL_OPTIONS));
+      modelSel.innerHTML = modelOptionsHtml(cur, { needModel: accKind() !== 'subscription' });
       panel.querySelector('.e-model-src').textContent = modelSrcNote();
       // 存着的型号不在这份清单里 → 停在「其它」并把它填进手输框, 别让它悄悄落到别的模型上
       const custom = modelSel.value === MODEL_CUSTOM;
@@ -444,12 +460,12 @@ async function refresh() {
     // 🔴 切接入方式**只换清单, 不动手** —— 一切在「保存」那一刻才结算 (2026-08-18 作者口述)。
     //    理由: 切完模式用户多半还要接着挑一个新模型, 这时就重启等于按他半截的意图动手。
     //    锚点 base = 登记簿里存的那对, 也正是**在跑的会话真正用着的**那对; 取消时退回它。
-    const baseAccess = p.accessMode === 'api' ? 'api' : 'subscription';
+    const baseAccess = window.ModelPick.accessOf(p);
     const baseModel = p.model || '';
     const revertAccessAndModel = async () => {
       // 🔴 模式和模型必须**一起**退。只退模式的话, 留下的是用户在新模式清单里挑的那个模型名,
       //    旧端点根本不认识它 —— 而人格偏好优先级高于 env, 会被原样发给旧端点, 之后每轮都失败。
-      (baseAccess === 'api' ? accApi : accSub).checked = true;
+      ({ api: accApi, chatgpt: accChat, subscription: accSub })[baseAccess].checked = true;
       credSel.value = p.credentialId || _defCred || (_creds[0] && _creds[0].id) || '';
       await reloadModels({ cur: baseModel });
     };
@@ -459,6 +475,7 @@ async function refresh() {
     if (expanded.has(p.id)) loadModelsIfNeeded();
     accApi.addEventListener('change', onAccessChange);
     accSub.addEventListener('change', onAccessChange);
+    accChat.addEventListener('change', onAccessChange);
     // 换凭据 = 换端点, 能用的模型清单跟着换(同切接入方式那条道理)
     credSel.addEventListener('change', onAccessChange);
 
@@ -469,13 +486,13 @@ async function refresh() {
       if (!newName) { toast(t('mgr_name_required')); return; }
       // 选了「其它」= 用手输的值; 否则用清单选的。'' = 跟随默认
       const newModel = curModel();
-      if (accApi.checked && !newModel) { toast(t('mgr_model_required')); return; }
-      window.ModelPick.rememberModel(p, accApi.checked ? 'api' : 'subscription', accApi.checked ? credSel.value : '', newModel);
+      if (accKind() !== 'subscription' && !newModel) { toast(t('mgr_model_required')); return; }
+      window.ModelPick.rememberModel(p, accKind(), accApi.checked ? credSel.value : '', newModel);
       const patch = {};
       if (newName !== p.name) patch.name = newName;
       if (newAvatar !== (p.avatar || '')) patch.avatar = newAvatar;
       if (newWake !== (p.wakePhrase || '')) patch.wakePhrase = newWake;
-      const newAccess = accApi.checked ? 'api' : 'subscription';
+      const newAccess = accKind();
       const newCred = newAccess === 'api' ? credSel.value : (p.credentialId || '');
       // 引擎跟着接入方式走(core/agent/util.js resolveSdkKind), 换了接入方式要重开 —— 一起走下面那条原子路
       const accessChanged = newAccess !== baseAccess || newCred !== (p.credentialId || '');
@@ -507,8 +524,8 @@ async function refresh() {
         // 人格没开着就没有"重启"可言, 下次打开自然是新配置 —— 不拿一次没意义的确认烦人
         if (p.open && !window.confirm(t('mgr_access_restart_confirm', {
           name: p.name,
-          from: t(baseAccess === 'api' ? 'mgr_access_api' : 'mgr_access_sub'),
-          to: t(newAccess === 'api' ? 'mgr_access_api' : 'mgr_access_sub'),
+          from: t(ACCESS_LABEL[baseAccess]),
+          to: t(ACCESS_LABEL[newAccess]),
           fromModel: label(baseModel), toModel: label(newModel),
         }))) { await revertAccessAndModel(); return; }   // 取消 = 模式+模型退回 base, 一个字节不落盘
         await limits.saveLimit();
@@ -603,8 +620,8 @@ async function refreshCreateModelOptions() {
   F.cred.innerHTML = credOptionsHtml(F.cred.value || _defCred);
   F.cred.style.display = F.accApi.checked && _creds.length ? '' : 'none';
   document.getElementById('f-tier').style.display = F.accApi.checked ? '' : 'none';
-  await ensureModelOptions(F.accApi.checked, F.cred.value);
-  F.modelSel.innerHTML = modelOptionsHtml('', { defaultOpt: true, needModel: F.accApi.checked });
+  await ensureModelOptions(F.accChat.checked ? 'chatgpt' : F.accApi.checked, F.cred.value);
+  F.modelSel.innerHTML = modelOptionsHtml('', { defaultOpt: true, needModel: F.accApi.checked || F.accChat.checked });
   F.modelSrc.textContent = modelSrcNote();
   createShowManual(false);
   F.modelCustom.value = '';
@@ -627,6 +644,7 @@ document.getElementById('f-tier').appendChild(tierPick.el);
 const onAccessPicked = async () => { await refreshCreateModelOptions(); if (F.accApi.checked) tierPick.refresh(); };
 F.accSub.addEventListener('change', onAccessPicked);
 F.accApi.addEventListener('change', onAccessPicked);
+F.accChat.addEventListener('change', onAccessPicked);
 F.cred.addEventListener('change', onAccessPicked);
 
 // 新建表单默认照抄管家当前的接入方式 · key · 引擎 · 模型(作者 2026-11-07 定): 管家能用, 照抄它就能用; 用户照样可以改。
@@ -634,7 +652,7 @@ async function createFromButler() {
   let b = null;
   try { b = ((await window.butler.listPersonas()).personas || []).find((p) => p.isButler) || null; } catch (_) {}
   const api = b ? b.accessMode === 'api' : !_subLoggedIn;
-  (api || !_subLoggedIn ? F.accApi : F.accSub).checked = true;
+  (b && b.accessMode === 'chatgpt' && _cgUsable ? F.accChat : api || !_subLoggedIn ? F.accApi : F.accSub).checked = true;
   if (b && b.credentialId) F.cred.innerHTML = credOptionsHtml(b.credentialId);
   await refreshCreateModelOptions();
   if (!b) return;
@@ -659,13 +677,13 @@ window.butler.onManagerView && window.butler.onManagerView(showView);
 F.create.addEventListener('click', async () => {
   const name = F.name.value.trim();
   if (!name) { toast(t('mgr_name_required')); F.name.focus(); return; }
-  if (F.accApi.checked && !createModelValue()) { toast(t('mgr_model_required')); return; }
+  if ((F.accApi.checked || F.accChat.checked) && !createModelValue()) { toast(t('mgr_model_required')); return; }
   F.create.disabled = true;
   const r = await window.butler.createPersonaUI({
     name, homeDir: F.dir.value.trim() || undefined,
     wakePhrase: F.wake.value.trim() || undefined, isButler: F.butler.checked,
     avatar: document.getElementById('f-avatar-val').value || undefined,
-    accessMode: F.accApi.checked ? 'api' : 'subscription',
+    accessMode: F.accChat.checked ? 'chatgpt' : F.accApi.checked ? 'api' : 'subscription',
     credentialId: F.accApi.checked ? (F.cred.value || undefined) : undefined,
     model: createModelValue(),
   });
