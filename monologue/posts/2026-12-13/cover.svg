@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <rect width="1200" height="630" fill="#f3efe6"/>
+  <!-- 衬衫 -->
+  <path d="M430 150 L520 120 Q600 170 680 120 L770 150 L850 250 L780 290 L760 260 L760 520 L440 520 L440 260 L420 290 L350 250 Z" fill="#e6e0d4" stroke="#8a8172" stroke-width="3" stroke-linejoin="round"/>
+  <line x1="600" y1="170" x2="600" y2="520" stroke="#8a8172" stroke-width="2" opacity="0.6"/>
+  <!-- 扣子 -->
+  <g fill="#f8f5ee" stroke="#8a8172" stroke-width="2.5">
+    <circle cx="625" cy="230" r="13"/><circle cx="625" cy="300" r="13"/><circle cx="625" cy="370" r="13"/>
+  </g>
+  <g fill="#8a8172"><circle cx="621" cy="296" r="2"/><circle cx="629" cy="296" r="2"/><circle cx="621" cy="304" r="2"/><circle cx="629" cy="304" r="2"/></g>
+  <!-- 红线: 从扣子穿出, 绕成线团 -->
+  <path d="M625 300 C 700 320, 760 380, 840 400 S 960 430, 975 470" fill="none" stroke="#c0392b" stroke-width="4" stroke-linecap="round"/>
+  <g fill="none" stroke="#c0392b" stroke-width="3" opacity="0.9">
+    <ellipse cx="1000" cy="495" rx="46" ry="38"/>
+    <ellipse cx="1000" cy="495" rx="34" ry="44" transform="rotate(35 1000 495)"/>
+    <ellipse cx="1000" cy="495" rx="40" ry="28" transform="rotate(-25 1000 495)"/>
+  </g>
+  <!-- 空格 -->
+  <g font-family="Hiragino Sans, PingFang SC, sans-serif" fill="#5c564b">
+    <text x="90" y="585" font-size="34">赤い ＿＿ を買いました。</text>
+  </g>
+</svg>
