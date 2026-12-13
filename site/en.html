@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>aibutler · Conversations end. It keeps remembering.</title>
+<title>aibutler · Conversations end. It remembers.</title>
 <link rel="icon" type="image/png" href="../assets/logo.png">
 <meta name="description" content="aibutler is an open-source AI assistant on your own computer: conversations end, it keeps remembering — across sessions, models and devices, every memory traceable, your data on your machine.">
 <style>
@@ -36,10 +36,14 @@ img{max-width:100%;display:block}
 .tag{display:inline-block;padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--ink2);background:rgba(22,31,61,.6);margin-bottom:28px}
 .tag b{color:var(--g)}
 .hero h1{position:relative;font-size:clamp(38px,6vw,68px);line-height:1.15;font-weight:800;letter-spacing:-.5px}
+.hero h1 .h1gap{display:inline-block;width:.8em}   /* 两半之间留一个空, 比标点更有停顿 */
 .hero h1 .nb{display:inline-block}   /* 半句一块: 只在逗号/句号处换行, 不把词拆开 */
 .hero h1 .grad .nb{background:inherit;-webkit-background-clip:text;background-clip:text}   /* 块自己是一层, 渐变要在块上再裁一次, 否则折行处整段透明 */
 .hero p.sub{position:relative;max-width:760px;margin:26px auto 38px;font-size:19px;color:var(--ink2)}
-.hero .cta{position:relative;display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.hero .cta{position:relative;display:flex;gap:14px;justify-content:center;flex-wrap:wrap;align-items:center}
+.hero .cta>*{height:46px;display:inline-flex;align-items:center;margin:0}   /* 按钮和小标签同高, 一条线上 */
+.hero .cta .tag{padding:0 20px;font-size:14px;gap:6px}
+.hero .cta a.tag{transition:.2s}.hero .cta a.tag:hover{border-color:var(--r);color:var(--ink)}
 .hero .shot{position:relative;margin:70px auto 0;width:100%;max-width:1080px;height:auto;border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 1px var(--line)}
 
 /* strip */
@@ -51,7 +55,7 @@ img{max-width:100%;display:block}
 .strip span{font-size:13.5px;color:var(--mute)}
 
 /* sections */
-section{padding:110px 0}
+section{padding:55px 0}   /* 节与节之间留白减半 */
 .eyebrow{font-size:13px;font-weight:700;letter-spacing:2px;color:var(--m);text-transform:uppercase;margin-bottom:14px}
 h2{font-size:clamp(28px,4vw,42px);line-height:1.25;font-weight:800;letter-spacing:-.3px}
 .lead{font-size:18px;color:var(--ink2);max-width:720px;margin-top:18px}
@@ -109,7 +113,7 @@ blockquote.big{font-size:clamp(22px,3vw,32px);font-weight:700;line-height:1.5;ma
 .cite{font-size:12.5px;color:var(--mute);margin-top:14px;display:block}
 
 /* final */
-.dl{padding:90px 0 20px}
+.dl{padding:55px 0 20px}
 .dl h2{text-align:center;font-size:clamp(26px,3.6vw,40px)}
 .dl .lead{text-align:center;margin:16px auto 36px;max-width:680px}
 .dl .rows{max-width:880px;margin:0 auto;display:grid;gap:14px}
@@ -131,7 +135,7 @@ footer li{list-style:none;margin:4px 0}
 .kind{display:inline-block;font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;background:rgba(56,211,232,.12);color:var(--m)}
 .theory .card{background:rgba(22,31,61,.7)}
 .car{position:relative;margin:64px auto 0;max-width:900px}
-.car .vp{position:relative;border-radius:22px;overflow:hidden;background:#f3f5fb;aspect-ratio:980/653;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 1px var(--line)}
+.car .vp{position:relative;border-radius:22px;overflow:hidden;background:#1d1e27;aspect-ratio:980/653;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 1px var(--line)}
 .car .sl{position:absolute;inset:0;opacity:0;transition:opacity .6s ease;pointer-events:none}
 .car .sl.on{opacity:1;pointer-events:auto}
 .car .sl img{width:100%;height:100%;object-fit:contain;object-position:top center}
@@ -164,10 +168,12 @@ footer li{list-style:none;margin:4px 0}
 @media (max-width:1000px){.ask-split{grid-template-columns:1fr}}
 @media (max-width:600px){.ask-split .grid{grid-template-columns:1fr}}
 /* 痛点表 · 前后对照 · 可追溯 */
-.pain{max-width:980px;margin:56px auto 0;display:grid;gap:12px;text-align:left}
-.pain .r{display:grid;grid-template-columns:1fr 40px 1.2fr;align-items:center;gap:12px;padding:18px 24px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
-.pain .q{color:var(--mute);font-size:15.5px}.pain .to{color:var(--m);text-align:center;font-weight:700}
-.pain .a{color:var(--ink2);font-size:15.5px}.pain .a b{color:var(--ink)}
+.pain{max-width:900px;margin:36px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:left}
+#pain{padding:55px 0}
+.pain .r{display:flex;flex-direction:column;gap:6px;padding:14px 20px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.pain .r:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 6px)}   /* 单数条时最后一张占满一行 */
+.pain .q{color:var(--ink2);font-size:16px}.pain .q:before{content:"“";color:var(--m);font-weight:700;margin-right:2px}.pain .q:after{content:"”";color:var(--m);font-weight:700;margin-left:2px}.pain .to{display:none}
+.pain .a{color:var(--ink2);font-size:15.5px;padding-left:12px;border-left:3px solid var(--m)}.pain .a b{color:var(--ink)}
 .ba .card h3{margin-top:0}
 .ba .was,.ba .now{margin-top:12px;padding:12px 14px;border-radius:12px;font-size:14.5px;line-height:1.7}
 .ba .was{background:rgba(255,255,255,.03);color:var(--mute)}
@@ -180,6 +186,7 @@ footer li{list-style:none;margin:4px 0}
 .chat .a{align-self:flex-start;background:#0f1630;border:1px solid var(--line);color:var(--ink)}
 .chat .rec{display:flex;gap:8px;flex-wrap:wrap}.chat .rec span{font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--ink2)}
 .lens{position:relative;max-width:540px;margin:0 auto}
+#trace .lens{max-width:400px}#trace .lens .nl{font-size:11px;padding:1px 7px}#trace .lens .nl.c{font-size:12.5px}#trace .lens .hist{width:210px;font-size:12px;padding:10px 12px;right:-36px}#trace .lens figcaption{font-size:12.5px}   /* 图缩到和左边文字一样高 */
 .lens .lbox{position:relative}.lens img{width:100%;aspect-ratio:1}
 .lens .ltag{position:absolute;left:8px;top:14px;font-size:12px;font-weight:700;letter-spacing:1px;color:var(--m);padding:4px 12px;border:1px solid rgba(56,211,232,.35);border-radius:999px;background:rgba(11,16,34,.7)}
 .lens .hist{position:absolute;right:-20px;top:2%;width:260px;background:rgba(22,31,61,.92);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.6;box-shadow:0 14px 34px rgba(0,0,0,.45)}
@@ -194,7 +201,11 @@ footer li{list-style:none;margin:4px 0}
 @media (max-width:960px){.lens .hist{right:0}}
 .sub2{font-size:clamp(22px,3vw,30px);font-weight:800;margin-top:90px}
 .ask-split .card h3{margin:0 0 4px;font-size:15.5px}
-@media (max-width:760px){.pain .r{grid-template-columns:1fr}.pain .to{display:none}}
+@media (max-width:760px){.pain{grid-template-columns:1fr}.pain .r:last-child:nth-child(odd){width:auto}}
+
+.sol{margin-top:40px;gap:14px}.sol .card{padding:20px 22px}.sol .card h3{margin:0 0 6px;font-size:17px}
+@media (max-width:1000px){.sol.g4{grid-template-columns:repeat(2,1fr)}}
+#stars .st p{display:none}#stars{margin-top:36px;gap:12px}#stars .st{padding:16px 16px 14px}   /* 十二宫只留名字、学名、一句优势, 详细解释不要 */
 </style>
 </head>
 <body>
@@ -203,14 +214,13 @@ footer li{list-style:none;margin:4px 0}
 
 <!-- HERO -->
 <header class="hero"><div class="wrap">
-  <span class="tag"><b>●</b> Open source · Free · Your memory stays on your machine</span>
-  <h1><span class="nb">Conversations end.</span><br><span class="grad"><span class="nb">It keeps remembering.</span></span></h1>
-  <p class="sub">Models change. Computers change. It doesn’t — the one that is yours alone, grown alongside you, stays with you all the way.</p>
+  <h1><span class="nb">Conversations end.</span><span class="h1gap"></span><span class="grad"><span class="nb">It remembers.</span></span></h1>
+  <p class="sub">New model, new computer — its memory a nebula, it is still itself.</p>
   <div class="cta">
     <a class="btn pri" href="#download">Free download</a>
     <a class="btn ghost" href="#before-after">How memory makes it yours →</a>
+    <a class="tag" href="#memory"><b>●</b> Open source · Free · Your memory stays on your machine</a>
   </div>
-  <div class="astro-title"><div class="eyebrow">Memory Nebula</div><h2>Everything it remembers, <span class="gradb">in one nebula</span></h2><p>Each point of light is a memory; each line, a link between memories.</p></div>
   <div id="astro"></div>
   <div class="astro-legend" id="astro-legend"></div>
 </div></header>
@@ -226,30 +236,31 @@ footer li{list-style:none;margin:4px 0}
 <section id="pain"><div class="wrap center">
   <div class="eyebrow">Sound familiar?</div>
   <h2>Does this <span class="grad">sound like you?</span></h2>
-  <p class="lead">AI keeps getting more capable — yet every conversation feels like briefing a new hire from scratch.</p>
+  <p class="lead">Every conversation feels like meeting for the first time.</p>
   <div class="pain">
-    <div class="r"><div class="q">Every time you open it, you explain the background all over again</div><div class="to">→</div><div class="a"><b>It picks up on waking:</b> where things stand, what’s left, who it’s waiting on</div></div>
-    <div class="r"><div class="q">The same rule, for the third, the fourth time</div><div class="to">→</div><div class="a"><b>Say it once:</b> the rule shows up the moment it’s about to do that thing</div></div>
-    <div class="r"><div class="q">You correct it today; tomorrow it slips back</div><div class="to">→</div><div class="a"><b>It edits the original memory:</b> the old version is retired, no two versions fighting</div></div>
-    <div class="r"><div class="q">A task spans days; as the chat grows, the start falls away</div><div class="to">→</div><div class="a"><b>Each piece of ongoing work keeps its own progress:</b> interrupted, it resumes</div></div>
-    <div class="r"><div class="q">New model or new computer — and it’s a stranger again</div><div class="to">→</div><div class="a"><b>Memory belongs to the persona:</b> not to the model, not to the device</div></div>
-    <div class="r"><div class="q">If you don’t mention it, it doesn’t come to mind</div><div class="to">→</div><div class="a"><b>Relevant things surface on their own:</b> ordering dinner, it recalls Grandma can’t take spicy food</div></div>
-    <div class="r"><div class="q">Where did it even get that idea?</div><div class="to">→</div><div class="a"><b>Every memory has a source:</b> who set it, when it changed, and why — just ask</div></div>
+    <div class="r"><div class="q">A task runs for days or weeks, and every session starts with a recap</div></div>
+    <div class="r"><div class="q">Too many steps, and halfway through it loses the thread</div></div>
+    <div class="r"><div class="q">Every time you start, you restate the rules</div></div>
+    <div class="r"><div class="q">New model or new computer — it feels like someone else</div></div>
+    <div class="r"><div class="q">You told it once, but it can’t recall it when it counts</div></div>
+    <div class="r"><div class="q">It says these things, and you can’t tell on what grounds</div></div>
   </div>
 </div></section>
 
 <!-- BEFORE / AFTER -->
 <section id="before-after" style="background:var(--bg2)"><div class="wrap center">
-  <div class="eyebrow">Before &amp; after</div>
-  <h2>Before memory, <span class="gradb">and after</span></h2>
-  <p class="lead">Same model, same you. The only difference is whether it remembers.</p>
-  <div class="grid g3 ba" style="text-align:left">
-    <div class="card"><h3>🌅 The next morning</h3><div class="was"><em>Before</em>Ten minutes re-explaining the project, yesterday’s progress and how you like things done.</div><div class="now"><em>Now</em>It speaks first: “We stopped here yesterday. Three things left, one waiting on your call.”</div></div>
-    <div class="card"><h3>📏 Rules you’ve taught</h3><div class="was"><em>Before</em>“Commit messages in English — I already told you!” For the fourth time.</div><div class="now"><em>Now</em>Once. From then on, the rule appears before every commit it makes.</div></div>
-    <div class="card"><h3>🔄 Changing your mind</h3><div class="was"><em>Before</em>Last week’s request and this week’s both linger; which one it follows is luck.</div><div class="now"><em>Now</em>The same memory is updated — only the latest stands; the old one lives in the history.</div></div>
-    <div class="card"><h3>📚 Work that runs for weeks</h3><div class="was"><em>Before</em>Learning Japanese, building a project — every session starts from zero.</div><div class="now"><em>Now</em>It knows your weak spots, where you stopped, and what to practise next.</div></div>
-    <div class="card"><h3>🗂️ Several personas</h3><div class="was"><em>Before</em>One assistant does everything; study and work blur together.</div><div class="now"><em>Now</em>The tutor tracks your learning, the developer tracks the code’s pitfalls — each with its own memory.</div></div>
-    <div class="card"><h3>📱 New model, new device</h3><div class="was"><em>Before</em>A different model or a new computer means getting acquainted all over again.</div><div class="now"><em>Now</em>Switch models freely; move the whole persona to a new computer; message it from your phone — same one.</div></div>
+  <div class="eyebrow">With the memory nebula</div>
+  <h2>With the <span class="gradb">memory nebula</span></h2>
+  <p class="lead">More than you’d think to ask.</p>
+  <div class="grid g4 sol" style="text-align:left">
+    <div class="card"><h3>🌅 Long work stays connected</h3><p>Days or weeks later, it speaks first: we stopped here, three things left</p></div>
+    <div class="card"><h3>🧗 Hard work stays on track</h3><p>A note at every step; interrupted, it resumes right there, nothing skipped</p></div>
+    <div class="card"><h3>📏 Taught once, remembered</h3><p>The rule surfaces on its own before it acts</p></div>
+    <div class="card"><h3>🔄 Change your mind, keep the latest</h3><p>The old version is retired to the record — no two versions fighting</p></div>
+    <div class="card"><h3>🔗 Recalls what you didn’t mention</h3><p>Ordering dinner, it remembers Grandma can’t take spicy food</p></div>
+    <div class="card"><h3>🗂️ Each persona, its own memory</h3><p>The tutor tracks your learning; the developer, the code’s pitfalls</p></div>
+    <div class="card"><h3>📒 Repeated asks become cheat sheets</h3><p>Say the same kind of thing often, and it files it into a card</p></div>
+    <div class="card"><h3>🌙 Tidies itself when idle</h3><p>In quiet moments it checks for conflicts and clears the stale — clearer with use</p></div>
   </div>
 </div></section>
 
@@ -258,13 +269,14 @@ footer li{list-style:none;margin:4px 0}
   <div class="split">
     <div class="txt">
       <div class="eyebrow">Auditable &amp; traceable</div>
-      <h2>What it remembers,<span class="grad">it can account for</span></h2>
-      <p class="lead">Memory here isn’t a vague impression but a set of statements that can be judged true or false — each with a source, a history and a status.</p>
+      <h2>What it remembers,<br><span class="grad">traceable, and yours</span></h2>
       <ul class="ck">
-        <li><b>It knows who set it</b>　What you taught and what shipped with it are labelled apart; when they disagree, yours wins.</li>
-        <li><b>Every edit leaves a trace</b>　When, before and after — all kept on your computer.</li>
-        <li><b>Overturned, not deleted</b>　An old conclusion is marked retired: no longer used, still findable.</li>
-        <li><b>Uncertain is marked as such</b>　Unverified memories are flagged provisional, never passed off as settled.</li>
+        <li><b>It knows who set it</b>　What you taught outranks what shipped</li>
+        <li><b>Every edit leaves a trace</b>　Before and after, all on record</li>
+        <li><b>Overturned, not deleted</b>　Retired to the archive, always findable</li>
+        <li><b>Uncertain is marked as such</b>　Flagged provisional, never passed off as settled</li>
+        <li><b>Stored on your computer</b>　Not on any vendor’s server</li>
+        <li><b>Take it all with you</b>　One file, carried to a new machine</li>
       </ul>
     </div>
     <figure class="lens">
@@ -272,7 +284,7 @@ footer li{list-style:none;margin:4px 0}
       <div class="lbox"><img src="../assets/showcase/memviz-lens.webp" alt="Memory viewer: the memory about Grandma and spicy food, with its links" loading="lazy">
       <span class="nl c" style="left:50%;top:50%">Grandma: no spicy food</span><span class="nl l" style="left:37.8%;top:20.4%">Grandma’s birthday dinner</span><span class="nl l" style="left:20.4%;top:37.8%">Grandma needs soft food</span><span class="nl l" style="left:20.4%;top:62.2%">Dad: noodles only</span><span class="nl l" style="left:37.8%;top:79.6%">Mum: shellfish allergy</span><span class="nl r" style="left:62.2%;top:79.6%">Me: cutting fat</span><span class="nl r" style="left:79.6%;top:62.2%">Family dinner, Saturdays</span>
       <div class="hist"><b>Edit history</b><div class="now"><i>Dec 10 20:00</i>Changed to: mild is fine, nothing hotter</div><div><i>Dec 10 19:59</i>Noted: Grandma can’t take spicy food</div></div></div>
-      <figcaption>A real persona’s memory web: at the centre, “Grandma can’t take spicy food”, linked to the family’s other eating habits. When you added “mild is fine”, it updated that same memory — the old wording stays in the history.</figcaption>
+      <figcaption>A real memory web: add “mild is fine”, and the same memory is updated.</figcaption>
     </figure>
   </div>
 </div></section>
@@ -281,11 +293,10 @@ footer li{list-style:none;margin:4px 0}
 <section id="memory" class="theory"><div class="wrap center">
   <div class="eyebrow">How it works</div>
   <h2>The Nebula’s <span class="gradb">Twelve Houses</span></h2>
-  <p class="lead">Twelve memory mechanisms of the human brain, each built as working engineering — what the brain has, it has; what the brain loses, it keeps.</p>
+  <p class="lead">Twelve memory mechanisms of the human brain, each built as working engineering.</p>
   <div id="stars"></div>
-  <p class="lead" style="font-size:15px">A whole persona packs into a single file: carry it to a new computer, or give it to a friend (your keys and chat transcripts stay behind).</p>
   <h3 class="sub2">The core engine</h3>
-  <p class="lead">Five layers, each closer to the moment of action; the full design and source are public on GitHub.</p>
+  <p class="lead">Five layers; all source on GitHub.</p>
   <svg id="stack" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,sans-serif"></svg>
   <div class="cta" style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:44px">
     <a class="btn ghost" href="https://github.com/fantasyxxj/aibutler">Source · GitHub →</a>
@@ -298,16 +309,16 @@ footer li{list-style:none;margin:4px 0}
 <section id="features" style="background:var(--bg2)"><div class="wrap center">
   <div class="eyebrow">Ready to go</div>
   <h2>Ready out of the box, <span class="grad">extensible on a whim</span></h2>
-  <p class="lead">Install and go — no commands to learn, nothing to set up. Missing a feature? Say so, and it writes a plugin and installs it on the spot.</p>
+  <p class="lead">Install and go; missing something? Say so, and it writes the plugin on the spot.</p>
   <div class="ask-split">
   <div class="car" id="car">
     <button class="arr l" aria-label="prev">‹</button><button class="arr r" aria-label="next">›</button>
     <div class="vp">
-      <div class="sl" data-cap='<b>“Break down this month’s spending by category”</b>  A table and a bar chart, right in the chat'><img src="../assets/showcase/en-chart.png" alt="Spending table and bar chart" loading="lazy"></div>
-      <div class="sl" data-cap='<b>“Write me a Tetris game I can play right here”</b>  Built in minutes, playable on the spot'><img src="../assets/showcase/en-tetris.png" alt="A Tetris game the persona wrote" loading="lazy"></div>
+      <div class="sl" data-cap='<b>“Break down this month’s spending by category”</b>  A table and a bar chart, right in the chat'><img src="../assets/showcase/dark/en-chart.png" alt="Spending table and bar chart" loading="lazy"></div>
+      <div class="sl" data-cap='<b>“Write me a Tetris game I can play right here”</b>  Built in minutes, playable on the spot'><img src="../assets/showcase/dark/en-tetris.png" alt="A Tetris game the persona wrote" loading="lazy"></div>
       <div class="sl dark" data-cap='<b>“Make me a page for tracing Chinese characters, with scoring”</b>  A kid built this one on their own and put it online<a href="https://hant.aicreditup.com">Try it →</a>'><img src="../assets/showcase/hant.png" alt="Chinese character tracing practice page" loading="lazy"></div>
-      <div class="sl" data-cap='<b>“Draw a free-body diagram for a block on an incline”</b>  The diagram and the equations, explained together'><img src="../assets/showcase/en-phys.png" alt="Free-body diagram of a block on an incline" loading="lazy"></div>
-      <div class="sl" data-cap='<b>“I want a little tool to track my spending”</b>  With its own screen and storage, ready to use'><img src="../assets/showcase/en-ledger.png" alt="A spending tracker the persona built" loading="lazy"></div>
+      <div class="sl" data-cap='<b>“Draw a free-body diagram for a block on an incline”</b>  The diagram and the equations, explained together'><img src="../assets/showcase/dark/en-phys.png" alt="Free-body diagram of a block on an incline" loading="lazy"></div>
+      <div class="sl" data-cap='<b>“I want a little tool to track my spending”</b>  With its own screen and storage, ready to use'><img src="../assets/showcase/dark/en-ledger.png" alt="A spending tracker the persona built" loading="lazy"></div>
     </div>
     <div class="cap"></div>
     <div class="dots"></div>
@@ -327,7 +338,7 @@ footer li{list-style:none;margin:4px 0}
 
 <section class="dl" id="download"><div class="wrap">
   <h2>Download <span class="grad">aibutler</span> 1.2.9</h2>
-  <p class="lead">Pick your system. If GitHub is slow where you are, use the mirror link and check that the SHA256 matches the one shown here.</p>
+  <p class="lead">If GitHub is slow, use the mirror.</p>
   <div class="rows">
     <div class="row"><div class="os">macOS · Apple silicon (M1 and later)<span class="size">154 MB</span></div><div class="acts"><a class="btn pri" href="https://github.com/fantasyxxj/aibutler/releases/download/v1.2.9/aibutler-1.2.9-arm64.dmg">Download from GitHub</a><a class="btn ghost" href="https://gh-proxy.com/https://github.com/fantasyxxj/aibutler/releases/download/v1.2.9/aibutler-1.2.9-arm64.dmg">Mirror</a></div><div class="sha">SHA256 d88f22f7bb60ed571e84c93e0def81a20f56d6e545a00ffc4d8c2fd260fa0a53</div></div>
     <div class="row"><div class="os">macOS · Intel<span class="size">162 MB</span></div><div class="acts"><a class="btn pri" href="https://github.com/fantasyxxj/aibutler/releases/download/v1.2.9/aibutler-1.2.9-x64.dmg">Download from GitHub</a><a class="btn ghost" href="https://gh-proxy.com/https://github.com/fantasyxxj/aibutler/releases/download/v1.2.9/aibutler-1.2.9-x64.dmg">Mirror</a></div><div class="sha">SHA256 6dc98950a2308bafc8d48d1d11b2ff30c301870a5c99821962b0f19adc6d07d6</div></div>
@@ -339,7 +350,7 @@ footer li{list-style:none;margin:4px 0}
 <section class="final" style="background:radial-gradient(ellipse at 50% 0,rgba(124,140,255,.2),transparent 60%)"><div class="wrap">
   <h2>An AI assistant that <span class="grad">remembers you</span></h2>
   <p class="lead" style="margin:20px auto 22px">Open source, free, and your data stays on your own computer.</p>
-  <p class="lead" style="margin:0 auto 36px;max-width:640px;font-size:15px;line-height:1.9">To us, AI is more than a tool — it is a partner that works beside you and grows with you. An AI persona isn't perfect; it will make mistakes. When it does, simply tell it. It will carry the correction with it and do better next time. People and AI, each lifting the other, growing together.</p>
+  <p class="lead" style="margin:0 auto 36px;max-width:640px;font-size:15px;line-height:1.9">AI is more than a tool — it is a partner. It will make mistakes; tell it once, and it keeps that with it.</p>
   <div class="cta" style="display:flex;gap:14px;justify-content:center">
     <a class="btn pri" href="#download">Download free</a>
     <a class="btn ghost" href="https://github.com/fantasyxxj/aibutler">Star on GitHub ★</a>
