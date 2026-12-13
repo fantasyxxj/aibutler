@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>aibutler · 对话会结束，它会一直记得</title>
+<title>aibutler · 对话结束，但它记得</title>
 <link rel="icon" type="image/png" href="../assets/logo.png">
 <meta name="description" content="aibutler 是装在你电脑上的开源 AI 助手：对话会结束，它会一直记得：跨会话、跨模型、跨设备延续记忆，每条记忆可追溯，数据完全留在本机。">
 <style>
@@ -36,10 +36,14 @@ img{max-width:100%;display:block}
 .tag{display:inline-block;padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--ink2);background:rgba(22,31,61,.6);margin-bottom:28px}
 .tag b{color:var(--g)}
 .hero h1{position:relative;font-size:clamp(38px,6vw,68px);line-height:1.15;font-weight:800;letter-spacing:-.5px}
+.hero h1 .h1gap{display:inline-block;width:.8em}   /* 两半之间留一个空, 比标点更有停顿 */
 .hero h1 .nb{display:inline-block}   /* 半句一块: 只在逗号/句号处换行, 不把词拆开 */
 .hero h1 .grad .nb{background:inherit;-webkit-background-clip:text;background-clip:text}   /* 块自己是一层, 渐变要在块上再裁一次, 否则折行处整段透明 */
 .hero p.sub{position:relative;max-width:760px;margin:26px auto 38px;font-size:19px;color:var(--ink2)}
-.hero .cta{position:relative;display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.hero .cta{position:relative;display:flex;gap:14px;justify-content:center;flex-wrap:wrap;align-items:center}
+.hero .cta>*{height:46px;display:inline-flex;align-items:center;margin:0}   /* 按钮和小标签同高, 一条线上 */
+.hero .cta .tag{padding:0 20px;font-size:14px;gap:6px}
+.hero .cta a.tag{transition:.2s}.hero .cta a.tag:hover{border-color:var(--r);color:var(--ink)}
 .hero .shot{position:relative;margin:70px auto 0;width:100%;max-width:1080px;height:auto;border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 1px var(--line)}
 
 /* strip */
@@ -51,7 +55,7 @@ img{max-width:100%;display:block}
 .strip span{font-size:13.5px;color:var(--mute)}
 
 /* sections */
-section{padding:110px 0}
+section{padding:55px 0}   /* 节与节之间留白减半 */
 .eyebrow{font-size:13px;font-weight:700;letter-spacing:2px;color:var(--m);text-transform:uppercase;margin-bottom:14px}
 h2{font-size:clamp(28px,4vw,42px);line-height:1.25;font-weight:800;letter-spacing:-.3px}
 .lead{font-size:18px;color:var(--ink2);max-width:720px;margin-top:18px}
@@ -109,7 +113,7 @@ blockquote.big{font-size:clamp(22px,3vw,32px);font-weight:700;line-height:1.5;ma
 .cite{font-size:12.5px;color:var(--mute);margin-top:14px;display:block}
 
 /* final */
-.dl{padding:90px 0 20px}
+.dl{padding:55px 0 20px}
 .dl h2{text-align:center;font-size:clamp(26px,3.6vw,40px)}
 .dl .lead{text-align:center;margin:16px auto 36px;max-width:680px}
 .dl .rows{max-width:880px;margin:0 auto;display:grid;gap:14px}
@@ -131,7 +135,7 @@ footer li{list-style:none;margin:4px 0}
 .kind{display:inline-block;font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;background:rgba(56,211,232,.12);color:var(--m)}
 .theory .card{background:rgba(22,31,61,.7)}
 .car{position:relative;margin:64px auto 0;max-width:900px}
-.car .vp{position:relative;border-radius:22px;overflow:hidden;background:#f3f5fb;aspect-ratio:980/653;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 1px var(--line)}
+.car .vp{position:relative;border-radius:22px;overflow:hidden;background:#1d1e27;aspect-ratio:980/653;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 1px var(--line)}
 .car .sl{position:absolute;inset:0;opacity:0;transition:opacity .6s ease;pointer-events:none}
 .car .sl.on{opacity:1;pointer-events:auto}
 .car .sl img{width:100%;height:100%;object-fit:contain;object-position:top center}
@@ -164,10 +168,12 @@ footer li{list-style:none;margin:4px 0}
 @media (max-width:1000px){.ask-split{grid-template-columns:1fr}}
 @media (max-width:600px){.ask-split .grid{grid-template-columns:1fr}}
 /* 痛点表 · 前后对照 · 可追溯 */
-.pain{max-width:980px;margin:56px auto 0;display:grid;gap:12px;text-align:left}
-.pain .r{display:grid;grid-template-columns:1fr 40px 1.2fr;align-items:center;gap:12px;padding:18px 24px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
-.pain .q{color:var(--mute);font-size:15.5px}.pain .to{color:var(--m);text-align:center;font-weight:700}
-.pain .a{color:var(--ink2);font-size:15.5px}.pain .a b{color:var(--ink)}
+.pain{max-width:900px;margin:36px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:left}
+#pain{padding:55px 0}
+.pain .r{display:flex;flex-direction:column;gap:6px;padding:14px 20px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.pain .r:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 6px)}   /* 单数条时最后一张占满一行 */
+.pain .q{color:var(--ink2);font-size:16px}.pain .q:before{content:"“";color:var(--m);font-weight:700;margin-right:2px}.pain .q:after{content:"”";color:var(--m);font-weight:700;margin-left:2px}.pain .to{display:none}
+.pain .a{color:var(--ink2);font-size:15.5px;padding-left:12px;border-left:3px solid var(--m)}.pain .a b{color:var(--ink)}
 .ba .card h3{margin-top:0}
 .ba .was,.ba .now{margin-top:12px;padding:12px 14px;border-radius:12px;font-size:14.5px;line-height:1.7}
 .ba .was{background:rgba(255,255,255,.03);color:var(--mute)}
@@ -180,6 +186,7 @@ footer li{list-style:none;margin:4px 0}
 .chat .a{align-self:flex-start;background:#0f1630;border:1px solid var(--line);color:var(--ink)}
 .chat .rec{display:flex;gap:8px;flex-wrap:wrap}.chat .rec span{font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--ink2)}
 .lens{position:relative;max-width:540px;margin:0 auto}
+#trace .lens{max-width:400px}#trace .lens .nl{font-size:11px;padding:1px 7px}#trace .lens .nl.c{font-size:12.5px}#trace .lens .hist{width:210px;font-size:12px;padding:10px 12px;right:-36px}#trace .lens figcaption{font-size:12.5px}   /* 图缩到和左边文字一样高 */
 .lens .lbox{position:relative}.lens img{width:100%;aspect-ratio:1}
 .lens .ltag{position:absolute;left:8px;top:14px;font-size:12px;font-weight:700;letter-spacing:1px;color:var(--m);padding:4px 12px;border:1px solid rgba(56,211,232,.35);border-radius:999px;background:rgba(11,16,34,.7)}
 .lens .hist{position:absolute;right:-20px;top:2%;width:260px;background:rgba(22,31,61,.92);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.6;box-shadow:0 14px 34px rgba(0,0,0,.45)}
@@ -194,7 +201,11 @@ footer li{list-style:none;margin:4px 0}
 @media (max-width:960px){.lens .hist{right:0}}
 .sub2{font-size:clamp(22px,3vw,30px);font-weight:800;margin-top:90px}
 .ask-split .card h3{margin:0 0 4px;font-size:15.5px}
-@media (max-width:760px){.pain .r{grid-template-columns:1fr}.pain .to{display:none}}
+@media (max-width:760px){.pain{grid-template-columns:1fr}.pain .r:last-child:nth-child(odd){width:auto}}
+
+.sol{margin-top:40px;gap:14px}.sol .card{padding:20px 22px}.sol .card h3{margin:0 0 6px;font-size:17px}
+@media (max-width:1000px){.sol.g4{grid-template-columns:repeat(2,1fr)}}
+#stars .st p{display:none}#stars{margin-top:36px;gap:12px}#stars .st{padding:16px 16px 14px}   /* 十二宫只留名字、学名、一句优势, 详细解释不要 */
 </style>
 </head>
 <body>
@@ -203,14 +214,13 @@ footer li{list-style:none;margin:4px 0}
 
 <!-- HERO -->
 <header class="hero"><div class="wrap">
-  <span class="tag"><b>●</b> 开源 · 免费 · 记忆只存于你的电脑</span>
-  <h1><span class="nb">对话会结束，</span><br><span class="grad"><span class="nb">它会一直记得。</span></span></h1>
-  <p class="sub">模型可以换，电脑可以换，它不会换 ——<br>那个专属于你、与你一同成长的它，会一直陪你走下去。</p>
+  <h1><span class="nb">对话结束</span><span class="h1gap"></span><span class="grad"><span class="nb">但它记得</span></span></h1>
+  <p class="sub">模型可换，电脑可换，记忆凝成星云，它始终是它。</p>
   <div class="cta">
     <a class="btn pri" href="#download">免费下载</a>
     <a class="btn ghost" href="#before-after">记忆，让它更懂你 →</a>
+    <a class="tag" href="#memory"><b>●</b> 开源 · 免费 · 记忆只存于你的电脑</a>
   </div>
-  <div class="astro-title"><div class="eyebrow">记忆星云 · Memory Nebula</div><h2>它记得的，<span class="gradb">都在这片星云里</span></h2><p>每个光点是一条记忆，每根线是记忆之间的关联。</p></div>
   <div id="astro"></div>
   <div class="astro-legend" id="astro-legend"></div>
 </div></header>
@@ -226,30 +236,31 @@ footer li{list-style:none;margin:4px 0}
 <section id="pain"><div class="wrap center">
   <div class="eyebrow">Sound familiar?</div>
   <h2>你是不是<span class="grad">也这样</span></h2>
-  <p class="lead">AI 越来越能干，可每一次对话，都像是跟一个新人从头说起。</p>
+  <p class="lead">每一次对话，都像从头认识。</p>
   <div class="pain">
-    <div class="r"><div class="q">每次打开，都要把背景从头讲一遍</div><div class="to">→</div><div class="a"><b>醒来先接上：</b>做到哪了、还剩什么、在等谁</div></div>
-    <div class="r"><div class="q">同一条规矩，说了第三遍、第四遍</div><div class="to">→</div><div class="a"><b>说一次就记住：</b>要做那件事的一刻，规矩自己递到它眼前</div></div>
-    <div class="r"><div class="q">这次纠正了，下次又犯回去</div><div class="to">→</div><div class="a"><b>改的是原来那条：</b>旧说法作废，不会新旧两条打架</div></div>
-    <div class="r"><div class="q">一件事跨好几天，聊长了前面的就丢了</div><div class="to">→</div><div class="a"><b>每件在办的事单独记着进度：</b>断了也续得上</div></div>
-    <div class="r"><div class="q">换个模型、换台电脑，就像换了个陌生人</div><div class="to">→</div><div class="a"><b>记忆跟着人格走：</b>不跟模型走，也不跟设备走</div></div>
-    <div class="r"><div class="q">我没提的，它就想不起来</div><div class="to">→</div><div class="a"><b>相关的事自己浮上来：</b>帮你订餐时，记得外婆不吃辣</div></div>
-    <div class="r"><div class="q">它说的这些，到底是哪儿来的？</div><div class="to">→</div><div class="a"><b>每条记忆都有出处：</b>谁定的、哪天改的、为什么改，问它就能查</div></div>
+    <div class="r"><div class="q">一件事跨几天、几周，每次都得从头交代</div></div>
+    <div class="r"><div class="q">步骤一多，做到一半就乱了、断了</div></div>
+    <div class="r"><div class="q">每次开工，都得先把规矩重讲一遍</div></div>
+    <div class="r"><div class="q">换个模型、换台电脑，像换了个人</div></div>
+    <div class="r"><div class="q">说过的事，到用时它却想不起来</div></div>
+    <div class="r"><div class="q">它说的这些，不知依据何在</div></div>
   </div>
 </div></section>
 
 <!-- BEFORE / AFTER -->
 <section id="before-after" style="background:var(--bg2)"><div class="wrap center">
-  <div class="eyebrow">Before &amp; after</div>
-  <h2>有记忆<span class="gradb">之前与之后</span></h2>
-  <p class="lead">同样的模型、同样的你，差别只在于它记不记得。</p>
-  <div class="grid g3 ba" style="text-align:left">
-    <div class="card"><h3>🌅 第二天打开</h3><div class="was"><em>以前</em>先花十分钟，把项目背景、昨天的进展、你的习惯重新讲一遍。</div><div class="now"><em>现在</em>它先开口：「昨天停在这里，还剩三件事，一件在等你拍板。」</div></div>
-    <div class="card"><h3>📏 教过的规矩</h3><div class="was"><em>以前</em>「提交说明用英文，我说过了！」—— 这句话，你说了第四遍。</div><div class="now"><em>现在</em>说一次。之后每次提交，这条规矩都会在它动手前出现。</div></div>
-    <div class="card"><h3>🔄 改主意</h3><div class="was"><em>以前</em>上周的要求和这周的要求一起留着，它照哪个，全凭运气。</div><div class="now"><em>现在</em>改的是同一条记忆，只剩最新的说法；旧的留在修改记录里。</div></div>
-    <div class="card"><h3>📚 持续几周的事</h3><div class="was"><em>以前</em>学日语、做项目，每次都从零开始，它不知道你卡在哪。</div><div class="now"><em>现在</em>它记得你的弱项、上次学到哪、下一步该练什么。</div></div>
-    <div class="card"><h3>🗂️ 一人多个人格</h3><div class="was"><em>以前</em>一个助手什么都管，学习的事和工作的事搅在一起。</div><div class="now"><em>现在</em>老师记学情，开发记代码里的坑，各记各的，互不串味。</div></div>
-    <div class="card"><h3>📱 换模型、换设备</h3><div class="was"><em>以前</em>换一个模型、换一台电脑，等于重新认识一次。</div><div class="now"><em>现在</em>模型随你换；人格可整个带到新电脑；在手机上找它，还是同一个它。</div></div>
+  <div class="eyebrow">With the memory nebula</div>
+  <h2>有了<span class="gradb">记忆星云</span>之后</h2>
+  <p class="lead">不止于你想到的。</p>
+  <div class="grid g4 sol" style="text-align:left">
+    <div class="card"><h3>🌅 长事接得上</h3><p>跨天跨周，它先开口：上次停在这里，还剩三件事</p></div>
+    <div class="card"><h3>🧗 难事乱不了</h3><p>每步记一笔，断了从断处接着做，一步不漏</p></div>
+    <div class="card"><h3>📏 教一次就记住</h3><p>规矩在它动手前自己浮现</p></div>
+    <div class="card"><h3>🔄 改主意只留最新</h3><p>旧说法作废入档，不会新旧打架</p></div>
+    <div class="card"><h3>🔗 没提的也想得起</h3><p>订餐时，它自己记得外婆不吃辣</p></div>
+    <div class="card"><h3>🗂️ 各个人格各记各的</h3><p>老师记学情，开发记代码里的坑</p></div>
+    <div class="card"><h3>📒 反复的事成速查卡</h3><p>同类交代说多了，它主动整理成卡片</p></div>
+    <div class="card"><h3>🌙 闲时自己整理</h3><p>空下来查矛盾、清过期，记忆越用越清楚</p></div>
   </div>
 </div></section>
 
@@ -258,13 +269,14 @@ footer li{list-style:none;margin:4px 0}
   <div class="split">
     <div class="txt">
       <div class="eyebrow">Auditable &amp; traceable</div>
-      <h2>它记得什么，<br><span class="grad">都有据可查</span></h2>
-      <p class="lead">记忆不是一团模糊的印象，而是一条条能判断对错的陈述 —— 每一条都有来处、有改动、有状态。</p>
-      <ul class="ck">
-        <li><b>知道是谁定的</b>　你教的与出厂自带的分开标注，两者冲突时以你为准。</li>
-        <li><b>每次修改都留痕</b>　何时改、改之前、改之后，都记在你电脑上。</li>
-        <li><b>推翻了不删</b>　旧结论标为作废，不再用，但查得到。</li>
-        <li><b>拿不准的单独标出</b>　没核实过的记为「暂定」，不冒充定论。</li>
+      <h2>它记得的，<br><span class="grad">有据可查，归你所有</span></h2>
+            <ul class="ck">
+        <li><b>知道是谁定的</b>　你教的，优先于出厂的</li>
+        <li><b>每次修改都留痕</b>　改前改后，皆有记录</li>
+        <li><b>推翻了不删</b>　作废留档，随时可查</li>
+        <li><b>拿不准的单独标出</b>　记为「暂定」，不冒充定论</li>
+        <li><b>存在你的电脑上</b>　不在任何厂商的服务器上</li>
+        <li><b>整个带得走</b>　一个文件，换机延续</li>
       </ul>
     </div>
     <figure class="lens">
@@ -272,7 +284,7 @@ footer li{list-style:none;margin:4px 0}
       <div class="lbox"><img src="../assets/showcase/memviz-lens.webp" alt="记忆可视化：外婆不吃辣这条记忆与它的关联" loading="lazy">
       <span class="nl c" style="left:50%;top:50%">外婆不吃辣</span><span class="nl l" style="left:37.8%;top:20.4%">外婆生日订粤菜馆</span><span class="nl l" style="left:20.4%;top:37.8%">外婆牙口不好</span><span class="nl l" style="left:20.4%;top:62.2%">爸爸只吃面食</span><span class="nl l" style="left:37.8%;top:79.6%">妈妈虾蟹过敏</span><span class="nl r" style="left:62.2%;top:79.6%">我在减脂</span><span class="nl r" style="left:79.6%;top:62.2%">每周六全家吃饭</span>
       <div class="hist"><b>修改历史</b><div class="now"><i>12-10 20:00</i>改为：外婆能吃微辣，中辣以上不行</div><div><i>12-10 19:59</i>记下：外婆不吃辣，订餐避开辣的</div></div></div>
-      <figcaption>一个人格真实的记忆网：正中是「外婆不吃辣」，四周连着家里其他饮食习惯；你补充「微辣可以」后，它改的是同一条，旧说法留在修改历史里。</figcaption>
+      <figcaption>真实的记忆网：补一句「微辣可以」，改的是同一条。</figcaption>
     </figure>
   </div>
 </div></section>
@@ -281,11 +293,10 @@ footer li{list-style:none;margin:4px 0}
 <section id="memory" class="theory"><div class="wrap center">
   <div class="eyebrow">How it works</div>
   <h2>星云<span class="gradb">十二宫</span></h2>
-  <p class="lead">人脑的十二种记忆机制，逐一落成工程实现 —— 人脑有的，它都有；人脑会丢的，它不丢。</p>
+  <p class="lead">人脑的十二种记忆机制，逐一落成工程实现。</p>
   <div id="stars"></div>
-  <p class="lead" style="font-size:15px">整个人格可封装为一个文件：换一台电脑即可延续，也可赠予朋友（不含你的密钥与聊天原文）。</p>
   <h3 class="sub2">核心引擎</h3>
-  <p class="lead">五层之构，越往上越接近行为发生的那一刻；完整设计与源码均在 GitHub 公开。</p>
+  <p class="lead">五层之构，源码全在 GitHub。</p>
   <svg id="stack" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,PingFang SC,sans-serif"></svg>
   <div class="cta" style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:44px">
     <a class="btn ghost" href="https://github.com/fantasyxxj/aibutler">源码 · GitHub →</a>
@@ -298,16 +309,16 @@ footer li{list-style:none;margin:4px 0}
 <section id="features" style="background:var(--bg2)"><div class="wrap center">
   <div class="eyebrow">Ready to go</div>
   <h2>开箱即用，<span class="grad">随手扩展</span></h2>
-  <p class="lead">装上就能用，无需学指令，亦无需配环境；缺一项功能，说一句，它当场写成插件装上。</p>
+  <p class="lead">装上就用；缺什么，说一句，它当场写成插件。</p>
   <div class="ask-split">
   <div class="car" id="car">
     <button class="arr l" aria-label="prev">‹</button><button class="arr r" aria-label="next">›</button>
     <div class="vp">
-      <div class="sl" data-cap='<b>「把记账本里这个月的开销按类别统计一下」</b>　表格与柱状图，直接呈现在对话之中'><img src="../assets/showcase/zh-chart.png" alt="开销统计表和柱状图" loading="lazy"></div>
-      <div class="sl" data-cap='<b>「帮我做一个俄罗斯方块游戏」</b>　数分钟写就，即刻可玩'><img src="../assets/showcase/zh-tetris.png" alt="人格写的俄罗斯方块" loading="lazy"></div>
+      <div class="sl" data-cap='<b>「把记账本里这个月的开销按类别统计一下」</b>　表格与柱状图，直接呈现在对话之中'><img src="../assets/showcase/dark/zh-chart.png" alt="开销统计表和柱状图" loading="lazy"></div>
+      <div class="sl" data-cap='<b>「帮我做一个俄罗斯方块游戏」</b>　数分钟写就，即刻可玩'><img src="../assets/showcase/dark/zh-tetris.png" alt="人格写的俄罗斯方块" loading="lazy"></div>
       <div class="sl dark" data-cap='<b>「帮我做个繁体字描红打分的练习页」</b>　一个孩子亲手用它做成，现已上线<a href="https://hant.aicreditup.com">在线试试 →</a>'><img src="../assets/showcase/hant.png" alt="繁体字描红打分练习页" loading="lazy"></div>
-      <div class="sl" data-cap='<b>「画一下斜面上物体的受力分析图」</b>　示意图与公式，一并讲透'><img src="../assets/showcase/zh-phys.png" alt="斜面受力分析图" loading="lazy"></div>
-      <div class="sl" data-cap='<b>「我想要个记账的小工具」</b>　自带界面、可存数据，装上即用'><img src="../assets/showcase/zh-ledger.png" alt="人格写的记账小工具" loading="lazy"></div>
+      <div class="sl" data-cap='<b>「画一下斜面上物体的受力分析图」</b>　示意图与公式，一并讲透'><img src="../assets/showcase/dark/zh-phys.png" alt="斜面受力分析图" loading="lazy"></div>
+      <div class="sl" data-cap='<b>「我想要个记账的小工具」</b>　自带界面、可存数据，装上即用'><img src="../assets/showcase/dark/zh-ledger.png" alt="人格写的记账小工具" loading="lazy"></div>
     </div>
     <div class="cap"></div>
     <div class="dots"></div>
@@ -327,7 +338,7 @@ footer li{list-style:none;margin:4px 0}
 
 <section class="dl" id="download"><div class="wrap">
   <h2>下载 <span class="grad">aibutler</span> 1.2.9</h2>
-  <p class="lead">选你的系统。GitHub 下载慢的话，用右边的备用镜像，下完核对一下 SHA256 和这里一致就行。</p>
+  <p class="lead">GitHub 下载慢的话，用备用镜像。</p>
   <div class="rows">
     <div class="row"><div class="os">macOS · Apple 芯片（M1 及以后）<span class="size">154 MB</span></div><div class="acts"><a class="btn pri" href="https://github.com/fantasyxxj/aibutler/releases/download/v1.2.9/aibutler-1.2.9-arm64.dmg">GitHub 下载</a><a class="btn ghost" href="https://gh-proxy.com/https://github.com/fantasyxxj/aibutler/releases/download/v1.2.9/aibutler-1.2.9-arm64.dmg">备用镜像</a></div><div class="sha">SHA256 d88f22f7bb60ed571e84c93e0def81a20f56d6e545a00ffc4d8c2fd260fa0a53</div></div>
     <div class="row"><div class="os">macOS · Intel 芯片<span class="size">162 MB</span></div><div class="acts"><a class="btn pri" href="https://github.com/fantasyxxj/aibutler/releases/download/v1.2.9/aibutler-1.2.9-x64.dmg">GitHub 下载</a><a class="btn ghost" href="https://gh-proxy.com/https://github.com/fantasyxxj/aibutler/releases/download/v1.2.9/aibutler-1.2.9-x64.dmg">备用镜像</a></div><div class="sha">SHA256 6dc98950a2308bafc8d48d1d11b2ff30c301870a5c99821962b0f19adc6d07d6</div></div>
@@ -339,7 +350,7 @@ footer li{list-style:none;margin:4px 0}
 <section class="final" style="background:radial-gradient(ellipse at 50% 0,rgba(124,140,255,.2),transparent 60%)"><div class="wrap">
   <h2>一个<span class="grad">记得你</span>的 AI 助手</h2>
   <p class="lead" style="margin:20px auto 22px">开源、免费，记忆留在你自己的电脑上。</p>
-  <p class="lead" style="margin:0 auto 36px;max-width:640px;font-size:15px;line-height:1.9">在我们看来，AI 不只是一件工具，更是伙伴 —— 与你共事，也与你同行。AI 人格并不完美，也会出错；发现了，告诉它便好。它会把这一次纠正记在心里，下一次做得更好。人与 AI，彼此成就，共同生长。</p>
+  <p class="lead" style="margin:0 auto 36px;max-width:640px;font-size:15px;line-height:1.9">AI 不只是工具，更是伙伴。它会出错；告诉它一次，它便记在心里。</p>
   <div class="cta" style="display:flex;gap:14px;justify-content:center">
     <a class="btn pri" href="#download">免费下载</a>
     <a class="btn ghost" href="https://github.com/fantasyxxj/aibutler">Star on GitHub ★</a>

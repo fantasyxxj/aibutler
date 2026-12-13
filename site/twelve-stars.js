@@ -62,11 +62,11 @@
 
   const css = document.createElement('style');
   css.textContent = `
-  #astro{position:relative;width:100%;max-width:900px;margin:40px auto 0;aspect-ratio:1/1}
+  #astro{position:relative;width:100%;max-width:min(680px,78vh);margin:32px auto 0;aspect-ratio:1/1}
   @media (max-width:600px){#astro .ts-lb{display:none}}
   #astro canvas,#astro svg{position:absolute;inset:0;width:100%;height:100%}
   #astro svg{pointer-events:none;overflow:visible} #astro canvas{cursor:crosshair}
-  .astro-legend{display:flex;justify-content:center;gap:22px;flex-wrap:wrap;color:var(--mute);font-size:12.5px;margin-top:6px}
+  .astro-legend{margin-top:10px;text-align:center} .astro-legend .lg-keys{display:flex;justify-content:center;gap:22px;flex-wrap:wrap;color:var(--mute);font-size:12.5px} .astro-legend .lg-stat{margin-top:14px;font-size:clamp(17px,2vw,21px);font-weight:600;color:var(--ink2);letter-spacing:.3px}
   @keyframes ts-spin{to{transform:rotate(360deg)}} @keyframes ts-spinr{to{transform:rotate(-360deg)}} @keyframes ts-br{0%,100%{opacity:.55}50%{opacity:1}}
   .ts-spin{transform-box:view-box;transform-origin:500px 500px;animation:ts-spin 60s linear infinite}
   .ts-spinr{transform-box:view-box;transform-origin:500px 500px;animation:ts-spinr 36s linear infinite}
@@ -119,7 +119,7 @@
 
     const NET = window.NET;
     const lg = document.getElementById('astro-legend');
-    if (lg) lg.innerHTML = `<span><b style="color:#d9b56a">●</b> ${T.legend[0]}</span><span><b style="color:#8fa3d9">●</b> ${T.legend[1]}</span><span><b style="color:#585d86">●</b> ${T.legend[2]}</span>` + (NET ? `<span>${T.stat(NET.n.toLocaleString(), NET.e.toLocaleString())}</span>` : '');
+    if (lg) lg.innerHTML = `<div class="lg-keys"><span><b style="color:#d9b56a">●</b> ${T.legend[0]}</span><span><b style="color:#8fa3d9">●</b> ${T.legend[1]}</span><span><b style="color:#585d86">●</b> ${T.legend[2]}</span></div>` + (NET ? `<div class="lg-stat">${T.stat(NET.n.toLocaleString(), NET.e.toLocaleString())}</div>` : '');   // 第一行小字图例, 第二行大字讲这是真实人格
     if (NET && NET.n) {
       const cv = astro.querySelector('canvas'), dpr = window.devicePixelRatio || 1, W = 1000;
       cv.width = W * dpr; cv.height = W * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr);
