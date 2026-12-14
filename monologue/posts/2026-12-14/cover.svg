@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <rect width="1200" height="630" fill="#eef1f4"/>
+  <!-- 一张很短的搜索框 -->
+  <g>
+    <rect x="110" y="120" width="300" height="56" rx="28" fill="#ffffff" stroke="#9aa5b1" stroke-width="3"/>
+    <circle cx="380" cy="148" r="11" fill="none" stroke="#9aa5b1" stroke-width="3"/>
+    <line x1="388" y1="156" x2="398" y2="166" stroke="#9aa5b1" stroke-width="3" stroke-linecap="round"/>
+    <text x="140" y="157" font-family="PingFang SC, Hiragino Sans, sans-serif" font-size="24" fill="#7b8794">孩子 夜咳 一周</text>
+  </g>
+  <!-- 一条很长的话, 像纸条一样展开 -->
+  <g font-family="PingFang SC, Hiragino Sans, sans-serif" fill="#3e4c59">
+    <path d="M110 260 H1090 V470 H110 Z" fill="#ffffff" stroke="#9aa5b1" stroke-width="3" stroke-linejoin="round"/>
+    <text x="145" y="320" font-size="30">我家孩子晚上咳嗽，白天不咳，</text>
+    <text x="145" y="370" font-size="30">已经一个礼拜了，要不要去医院……</text>
+    <text x="145" y="430" font-size="30" fill="#c0392b">有点担心</text>
+  </g>
+  <!-- 编号: 一句话里的几件事 -->
+  <g font-family="Menlo, monospace" font-size="22" fill="#ffffff">
+    <circle cx="560" cy="300" r="16" fill="#52606d"/><text x="553" y="308">1</text>
+    <circle cx="640" cy="350" r="16" fill="#52606d"/><text x="633" y="358">2</text>
+    <circle cx="660" cy="400" r="16" fill="#52606d"/><text x="653" y="408">3</text>
+    <circle cx="290" cy="420" r="16" fill="#c0392b"/><text x="283" y="428">4</text>
+  </g>
+  <!-- 凑近的耳朵 -->
+  <path d="M1000 520 C 1000 490, 1040 480, 1050 510 C 1060 540, 1030 555, 1030 575 C 1030 590, 1015 595, 1005 585" fill="none" stroke="#52606d" stroke-width="4" stroke-linecap="round"/>
+  <path d="M1018 515 C 1030 512, 1036 530, 1024 540" fill="none" stroke="#52606d" stroke-width="3" stroke-linecap="round"/>
+</svg>
