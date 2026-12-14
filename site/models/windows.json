@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "updated": "2026-12-12",
+ "updated": "2026-12-14",
  "note": "input = max input tokens; when a vendor states only the total window, input is derived as context - output by the app. Values are copied from each vendor's official model page (src).",
  "models": {
   "gpt-5.2": {
@@ -159,6 +159,15 @@
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
    "checked": "2026-12-12"
+  },
+  "gpt-6.3-astra-healthcare": {
+   "context": 1050000,
+   "output": 128000,
+   "input": 922000,
+   "vendor": "openai",
+   "src": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+   "note": "healthcare configuration of gpt-6.3-astra; OpenAI has no separate model page, figures follow the base model",
+   "checked": "2026-12-14"
   }
  }
 }
