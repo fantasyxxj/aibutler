@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大数据智能化开发和管理（二十三）：数据契约——生产方与消费方的约定 · 数据与AI</title>
+<link rel="icon" type="image/png" href="../../../assets/logo.png">
+<style>:root{color-scheme:dark;--bg:#0b1022;--card:#161f3d;--line:#26305a;--ink:#e6ebff;--ink2:#c3cbef;--mute:#8c97c2;--r:#7c8cff;--m:#38d3e8;--c:#f5b84b;--p:#f472b6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.85 -apple-system,"PingFang SC","Segoe UI","Microsoft YaHei",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+.wrap{max-width:760px;margin:0 auto;padding:0 24px}
+h1{font-size:30px;line-height:1.35;margin:56px 0 10px}
+.sub{color:var(--mute);font-size:14px;margin-bottom:34px}
+.grad{background:linear-gradient(90deg,var(--c),var(--p));-webkit-background-clip:text;background-clip:text;color:transparent}
+article p{margin:0 0 1.1em;color:var(--ink2)}
+article b{color:var(--ink)}
+article h2{font-size:22px;line-height:1.4;margin:2em 0 .7em}
+article h3{font-size:18px;line-height:1.4;margin:1.6em 0 .6em}
+article h4{font-size:16px;margin:1.4em 0 .5em}
+article ul,article ol{margin:0 0 1.1em 1.4em;color:var(--ink2)}
+article li{margin:.3em 0}
+article blockquote{margin:0 0 1.2em;padding:10px 16px;border-left:3px solid var(--r);background:var(--card);border-radius:0 8px 8px 0;color:var(--ink2)}
+article hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+article figure{margin:1.4em 0}
+article figure img{border-radius:12px;border:1px solid var(--line);background:#fff}
+article figcaption{color:var(--mute);font-size:13.5px;text-align:center;margin-top:8px}
+article .tbl{overflow-x:auto;margin:0 0 1.2em}
+article table{border-collapse:collapse;font-size:14.5px;min-width:100%}
+article th,article td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;color:var(--ink2)}
+article th{background:var(--card);color:var(--ink);white-space:nowrap}
+article td:first-child{white-space:nowrap}
+code{font:14px ui-monospace,Menlo,monospace;background:var(--card);padding:1px 6px;border-radius:5px}
+.cover{border-radius:14px;overflow:hidden;border:1px solid var(--line);margin:0 0 28px}
+audio{width:100%;margin:0 0 30px}
+.list a{display:block;padding:22px 0;border-bottom:1px solid var(--line)}
+.list+footer{border-top:0}
+.list a:hover h2{color:var(--m)}
+.list h2{font-size:20px;margin-bottom:4px}
+.list p{color:var(--mute);font-size:14.5px}
+.back{display:inline-block;margin:40px 0 70px;color:var(--m)}
+footer{color:var(--mute);font-size:13px;padding:30px 0 60px;border-top:1px solid var(--line);margin-top:40px}</style>
+</head>
+<body>
+<nav></nav><script src="../../../assets/nav.js"></script>
+<main class="wrap">
+<h1>大数据智能化开发和管理（二十三）：数据契约——生产方与消费方的约定</h1>
+<div class="sub">2026-12-17 · 生产方与消费方对「这份数据是什么、能用到什么程度」的理解，多数时候只存在于口头和习惯里，直到上游改了一个字段、下游的数悄悄变了才被发现。数据契约就是把这份理解写下来、让它可以被检查：这一篇讨论契约应当写什么、怎样判断一次变更是否破坏契约、破坏性变更怎样安全地完成、检查放在流水线的哪一步，以及 AI 在其中适合承担什么 · 狂人</div>
+
+
+<article>
+<blockquote>前面三篇分别讨论了服务等级、成本和安全，它们有一个共同前提：生产方与消费方对「这份数据是什么、能用到什么程度」有一致的理解。这种理解多数时候只存在于口头和习惯里，直到上游改了一个字段、下游的数悄悄变了，才被发现。数据契约就是把这份理解写下来、让它可以被检查的做法。这一篇讨论契约应当写什么、怎样判断一次变更是否破坏契约、破坏性变更怎样安全地完成、检查放在流水线的哪一步，以及 AI 在其中适合承担什么。</blockquote>
+<h2>一、隐式约定总会被打破</h2>
+<h3>1.1 数据接口的特殊之处</h3>
+<p>软件工程里，接口的变更早有成熟的管理方式：函数签名改了，编译不过；服务接口改了，调用方报错。数据接口不同，有三点让它的问题更隐蔽。</p>
+<p>第一，<b>消费者看不见</b>。一张表被谁读取，生产方往往并不知道。报表、下游作业、临时查询、导出脚本、AI 取数，都可以直接读表，不经过任何登记。</p>
+<p>第二，<b>错误是静默的</b>。删掉一列，下游作业会失败，这反而是好情况；把金额单位从元改成分、把时区从北京时间改成协调世界时、把去重对象从设备改成账号，下游作业照常跑完，产出一个错误的数字，没有任何报错。</p>
+<p>第三，<b>暴露有延迟</b>。按天、按周汇总的指标，往往要过几个周期才有人觉得「不对劲」，这时错误已经沿血缘传到了更多的表。</p>
+<h3>1.2 没有写下来的承诺也会被依赖</h3>
+<p>谷歌工程师海勒姆·赖特总结过一条经验：只要接口的使用者足够多，你在契约里承诺了什么就不再重要，系统一切可观察的行为都会被某个人依赖[1]。数据表尤其如此。生产方只打算保证「每天一个分区」，消费方却依赖了「分区在早上八点前出现」「这一列从来不为空」「枚举值只有这几种」「同一用户每天只有一行」。这些都不是生产方承诺过的，但改掉任何一项，都会有人受影响。</p>
+<p>所以问题不在于有没有约定，而在于约定是<b>隐式的</b>：没有写下来，无法检查，变更前不知道会影响谁。</p>
+<h3>1.3 契约这个说法从哪里来</h3>
+<p>「契约」一词来自迈耶的契约式设计：调用方满足前置条件，被调用方保证后置条件，双方共同维持不变式[2]。2022 年前后，桑德森等人把它引入数据领域，主张由生产方对外发布的数据给出明确、可执行的承诺，而不是让消费方从数据里猜[3]。此后出现了几种开放规范，例如数据契约规范（Data Contract Specification）[4]与开放数据契约标准（Open Data Contract Standard，ODCS）[5]，用 YAML 描述结构、质量规则、服务等级、责任人与使用条款。dbt 也在模型上提供了契约与版本，构建时强制检查列名、类型与约束[6][7]。</p>
+<p>规范的格式并不是重点。重点是三件事：<b>写下来</b>，<b>能被机器检查</b>，<b>变更时有流程</b>。</p>
+<h2>二、契约写什么</h2>
+<h3>2.1 四层内容</h3>
+<p>一份数据契约至少包括四层，从容易检查到难以检查排列：</p>
+<ol><li><b>结构</b>：列名、类型、可空性、业务主键、分区方式。这是最容易写、也最容易检查的一层。</li><li><b>语义</b>：一行代表什么（第 8 篇的粒度声明）、每个指标列的口径（第 4 篇的要素：对象、条件、窗口、去重）、取值域与枚举、单位、时区、空值的含义。语义变了而结构不变，是最危险的变更。</li><li><b>服务等级</b>：新鲜度、完整性、准时（第 20 篇；服务等级目标的一般方法见[27]），以及晚到数据的处理方式：分区什么时候算「可以用」，晚到的数据会不会回补、回补后是否覆盖已发布的值（第 11 篇）。</li><li><b>责任与约束</b>：负责人、支持渠道、敏感级别与使用限制（第 22 篇）、废弃策略（旧版本保留多久、提前多久通知）。</li></ol>
+<figure><img src="./fig1_contract_layers.svg" alt="图1 数据契约的四层：从结构到责任，越往下越难自动检查，越要靠人与 AI 协同" loading="lazy"><figcaption>图1 数据契约的四层：从结构到责任，越往下越难自动检查，越要靠人与 AI 协同</figcaption></figure>
+<h3>2.2 契约是元数据中被承诺的部分</h3>
+<p>第 2 篇讨论过广义元数据：表、字段、口径、血缘、过程记录都是元数据。契约不是另一套东西，而是元数据中<b>生产方承诺对外保持稳定</b>的那一部分。</p>
+<p>区分这一点有实际意义。表上可能有几十列，其中一部分是内部中间结果，不打算给外部使用。把每一列都纳入契约，会让生产方无法做任何调整；一列也不纳入，又等于没有契约。合理的做法是在字段上显式标记「已承诺」「内部」「已废弃」三种状态，只有已承诺的字段受兼容性规则约束。dbt 要求契约覆盖模型的全部列[6]，是把这个区分放到模型层面来做：对外的模型才上契约，内部模型不上。</p>
+<p>这也意味着契约应当<b>挂在实体上</b>，和字段、表一起登记、一起被召回，而不是放在某个单独的文档仓库里。消费者查看一张表时，同时看到哪些列是承诺过的、承诺到什么程度；生产方修改一张表时，同时被提醒哪些列不能随意动。</p>
+<h3>2.3 消费者也要声明自己用了什么</h3>
+<p>生产方写的契约回答「我承诺什么」，但第 1.2 节说明，消费者实际依赖的往往超出这个范围。罗宾逊在 2006 年提出<b>消费者驱动的契约</b>：每个消费者声明自己用到了接口的哪些部分、做了哪些假设，生产方的义务是所有消费者声明的并集[8]。后来的 Pact 等工具把它做成了自动化测试[9]。</p>
+<p>在数据平台上，消费者声明可以从两处得到。一是<b>显式登记</b>：下游作业、报表在上线时声明读取的列与假设，例如「依赖 amount 单位为分」「依赖每个用户每天一行」。二是<b>从读取记录反推</b>：第 5 篇的运行时血缘与第 22 篇的读取审计，记录了每个作业、每个查询实际读了哪些列。反推得到的依赖未必完整，但它能把「谁在用」从猜测变成证据。</p>
+<h2>三、怎样判断一次变更是否破坏契约</h2>
+<h3>3.1 结构变更：已有成熟规则</h3>
+<p>结构层面的兼容性，消息序列化领域已经积累了成熟的规则。Avro 规范定义了读写两端模式不同时如何解析[10]；Confluent 的模式注册表把兼容性分为后向、前向、完全三种，并区分只与上一版比较和与所有历史版本比较的「传递」模式，默认是后向兼容[11]；Protobuf 的文档列出了哪些字段修改是安全的[12]；谷歌的接口设计规范 AIP-180 逐类列出了新增、删除、改名、改类型、改语义各属于什么性质[13]。</p>
+<p>搬到数据表上，大致可以归为三类：</p>
+<ul><li><b>兼容</b>：新增可空列；放宽类型（如整数从 32 位到 64 位）；放宽约束（非空改为可空，对读取方而言）；新增分区。</li><li><b>破坏</b>：删除列、改名；收窄类型或改变类型族；改变业务主键或粒度；改变分区键。</li><li><b>视消费者而定</b>：可空列改为非空（对写入方是破坏，对读取方是兼容）；枚举新增取值（对穷举处理的下游是破坏）；列的顺序变化（对按位置读取的下游是破坏）。</li></ul>
+<p>第三类说明，兼容性不是变更本身的属性，而是<b>变更与消费者用法共同决定</b>的。同一个变更，对一部分消费者兼容，对另一部分是破坏。这正是第 2.3 节需要消费者声明的原因。</p>
+<h3>3.2 语义变更：最危险，也最难自动判断</h3>
+<p>结构规则只能覆盖第一层。真正造成静默错误的，多数是语义变更：</p>
+<ul><li><b>口径变化</b>：过滤条件新增一项、去重对象改变、窗口从自然日改为滚动 24 小时。</li><li><b>单位与时区</b>：金额从元到分、时间从本地时间到协调世界时。</li><li><b>取值含义</b>：某个枚举值被拆成两个，或者空值从「未知」变成「不适用」。</li><li><b>粒度变化</b>：从「每个订单一行」变成「每个订单每次状态变化一行」。</li></ul>
+<p>这些变更在表结构上看不出任何差别，必须读产生数据的逻辑才能判断。AIP-180 专门列出「语义变更」一节，指出即使结构不变，行为变化也可能破坏调用方[13]。</p>
+<h3>3.3 宽进严出的反思</h3>
+<p>互联网协议设计有一条著名的稳健性原则：发送时严格，接收时宽容[14]。它在早期促进了互操作，但 RFC 9413 总结了它的副作用：接收方的宽容会让发送方的偏差长期存在、不断积累，最终变成事实上的标准，谁也改不动[15]。</p>
+<p>数据平台上有完全对应的现象。下游作业对上游的脏数据「宽容处理」：空值默认填零、无法解析的时间丢弃、未知枚举归入「其他」。每一处宽容都让上游的问题被掩盖。契约要求的方向相反：<b>偏差要暴露出来</b>，由契约检查判定为违约，而不是由每个消费者各自吸收。</p>
+<h3>3.4 版本号表达变更性质</h3>
+<p>语义化版本把版本号分为主、次、修订三段：不兼容的变更升主版本，兼容的新增升次版本，兼容的修正升修订版本[16]。用在数据契约上，主版本号的含义很明确：<b>升主版本就意味着需要迁移</b>。dbt 的模型版本允许新旧两个版本同时存在，由消费者按自己的节奏切换[7]，这引出下一节的问题：破坏性变更怎样安全完成。</p>
+<figure><img src="./fig2_change_classification.svg" alt="图2 变更分类：结构与语义两个维度，兼容性由变更与消费者用法共同决定" loading="lazy"><figcaption>图2 变更分类：结构与语义两个维度，兼容性由变更与消费者用法共同决定</figcaption></figure>
+<h2>四、破坏性变更怎样完成</h2>
+<h3>4.1 先扩展、再迁移、最后收缩</h3>
+<p>破坏性变更不应一步完成。并行变更模式把它拆成三个阶段：<b>扩展</b>，新旧两种形式同时提供；<b>迁移</b>，消费者逐个切换到新形式；<b>收缩</b>，确认没有人再使用旧形式后将其删除[17]。</p>
+<p>落到数据表上，常见做法有两种。一种是在同一张表里新增列，新旧列并存一段时间，例如新增以分为单位的金额列，旧列保留；另一种是新建一个版本的表，旧表继续产出，两者在并行期内都要有数据核查保证一致（第 12 篇）。逐步替换旧系统的「绞杀者」模式[18]，以及第 18 篇讨论的存储迁移，都是同一思路在更大范围上的应用。</p>
+<h3>4.2 影响面从血缘和读取记录来</h3>
+<p>通知谁，不应该靠通讯录和记忆。第 5 篇的血缘给出下游作业，第 22 篇的读取审计给出报表和临时查询的使用者，第 2.3 节的消费者声明给出他们依赖的具体假设。三者合起来，才能回答「这次变更会影响谁、影响他们的哪一部分」。开放血缘规范把运行时的输入输出作为标准事件采集[19]，正是为了让这个问题可以在任何时刻被查询。</p>
+<h3>4.3 废弃要有日期</h3>
+<p>废弃旧版本时，消费者需要知道两件事：它已经不推荐使用，以及它将在哪一天停止服务。HTTP 协议为此分别定义了 Deprecation 与 Sunset 两个响应头字段[20][21]。数据平台上，对应的做法是在契约里登记废弃状态与停止日期，在消费者读取时提示，并在停止日期之前持续跟踪旧版本的读取量。</p>
+<p><b>收缩的判据是读取量归零，而不是日期到了。</b> 日期是承诺，读取记录是事实。到期时仍有读取，说明迁移没有完成，应当找到读取方，而不是直接删除。</p>
+<h2>五、契约检查放在哪一步</h2>
+<p>契约写下来之后，要在流水线上被检查。检查可以放在五个位置，各管一类问题：</p>
+<ol><li><b>设计评审时</b>：新增或修改对外的表，契约与设计一起提交评审。这一步检查契约是否完整：粒度、口径要素、服务等级是否写清（第 15 篇的开发治理）。</li><li><b>代码提交时</b>：比对新旧版本的表结构与产出逻辑，按第三节的规则判定变更性质。接口领域的 buf breaking、oasdiff 等工具做的就是这件事[22][23]。</li><li><b>发布门禁</b>：发布前把将要生效的表结构与契约逐项对比，破坏性变更若没有对应的主版本与迁移计划，就拒绝发布。dbt 的契约在构建时强制执行，失败则构建失败[6]。</li><li><b>运行时</b>：每次产出后执行契约中的质量规则与服务等级断言，如主键唯一、取值在域内、分区按时出现。Great Expectations、Soda 一类工具把规则写成可执行的断言[24][25]，第 12 篇的分层核查与第 20 篇的服务等级晨检都属于这一层。</li><li><b>消费侧</b>：消费者在读取前校验自己声明的假设。生产方的检查覆盖不了消费者的特殊用法，这一层弥补第 3.1 节第三类变更的缺口。</li></ol>
+<p>前三个位置是「左移」，在变更进入生产之前发现问题，代价最低；后两个位置发现的是已经发生的违约，但能覆盖前面无法预见的情况，例如上游的上游发生了变化。两者缺一不可：只做左移，运行时的漂移无人发现；只做运行时检查，每次破坏都要等到数据已经错了才知道。</p>
+<figure><img src="./fig3_contract_checkpoints.svg" alt="图3 契约检查点：设计、提交、发布三处左移，运行时与消费侧兜底" loading="lazy"><figcaption>图3 契约检查点：设计、提交、发布三处左移，运行时与消费侧兜底</figcaption></figure>
+<h2>六、AI 在契约里做什么</h2>
+<h3>6.1 从存量起草契约</h3>
+<p>多数数据平台不是从零开始的，已经有大量表在运行，却没有契约。为每张表手写契约不现实，这是 AI 适合承担的第一段工作。代理可以读取表结构、产出 SQL、字段画像与读取记录，起草契约的初稿：</p>
+<ul><li>结构层直接从表定义抽取；</li><li>语义层从产出逻辑推断粒度与口径要素，从字段画像推断取值域、单位与时间戳精度；</li><li>服务等级从历史产出时间的分布推断一个可以承诺的时刻；</li><li>已承诺字段的初始范围从读取记录推断：实际被外部读取的列，才是需要承诺的列。</li></ul>
+<p>最后一条是海勒姆定律的另一面：既然所有可观察的行为都会被依赖，那就先观察实际依赖了什么，再决定承诺什么。草稿的每一项都附上依据，进入待确认状态，由生产方负责人确认（第 3 篇的裁决流程）。</p>
+<h3>6.2 比对变更与契约</h3>
+<p>一次变更提交时，代理同时读取结构差异与逻辑差异，对照契约判断性质。结构差异按规则判定即可，代理的价值在语义层：</p>
+<ul><li>过滤条件、关联条件、聚合键的变化，对应口径与粒度的哪一项要素；</li><li>新出现的常量（如除以一百、时区偏移）是否意味着单位或时区变化；</li><li>新增的枚举值是否落在消费者声明的穷举范围之外。</li></ul>
+<p>判断结果要附上依据：哪一行逻辑变了、对应契约的哪一项、影响哪些消费者声明。这与第 22 篇的敏感数据识别是同一种工作方式：代理起草，附上证据，人来裁决。</p>
+<h3>6.3 起草通知与迁移方案</h3>
+<p>判定为破坏性变更后，代理按第 4.2 节的方法列出受影响的消费者，并为每个消费者起草通知：变更了什么，对你的哪一项假设有影响，建议怎样修改，新旧版本并行到哪一天。同时起草迁移方案：新旧列或新旧表的对应关系、并行期内的一致性核查规则、回退步骤、收缩的判据。</p>
+<h3>6.4 边界</h3>
+<p>有两条边界需要固定下来。第一，<b>代理不能单方面判定「不破坏」并放行</b>。语义推断有不确定性，判断为兼容的变更若置信度不足，要升级给人审，而不是默认通过；与第 22 篇「未定级按高级别处理」相同，这是失效安全的默认。第二，<b>契约的修改本身要走契约流程</b>。代理可以起草契约，但不能为了让一次变更通过检查而修改契约，否则契约就失去了约束力。修改契约与修改数据应当是两个由不同的人确认的动作，这是职责分离在契约上的体现。</p>
+<h2>七、方法：八条原则</h2>
+<ol><li><b>把隐式约定写下来</b>：结构、语义、服务等级、责任四层，写在实体上，与元数据一起登记、一起被召回。</li><li><b>区分承诺与内部</b>：字段显式标记已承诺、内部、已废弃，只有已承诺的部分受兼容性规则约束。</li><li><b>消费者也要声明</b>：显式登记依赖的列与假设，并用读取记录核对；生产方的义务是消费者声明的并集。</li><li><b>兼容性由变更与用法共同决定</b>：结构按成熟规则判定，语义变更视为默认破坏，看不准的升级给人。</li><li><b>偏差要暴露，不要吸收</b>：违约由契约检查报出来，而不是由每个下游各自宽容处理。</li><li><b>破坏性变更分三步</b>：扩展、迁移、收缩；影响面从血缘、读取审计与消费者声明来；收缩以读取量归零为准，而不是以日期为准。</li><li><b>检查既要左移，也要兜底</b>：设计、提交、发布三处拦截，运行时与消费侧发现漂移。</li><li><b>AI 起草与比对，人裁决</b>：代理从存量起草契约、比对变更、起草通知与迁移方案，每项附依据；不单方面放行，不修改契约来让变更通过。</li></ol>
+<p>数据契约要解决的不是技术问题，而是协作问题：生产方和消费方分属不同的人、不同的节奏，彼此看不见对方的用法。数据网格主张由领域团队把数据当作产品、对消费者负责[26]，契约正是这份责任落到可检查条款上的形式。契约把双方的理解变成可以检查的约定，把「改了才发现」变成「改之前就知道」。它和前面几篇讨论的口径、核查、服务等级、安全一样，规则本身并不复杂，难在随着每天的变更持续生效；而让规则持续生效，靠的是知识沉淀在实体上，在变更发生的那一刻被召回和执行。</p>
+<h2>参考资料</h2>
+<ol><li>H. Wright. <a href="https://www.hyrumslaw.com/" target="_blank" rel="noopener" style="color:var(--m)">Hyrum's Law</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Design_by_contract" target="_blank" rel="noopener" style="color:var(--m)">Design by contract</a>（B. Meyer, 1986）.</li><li>C. Sanderson. <a href="https://dataproducts.substack.com/p/the-rise-of-data-contracts" target="_blank" rel="noopener" style="color:var(--m)">The Rise of Data Contracts</a>. Data Products, 2022.</li><li><a href="https://datacontract.com/" target="_blank" rel="noopener" style="color:var(--m)">Data Contract Specification</a>.</li><li>Bitol. <a href="https://bitol-io.github.io/open-data-contract-standard/latest/" target="_blank" rel="noopener" style="color:var(--m)">Open Data Contract Standard (ODCS)</a>.</li><li>dbt Labs. <a href="https://docs.getdbt.com/docs/mesh/govern/model-contracts" target="_blank" rel="noopener" style="color:var(--m)">Model contracts</a>.</li><li>dbt Labs. <a href="https://docs.getdbt.com/docs/mesh/govern/model-versions" target="_blank" rel="noopener" style="color:var(--m)">Model versions</a>.</li><li>I. Robinson. <a href="https://martinfowler.com/articles/consumerDrivenContracts.html" target="_blank" rel="noopener" style="color:var(--m)">Consumer-Driven Contracts: A Service Evolution Pattern</a>. 2006.</li><li>Pact Foundation. <a href="https://docs.pact.io/" target="_blank" rel="noopener" style="color:var(--m)">Pact Docs</a>.</li><li>Apache Avro. <a href="https://avro.apache.org/docs/1.11.1/specification/" target="_blank" rel="noopener" style="color:var(--m)">Specification</a>（Schema Resolution）.</li><li>Confluent. <a href="https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html" target="_blank" rel="noopener" style="color:var(--m)">Schema Evolution and Compatibility for Schema Registry</a>.</li><li>Google. <a href="https://protobuf.dev/programming-guides/proto3/" target="_blank" rel="noopener" style="color:var(--m)">Language Guide (proto 3)</a>（Updating A Message Type）.</li><li>Google. <a href="https://google.aip.dev/180" target="_blank" rel="noopener" style="color:var(--m)">AIP-180: Backwards compatibility</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Robustness_principle" target="_blank" rel="noopener" style="color:var(--m)">Robustness principle</a>（J. Postel）.</li><li>M. Thomson, D. Schinazi. <a href="https://www.rfc-editor.org/rfc/rfc9413" target="_blank" rel="noopener" style="color:var(--m)">RFC 9413: Maintaining Robust Protocols</a>. IETF, 2023.</li><li>T. Preston-Werner. <a href="https://semver.org/" target="_blank" rel="noopener" style="color:var(--m)">Semantic Versioning 2.0.0</a>.</li><li>D. Sato. <a href="https://martinfowler.com/bliki/ParallelChange.html" target="_blank" rel="noopener" style="color:var(--m)">Parallel Change</a>. 2014.</li><li>Microsoft. <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/strangler-fig" target="_blank" rel="noopener" style="color:var(--m)">Strangler Fig pattern</a>.</li><li><a href="https://openlineage.io/" target="_blank" rel="noopener" style="color:var(--m)">OpenLineage</a>.</li><li>E. Wilde. <a href="https://www.rfc-editor.org/rfc/rfc8594" target="_blank" rel="noopener" style="color:var(--m)">RFC 8594: The Sunset HTTP Header Field</a>. IETF, 2019.</li><li>S. Dalal, E. Wilde. <a href="https://www.rfc-editor.org/rfc/rfc9745" target="_blank" rel="noopener" style="color:var(--m)">RFC 9745: The Deprecation HTTP Response Header Field</a>. IETF, 2025.</li><li>Buf. <a href="https://buf.build/docs/breaking/" target="_blank" rel="noopener" style="color:var(--m)">Breaking change detection</a>.</li><li><a href="https://github.com/oasdiff/oasdiff" target="_blank" rel="noopener" style="color:var(--m)">oasdiff: OpenAPI Diff and Breaking Changes</a>.</li><li>Great Expectations. <a href="https://docs.greatexpectations.io/docs/" target="_blank" rel="noopener" style="color:var(--m)">Documentation</a>.</li><li>Soda. <a href="https://docs.soda.io/" target="_blank" rel="noopener" style="color:var(--m)">Documentation</a>.</li><li>Z. Dehghani. <a href="https://martinfowler.com/articles/data-mesh-principles.html" target="_blank" rel="noopener" style="color:var(--m)">Data Mesh Principles and Logical Architecture</a>. 2020.</li><li>Google. <a href="https://sre.google/sre-book/service-level-objectives/" target="_blank" rel="noopener" style="color:var(--m)">Service Level Objectives</a>. Site Reliability Engineering, O'Reilly, 2016.</li></ol>
+</article>
+<a class="back" href="../../">← 所有文章</a>
+</main>
+</body>
+</html>
