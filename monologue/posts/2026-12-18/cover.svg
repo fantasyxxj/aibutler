@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450">
+  <rect width="800" height="450" fill="#22262e"/>
+  <g transform="translate(250,40)">
+    <rect x="0" y="0" width="300" height="370" rx="10" fill="#2e333d" stroke="#556070" stroke-width="2"/>
+    <g fill="#3a404c">
+      <rect x="30" y="30" width="240" height="60" rx="6"/>
+      <rect x="30" y="105" width="240" height="60" rx="6"/>
+      <rect x="30" y="180" width="240" height="60" rx="6"/>
+    </g>
+    <g fill="#556070">
+      <rect x="45" y="45" width="140" height="8" rx="4"/><rect x="45" y="62" width="90" height="8" rx="4"/>
+      <rect x="45" y="120" width="160" height="8" rx="4"/><rect x="45" y="137" width="70" height="8" rx="4"/>
+      <rect x="45" y="195" width="120" height="8" rx="4"/><rect x="45" y="212" width="100" height="8" rx="4"/>
+    </g>
+    <line x1="30" y1="285" x2="270" y2="285" stroke="#8a93a3" stroke-width="1.5"/>
+    <rect x="95" y="305" width="110" height="7" rx="3.5" fill="#8a93a3" opacity="0.6"/>
+    <rect x="115" y="322" width="70" height="7" rx="3.5" fill="#8a93a3" opacity="0.4"/>
+  </g>
+  <g transform="translate(610,300)">
+    <path d="M0 0 h40 l-6 46 h-28 z" fill="#3a404c" stroke="#8a93a3" stroke-width="2"/>
+    <path d="M40 10 q16 4 10 20 q-4 8 -12 8" fill="none" stroke="#8a93a3" stroke-width="2"/>
+    <path d="M12 -12 q-6 -10 2 -18 M26 -12 q-6 -10 2 -18" fill="none" stroke="#e8c77a" stroke-width="2" opacity="0.7"/>
+  </g>
+  <g fill="#e8c77a" opacity="0.7"><circle cx="90" cy="70" r="2"/><circle cx="160" cy="380" r="1.6"/><circle cx="700" cy="80" r="2"/></g>
+</svg>
