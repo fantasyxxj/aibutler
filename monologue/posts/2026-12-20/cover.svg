@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" role="img" aria-labelledby="title">
+  <title id="title">雨夜的卷帘门旁，水滴落进一只铁桶</title>
+  <defs>
+    <linearGradient id="night" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#101b2e"/><stop offset="1" stop-color="#29374a"/></linearGradient>
+    <linearGradient id="tin"><stop stop-color="#2b4654"/><stop offset=".55" stop-color="#68808b"/><stop offset="1" stop-color="#344e59"/></linearGradient>
+    <pattern id="slats" width="10" height="18" patternUnits="userSpaceOnUse"><path d="M0 17h10" stroke="#53606b" stroke-opacity=".44"/><path d="M0 1h10" stroke="#111b27" stroke-opacity=".7"/></pattern>
+  </defs>
+  <path fill="url(#night)" d="M0 0h960v480H0z"/>
+  <path fill="#202c3a" d="M48 45h556v321H48z"/>
+  <path fill="#344352" d="M90 99h447v259H90z"/>
+  <path fill="url(#slats)" d="M90 99h447v259H90z"/>
+  <path fill="#101b29" d="M22 48h580l36 33H22z"/>
+  <path stroke="#526478" stroke-width="3" d="M22 81h616"/>
+  <path fill="#192433" d="M0 369l960-23v134H0z"/>
+  <path fill="none" stroke="#637f92" stroke-opacity=".35" stroke-linecap="round" d="M74 401h86m235-13h99m271 25h153M266 444h192m34-16h60M786 378h52"/>
+  <path fill="none" stroke="#8eabc0" stroke-opacity=".27" stroke-linecap="round" d="m698 28-8 21m77 34-11 31m119-74-10 28m70 75-11 31m-112 18-7 20m-75 25-6 18m154 0-11 32m66 12-7 21"/>
+  <ellipse cx="642" cy="409" rx="92" ry="14" fill="#101924"/>
+  <path d="m571 325 15 69q55 34 110 0l16-69" fill="url(#tin)" stroke="#172d38" stroke-width="5"/>
+  <ellipse cx="641" cy="325" rx="71" ry="19" fill="#293f4d" stroke="#9ab1b6" stroke-width="4"/>
+  <ellipse cx="641" cy="329" rx="54" ry="11" fill="#3e5968"/>
+  <ellipse cx="638" cy="329" rx="23" ry="5" fill="none" stroke="#91acb8" stroke-opacity=".75"/>
+  <ellipse cx="638" cy="329" rx="8" ry="2" fill="none" stroke="#c7dce0"/>
+  <path d="M638 268q-10 13 0 17 10-4 0-17Z" fill="#c4d9e4"/>
+  <path d="m719 392 46-8 14 9-47 11Z" fill="#665957"/>
+</svg>
