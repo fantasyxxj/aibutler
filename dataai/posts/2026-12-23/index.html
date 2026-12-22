@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大数据智能化开发和管理（二十四）：指标服务——把数据交给人和 AI · 数据与AI</title>
+<link rel="icon" type="image/png" href="../../../assets/logo.png">
+<style>:root{color-scheme:dark;--bg:#0b1022;--card:#161f3d;--line:#26305a;--ink:#e6ebff;--ink2:#c3cbef;--mute:#8c97c2;--r:#7c8cff;--m:#38d3e8;--c:#f5b84b;--p:#f472b6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.85 -apple-system,"PingFang SC","Segoe UI","Microsoft YaHei",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+.wrap{max-width:760px;margin:0 auto;padding:0 24px}
+h1{font-size:30px;line-height:1.35;margin:56px 0 10px}
+.sub{color:var(--mute);font-size:14px;margin-bottom:34px}
+.grad{background:linear-gradient(90deg,var(--c),var(--p));-webkit-background-clip:text;background-clip:text;color:transparent}
+article p{margin:0 0 1.1em;color:var(--ink2)}
+article b{color:var(--ink)}
+article h2{font-size:22px;line-height:1.4;margin:2em 0 .7em}
+article h3{font-size:18px;line-height:1.4;margin:1.6em 0 .6em}
+article h4{font-size:16px;margin:1.4em 0 .5em}
+article ul,article ol{margin:0 0 1.1em 1.4em;color:var(--ink2)}
+article li{margin:.3em 0}
+article blockquote{margin:0 0 1.2em;padding:10px 16px;border-left:3px solid var(--r);background:var(--card);border-radius:0 8px 8px 0;color:var(--ink2)}
+article hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+article figure{margin:1.4em 0}
+article figure img{border-radius:12px;border:1px solid var(--line);background:#fff}
+article figcaption{color:var(--mute);font-size:13.5px;text-align:center;margin-top:8px}
+article .tbl{overflow-x:auto;margin:0 0 1.2em}
+article table{border-collapse:collapse;font-size:14.5px;min-width:100%}
+article th,article td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;color:var(--ink2)}
+article th{background:var(--card);color:var(--ink);white-space:nowrap}
+article td:first-child{white-space:nowrap}
+code{font:14px ui-monospace,Menlo,monospace;background:var(--card);padding:1px 6px;border-radius:5px}
+.cover{border-radius:14px;overflow:hidden;border:1px solid var(--line);margin:0 0 28px}
+audio{width:100%;margin:0 0 30px}
+.list a{display:block;padding:22px 0;border-bottom:1px solid var(--line)}
+.list+footer{border-top:0}
+.list a:hover h2{color:var(--m)}
+.list h2{font-size:20px;margin-bottom:4px}
+.list p{color:var(--mute);font-size:14.5px}
+.back{display:inline-block;margin:40px 0 70px;color:var(--m)}
+footer{color:var(--mute);font-size:13px;padding:30px 0 60px;border-top:1px solid var(--line);margin-top:40px}</style>
+</head>
+<body>
+<nav></nav><script src="../../../assets/nav.js"></script>
+<main class="wrap">
+<h1>大数据智能化开发和管理（二十四）：指标服务——把数据交给人和 AI</h1>
+<div class="sub">2026-12-23 · 取数的人从看报表的业务人员，到写脚本的分析师，再到用自然语言提问的大模型代理，形态越来越多，而「同一个问题得到同一个数」这件事并不会因为出口变多而自动成立。这一篇讨论指标为什么会分歧、语义层怎样把口径放回取数路径、取数接口应当返回什么、自然语言取数的边界在哪里，以及 AI 取数怎样做到可校验、可追溯 · 狂人</div>
+
+
+<article>
+<blockquote>前面几篇讨论了口径怎样定义（第 4 篇）、数据对消费者承诺什么（第 20 篇服务等级、第 23 篇数据契约）。这些工作最终都要落到一个动作上：有人来取数。取数的人从看报表的业务人员，到写脚本的分析师，再到用自然语言提问的大模型代理，形态越来越多，而「同一个问题得到同一个数」这件事并不会因为出口变多而自动成立。这一篇讨论指标为什么会分歧、语义层怎样把口径放回取数路径、取数接口应当返回什么、自然语言取数的边界在哪里，以及 AI 取数怎样做到可校验、可追溯。</blockquote>
+<h2>一、同一个问题，为什么得到不同的数</h2>
+<h3>1.1 口径散落在每个出口</h3>
+<p>一个指标从数据表到使用者手里，通常要经过关联、过滤、去重、聚合几步。如果这几步写在每张报表、每个导出脚本、每次临时查询里，那么同一个指标就有了多份实现。每份实现在写下的那一刻可能都是对的，但它们会各自演化：有人修了过滤条件，有人换了关联的维表，有人改了时区。几个月后，管理层在两张报表上看到两个不同的「活跃用户数」，追查下去，往往发现两边都「说得通」。</p>
+<p>这不是哪一个人的疏忽，而是结构问题：<b>口径的定义和口径的执行分离了</b>。第 4 篇讨论的指标语义解决了「定义写在哪里」，但如果取数时不经过这份定义，定义就只是一份文档。</p>
+<h3>1.2 分歧通常来自要素差异</h3>
+<p>把两个不一致的数拆开看，差异几乎总能归到少数几个要素上：</p>
+<ul><li><b>时间口径</b>：按事件发生时间统计，还是按数据到达时间统计。晚到数据越多，两者差得越大（第 11 篇）。</li><li><b>去重对象</b>：按设备、按账号还是按自然人去重，结果可以差出一个量级。</li><li><b>过滤条件</b>：是否剔除测试流量、作弊流量、内部账号。</li><li><b>时区与切天</b>：同一笔交易，在不同时区下可能落在不同的日期。</li><li><b>可加性</b>：金博尔的维度建模把事实分为可加、半可加与不可加三类[1]。比率不能求和，去重计数不能跨天相加，期末余额不能沿时间累加。把七天的日活相加当作周活，就是最常见的错误。</li></ul>
+<p>比率型指标还有一层陷阱：分组比率与整体比率之间可能出现辛普森悖论[2]——每个分组的转化率都上升，整体转化率却下降。因此比率必须由分子、分母分别按定义聚合后再相除，而不是对比率本身求平均。</p>
+<h3>1.3 自然语言让分歧更容易发生</h3>
+<p>自然语言问句天然是欠定的。「上周新用户的留存怎么样」，至少包含四处需要确定的地方：上周是自然周还是最近七天，新用户按注册还是按首次激活，留存是次日还是七日，按设备还是按账号。人类分析师会追问或凭经验默认；大模型如果不追问，就会替提问者做出选择，而这个选择不会出现在回答里。</p>
+<h2>二、语义层：把口径放到取数路径上</h2>
+<h3>2.1 语义层是什么</h3>
+<p>语义层（semantic layer）是在物理表与取数出口之间的一层定义：它声明有哪些指标、哪些维度、哪些实体，以及它们之间如何关联；取数时，出口只提交「指标 + 维度 + 过滤 + 时间范围」这样的结构化请求，由语义层把请求编译成查询（图 1）。这样口径只定义一次，所有出口执行的是同一份定义。</p>
+<figure><img src="./fig1_metric_exits.png" alt="图1 同一个问题为什么得到不同的数：口径应当在取数路径上" loading="lazy"><figcaption>图1 同一个问题为什么得到不同的数：口径应当在取数路径上</figcaption></figure>
+<p>这一思路在业界已有多种实现：dbt 的语义层以 MetricFlow 为引擎，用声明式的语义模型和指标定义生成查询[3][4]；Looker 用 LookML 描述维度、度量与关联[5]；Cube 把语义层作为独立服务，向报表、应用和 AI 统一提供[6]；Malloy 则尝试把语义模型做成一门查询语言[7]。它们的共同点是把「怎样算」从「谁来取」中分离出来，常被称为无界面的指标层（headless BI）。</p>
+<h3>2.2 一个指标定义包含什么</h3>
+<p>一个可以被编译执行的指标定义，至少要回答四类问题（图 2）：</p>
+<ul><li><b>度量</b>：用什么聚合（求和、计数、去重计数），属于可加、半可加还是不可加。</li><li><b>过滤与时间</b>：业务过滤条件是什么，按哪一个时间字段切片。</li><li><b>维度与粒度</b>：允许按哪些维度下钻，最细支持到什么时间粒度。超出范围的请求应当拒绝，而不是给出一个看似合理的数。</li><li><b>实体与路径</b>：去重对象是什么，与维表关联时唯一认可的路径是哪一条。</li></ul>
+<figure><img src="./fig2_metric_definition.png" alt="图2 一个指标定义包含什么" loading="lazy"><figcaption>图2 一个指标定义包含什么</figcaption></figure>
+<p>此外，指标还要有名称、版本、负责人和作用域。作用域说明这个定义适用于哪些产品、哪些渠道、哪段时间——同名指标在不同业务线口径不同，是常态而不是例外。</p>
+<h3>2.3 一致维度让跨主题可比</h3>
+<p>指标之间要能对比，前提是它们共用同一套维度。金博尔称之为一致维度（conformed dimension）：日期、渠道、产品等维度在所有事实之间含义和取值一致[8]。如果订单主题的「渠道」和行为主题的「渠道」取值不一致，两个指标放在同一张图上就没有意义。语义层是维护一致维度的自然位置：维度定义一次，被所有指标引用。</p>
+<h2>三、取数接口：给人和给程序</h2>
+<h3>3.1 三类出口，同一种请求</h3>
+<p>指标的出口大致有三类：报表与自助分析界面，供人使用；查询接口，供应用与下游程序使用；代理工具，供大模型使用。模型上下文协议（MCP）这类开放协议正在让「把数据能力暴露给代理」变得标准化[9]。三类出口形态不同，但应当只接受同一种结构化请求，经过同一个语义层。</p>
+<p>任意查询（直接写 SQL）并非不允许，探索性分析离不开它。但它应当走另一条受控通道，结果明确标为「未认证」，与经过语义层的「认证」结果区分开。</p>
+<h3>3.2 结果要附带元信息</h3>
+<p>一个数如果不说明它是怎么来的、截至什么时候，就无法被正确使用。接口返回的不应只是数值，还应包括：</p>
+<ul><li><b>口径</b>：指标名称与版本，是否认证。</li><li><b>时效</b>：数据截至哪个时刻，对应第 20 篇的新鲜度；当前分区是否完整，是否有已知的晚到或缺口。</li><li><b>裁剪</b>：结果是否因权限被过滤或脱敏（第 22 篇）。</li></ul>
+<p>这和 HTTP 缓存中用 Age 与新鲜度描述响应的思路一致[10]：消费者拿到的不只是内容，还有判断内容是否可用的依据。</p>
+<h3>3.3 同一请求，同一结果</h3>
+<p>缓存与预聚合是指标服务的常用优化[11]，但它们也可能成为不一致的来源：口径改了，缓存没失效。因此缓存键应当包含口径版本和数据版本，任何一方变化都使旧结果失效。同理，指标定义的变更应当遵循第 23 篇的契约规则：改变口径要素就是破坏性变更，要升版本、通知消费者、新旧并行一段时间。</p>
+<h2>四、自然语言取数的边界</h2>
+<h3>4.1 基准告诉我们什么</h3>
+<p>文本到 SQL 是一个研究多年的方向。Spider 基准把它推向跨库、复杂查询的场景[12]；BIRD 基准进一步引入大规模真实数据库与脏数据，在其发布时，表现最好的模型执行准确率约为 40%，而人类约为 93%[13]。大模型出现后，这一方向进展很快，评估与综述都记录了准确率的明显提升[14][15][16]；但真实生产环境比基准更难：表更多、命名更随意、口径更隐蔽，而且很多正确性要求根本不在表结构里。</p>
+<h3>4.2 最危险的是能执行的错误</h3>
+<p>文本到 SQL 的错误大致有：选错表、关联路径错、漏掉过滤、时间理解错、聚合方式错。语法错误会报错，反而无害；危险的是<b>能执行、能返回、但口径错了</b>的查询。它和第 23 篇说的语义变更一样，是静默的。大模型的幻觉研究也指出，模型会以流畅、自信的方式给出没有依据的内容[17]。</p>
+<h3>4.3 把问题缩小</h3>
+<p>缓解办法是缩小模型需要做的决定。直接面对物理表写 SQL，模型要决定一切；面对语义层，模型只需要「选指标、选维度、填过滤和时间」，关联路径、去重对象、可加性都由定义保证。这也是主流平台的共同选择：Snowflake Cortex Analyst 要求先建语义模型[18]，Databricks 的 Genie 依赖表与指标的说明和示例[19]。</p>
+<h3>4.4 欠定就追问</h3>
+<p>问句缺少要素时，应当追问而不是猜。追问本身也可以做得很轻：列出被默认的要素，让提问者一键确认或修改。比起给出一个口径不明的数，多一次确认的代价小得多。</p>
+<h2>五、AI 取数的工序：召回、生成、反校验</h2>
+<p>把以上原则落到 AI 代理上，一次取数可以拆成几道工序（图 3）。</p>
+<figure><img src="./fig3_ai_query_pipeline.png" alt="图3 AI 取数的工序：召回、澄清、生成、反校验、附口径回答" loading="lazy"><figcaption>图3 AI 取数的工序：召回、澄清、生成、反校验、附口径回答</figcaption></figure>
+<h3>5.1 取数前先召回</h3>
+<p>检索增强生成（RAG）的基本思想，是让模型在生成前先检索相关知识[20]。取数场景要召回的不只是表结构，更重要的是：这个指标的口径命题、它的作用域、业务里的同义说法（「拉新」「新增」「首登」是否指同一件事）、以及近期的已知问题（某天某渠道数据缺失、某字段含义刚改过）。</p>
+<p>这些知识的特点是碎片化、持续变化：今天确认的口径细节，明天可能因为一次需求调整而失效。把它们写进一份长文档，很快就会过时，也难以按问题精确取回。更有效的形态是把每条知识写成一个带作用域、可失效、可被取代的命题（第 19 篇），挂在指标、表、字段这些实体上，取数时沿实体与关联召回。召回的准确性决定了后面所有工序的上限。</p>
+<h3>5.2 生成：优先结构化请求</h3>
+<p>有语义层时，模型生成的是语义层请求，而不是 SQL。确需写 SQL 时，可以借鉴分解与自我修正的方法：先拆子问题、再逐步生成、最后自检[21]。无论哪种，生成的结果都只是草稿。</p>
+<h3>5.3 生成后按要素反校验</h3>
+<p>反校验是这套工序里最关键的一步。做法是把生成的查询<b>反解析成要素</b>——时间字段与范围、去重对象、过滤条件、时区、粒度、聚合方式——再与召回到的口径逐项比对。任何一项不一致，就退回重新生成；看不准的，升级给人。</p>
+<p>反校验之后还有合理性核对：同样的条件下，认证指标给出的数是多少；结果的量级、环比是否异常；查询区间是否落在已知的数据缺口里。这些核对不保证正确，但能拦住大部分明显的错误。</p>
+<h3>5.4 回答附口径与时效</h3>
+<p>最后给出的回答，每个数都应附上：用的是哪个指标、哪个版本，时间范围和时区，数据截至什么时候，是否认证，是否存在已知缺口。这样，即使回答错了，读者也能看出错在哪里，而不是无从追查。</p>
+<h3>5.5 纠正回到知识里</h3>
+<p>人对回答的每一次纠正——「这里的新用户应该按账号算」「这个渠道上周数据有问题」——都应当沉淀为一条带作用域的命题，下次同类问题时被召回。这样，取数代理的准确率靠的是知识的积累，而不只是模型本身的能力。</p>
+<h2>六、指标服务也是一项服务</h2>
+<p>指标服务本身也要按第 20 篇的方式管理：每个认证指标有负责人、有服务等级、有变更流程，下线以查询量归零为准，而不是以某个日期为准。</p>
+<p>它还需要被观测。哪些问题被频繁问到、哪些回答被纠正、哪些查询绕过了语义层，这些记录本身就是改进的输入：被频繁问到却没有认证指标的问题，说明语义层有缺口；反复被纠正的指标，说明口径不清或召回有误；大量绕过语义层的查询，说明语义层不够用。</p>
+<p>还要提防古德哈特定律：一项指标一旦成为目标，就不再是好的度量[22]。指标服务把数变得容易获取，也让「只看数」变得更容易。附上口径与时效，部分是为了提醒使用者：数背后有定义，定义有边界。</p>
+<h2>七、方法：八条原则</h2>
+<ol><li><b>口径定义一次，在取数路径上执行</b>：报表、接口、代理都经过同一个语义层，不在出口各自拼口径。</li><li><b>指标定义要可编译</b>：度量与可加性、过滤与时间、维度与粒度、实体与路径四类要素齐全，带版本、负责人和作用域。</li><li><b>比率分别聚合再相除</b>：不对比率求和或求平均，去重计数不跨周期相加；跨主题对比依赖一致维度。</li><li><b>认证与未认证分开</b>：任意查询可以有，但走受控通道并明确标记。</li><li><b>每个数都附元信息</b>：口径版本、时间范围、数据截至时刻、完整性、权限裁剪。缓存键包含口径版本与数据版本。</li><li><b>欠定就追问</b>：列出被默认的要素让人确认，不替提问者做选择。</li><li><b>AI 取数先召回、后反校验</b>：生成前召回口径、作用域与已知问题，生成后反解析要素逐项比对，看不准的升级给人。</li><li><b>纠正沉淀为命题</b>：每次纠正写成带作用域、可失效的知识，挂在实体上，下次召回。</li></ol>
+<p>指标服务是这个系列讨论的各项工作面向使用者的出口：口径、模型、血缘、核查、服务等级、契约、安全，最终都体现在「这个数能不能信、该怎么理解」上。大模型让取数的门槛大大降低，也让这个问题更加突出——过去一个错误的数要经过分析师的手才会出现，现在任何人一句话就能得到。让模型负责理解与起草，让口径与校验由系统保证，让每一次纠正都留在知识里，是让「人人都能取数」不变成「人人都有自己的数」的前提。</p>
+<h2>参考资料</h2>
+<ol><li>Kimball Group. <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/" target="_blank" rel="noopener" style="color:var(--m)">Additive, Semi-Additive, and Non-Additive Facts</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Simpson%27s_paradox" target="_blank" rel="noopener" style="color:var(--m)">Simpson's paradox</a>.</li><li>dbt Labs. <a href="https://docs.getdbt.com/docs/use-dbt-semantic-layer/dbt-sl" target="_blank" rel="noopener" style="color:var(--m)">dbt Semantic Layer</a>.</li><li>dbt Labs. <a href="https://docs.getdbt.com/docs/build/about-metricflow" target="_blank" rel="noopener" style="color:var(--m)">About MetricFlow</a>；<a href="https://github.com/dbt-labs/metricflow" target="_blank" rel="noopener" style="color:var(--m)">MetricFlow（GitHub）</a>.</li><li>Google Cloud. <a href="https://cloud.google.com/looker/docs/what-is-lookml" target="_blank" rel="noopener" style="color:var(--m)">What is LookML?</a>.</li><li>Cube. <a href="https://cube.dev/docs/product/introduction" target="_blank" rel="noopener" style="color:var(--m)">Introduction</a>.</li><li><a href="https://www.malloydata.dev/" target="_blank" rel="noopener" style="color:var(--m)">Malloy</a>.</li><li>Kimball Group. <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/conformed-dimension/" target="_blank" rel="noopener" style="color:var(--m)">Conformed Dimensions</a>.</li><li><a href="https://modelcontextprotocol.io/specification/2025-06-18" target="_blank" rel="noopener" style="color:var(--m)">Model Context Protocol Specification</a>.</li><li>R. Fielding, M. Nottingham, J. Reschke. <a href="https://www.rfc-editor.org/rfc/rfc9111" target="_blank" rel="noopener" style="color:var(--m)">RFC 9111: HTTP Caching</a>. IETF, 2022.</li><li>Cube. <a href="https://cube.dev/docs/product/caching" target="_blank" rel="noopener" style="color:var(--m)">Caching</a>.</li><li>T. Yu et al. <a href="https://arxiv.org/abs/1809.08887" target="_blank" rel="noopener" style="color:var(--m)">Spider: A Large-Scale Human-Labeled Dataset for Complex and Cross-Domain Semantic Parsing and Text-to-SQL Task</a>. 2018；<a href="https://yale-lily.github.io/spider" target="_blank" rel="noopener" style="color:var(--m)">Spider 主页</a>.</li><li>J. Li et al. <a href="https://arxiv.org/abs/2305.03111" target="_blank" rel="noopener" style="color:var(--m)">Can LLM Already Serve as A Database Interface? A BIg Bench for Large-Scale Database Grounded Text-to-SQLs</a>. 2023；<a href="https://bird-bench.github.io/" target="_blank" rel="noopener" style="color:var(--m)">BIRD 主页</a>.</li><li>N. Rajkumar, R. Li, D. Bahdanau. <a href="https://arxiv.org/abs/2204.00498" target="_blank" rel="noopener" style="color:var(--m)">Evaluating the Text-to-SQL Capabilities of Large Language Models</a>. 2022.</li><li>B. Qin et al. <a href="https://arxiv.org/abs/2208.13629" target="_blank" rel="noopener" style="color:var(--m)">A Survey on Text-to-SQL Parsing: Concepts, Methods, and Future Directions</a>. 2022.</li><li>Z. Hong et al. <a href="https://arxiv.org/abs/2406.08426" target="_blank" rel="noopener" style="color:var(--m)">Next-Generation Database Interfaces: A Survey of LLM-based Text-to-SQL</a>. 2024.</li><li>L. Huang et al. <a href="https://arxiv.org/abs/2311.05232" target="_blank" rel="noopener" style="color:var(--m)">A Survey on Hallucination in Large Language Models: Principles, Taxonomy, Challenges, and Open Questions</a>. 2023.</li><li>Snowflake. <a href="https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst" target="_blank" rel="noopener" style="color:var(--m)">Cortex Analyst</a>.</li><li>Databricks. <a href="https://docs.databricks.com/aws/en/genie/" target="_blank" rel="noopener" style="color:var(--m)">AI/BI Genie</a>.</li><li>P. Lewis et al. <a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener" style="color:var(--m)">Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</a>. 2020.</li><li>M. Pourreza, D. Rafiei. <a href="https://arxiv.org/abs/2304.11015" target="_blank" rel="noopener" style="color:var(--m)">DIN-SQL: Decomposed In-Context Learning of Text-to-SQL with Self-Correction</a>. 2023.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Goodhart%27s_law" target="_blank" rel="noopener" style="color:var(--m)">Goodhart's law</a>.</li></ol>
+</article>
+<a class="back" href="../../">← 所有文章</a>
+</main>
+</body>
+</html>

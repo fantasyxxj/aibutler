@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大数据智能化开发和管理（二十六）：湖表格式与合并——小文件、快照与读写取舍 · 数据与AI</title>
+<link rel="icon" type="image/png" href="../../../assets/logo.png">
+<style>:root{color-scheme:dark;--bg:#0b1022;--card:#161f3d;--line:#26305a;--ink:#e6ebff;--ink2:#c3cbef;--mute:#8c97c2;--r:#7c8cff;--m:#38d3e8;--c:#f5b84b;--p:#f472b6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.85 -apple-system,"PingFang SC","Segoe UI","Microsoft YaHei",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+.wrap{max-width:760px;margin:0 auto;padding:0 24px}
+h1{font-size:30px;line-height:1.35;margin:56px 0 10px}
+.sub{color:var(--mute);font-size:14px;margin-bottom:34px}
+.grad{background:linear-gradient(90deg,var(--c),var(--p));-webkit-background-clip:text;background-clip:text;color:transparent}
+article p{margin:0 0 1.1em;color:var(--ink2)}
+article b{color:var(--ink)}
+article h2{font-size:22px;line-height:1.4;margin:2em 0 .7em}
+article h3{font-size:18px;line-height:1.4;margin:1.6em 0 .6em}
+article h4{font-size:16px;margin:1.4em 0 .5em}
+article ul,article ol{margin:0 0 1.1em 1.4em;color:var(--ink2)}
+article li{margin:.3em 0}
+article blockquote{margin:0 0 1.2em;padding:10px 16px;border-left:3px solid var(--r);background:var(--card);border-radius:0 8px 8px 0;color:var(--ink2)}
+article hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+article figure{margin:1.4em 0}
+article figure img{border-radius:12px;border:1px solid var(--line);background:#fff}
+article figcaption{color:var(--mute);font-size:13.5px;text-align:center;margin-top:8px}
+article .tbl{overflow-x:auto;margin:0 0 1.2em}
+article table{border-collapse:collapse;font-size:14.5px;min-width:100%}
+article th,article td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;color:var(--ink2)}
+article th{background:var(--card);color:var(--ink);white-space:nowrap}
+article td:first-child{white-space:nowrap}
+code{font:14px ui-monospace,Menlo,monospace;background:var(--card);padding:1px 6px;border-radius:5px}
+.cover{border-radius:14px;overflow:hidden;border:1px solid var(--line);margin:0 0 28px}
+audio{width:100%;margin:0 0 30px}
+.list a{display:block;padding:22px 0;border-bottom:1px solid var(--line)}
+.list+footer{border-top:0}
+.list a:hover h2{color:var(--m)}
+.list h2{font-size:20px;margin-bottom:4px}
+.list p{color:var(--mute);font-size:14.5px}
+.back{display:inline-block;margin:40px 0 70px;color:var(--m)}
+footer{color:var(--mute);font-size:13px;padding:30px 0 60px;border-top:1px solid var(--line);margin-top:40px}</style>
+</head>
+<body>
+<nav></nav><script src="../../../assets/nav.js"></script>
+<main class="wrap">
+<h1>大数据智能化开发和管理（二十六）：湖表格式与合并——小文件、快照与读写取舍</h1>
+<div class="sub">2026-12-23 · 湖表让流式写入、更新删除和时间回溯成为可能，代价是每张表都背着读、写、空间三笔账，小文件、合并、快照过期与孤儿清理都是在这三笔账之间搬运成本。这一篇讲同一个地方的文件怎样保持可读、可写、不浪费，以及 AI 怎样判断哪张表该合并、何时合并，并把调过的参数沉淀成可复用的知识 · 狂人</div>
+
+
+<article>
+<blockquote>上一篇留了一个线索：积压出现在入口，根因却可能在湖表的合并上。湖表让流式写入、更新删除和时间回溯成为可能，代价是每张表都背着读、写、空间三笔账，小文件、合并、快照过期与孤儿清理都是在这三笔账之间搬运成本。第 18 篇讲数据换地方放，第 21 篇讲计算与存储的账；这一篇讲同一个地方的文件怎样保持可读、可写、不浪费，以及 AI 怎样判断哪张表该合并、何时合并，并把调过的参数沉淀成可复用的知识。</blockquote>
+<h2>一、湖表背着三笔账</h2>
+<h3>1.1 文件不改，只加</h3>
+<p>Iceberg、Paimon、Hudi、Delta Lake 这类表格式有一个共同的设计：数据文件写下后不再原地修改，每次写入产生新文件，再提交一个新快照，由元数据记录「这个版本的表由哪些文件组成」[1][4]。这换来了原子提交和时间回溯，也带来三个后果：写得越勤，文件越多越小；更新删除只能另记一份；旧快照引用的文件不能立刻删。</p>
+<h3>1.2 读放大、写放大、空间放大</h3>
+<p>RocksDB 调优指南给了三个可度量的定义：写放大是写到存储的字节数与写入字节数之比，读放大是每次查询的磁盘读次数，空间放大是磁盘文件大小与数据大小之比[7]。Athanassoulis 等人把它概括为 RUM 猜想：读、更新、存储三项开销，优化其中两项，第三项必然变差[6]。湖表的维护动作都可以放进这个框架：<b>合并用写的代价换读的代价，快照过期与孤儿清理用历史换空间</b>（图 1）。没有参数能让三项同时最好，只能按表的用途选位置。</p>
+<figure><img src="./fig1_file_lifecycle.png" alt="图1 湖表文件的生命周期" loading="lazy"><figcaption>图1 湖表文件的生命周期</figcaption></figure>
+<h3>1.3 小文件为什么贵</h3>
+<p>小文件的代价不在于占多少字节，而在于数量。HDFS 的 NameNode 在内存里为每个文件、目录和块各保存一个对象，经验值每个约 150 字节，一千万个文件就要约 3 GB 内存[5]。对象存储上，列目录本身就慢：Delta Lake 的论文指出，S3 的 LIST 每次最多返回 1000 个键，每次调用要几十到几百毫秒[4]；查询时打开文件也有固定开销[1]。流式写入按检查点提交，分区切得越细、并行度越高、提交越频繁，文件就越多越小。</p>
+<h2>二、主键表与追加表</h2>
+<h3>2.1 追加表：合并只为变大</h3>
+<p>追加表没有主键，每一行都作为新记录保存，重复的行也不去重[9]。它的合并很单纯：把小文件拼成大文件，不涉及行的含义。合并前后读到的行完全一样，只是要打开的文件少了。</p>
+<h3>2.2 主键表：LSM 树的取舍</h3>
+<p>主键表大多借用 LSM 树的思路。O'Neil 等人 1996 年提出 LSM 树：变更先在内存里攒批，再像归并排序一样逐级合并到磁盘，大幅减少写入开销；代价是需要立即响应的查找会损失效率，因此最适合插入多于查找的场景[8]。Paimon 主键表的每次写入产生按主键排序的文件（有序段），同一主键的多个版本散在不同有序段里，读时要按合并引擎合起来；合并就是提前把这件事做掉[11]。</p>
+<h3>2.3 合并的工作放在哪一端</h3>
+<p>Paimon 文档把这一点说得很清楚：表模式决定的是「解析行版本的工作在哪里做」，不改变逻辑结果[10]。三种做法如下表。</p>
+<div class="tbl"><table><thead><tr><th>模式</th><th>写入时</th><th>读取时</th><th>适合</th></tr></thead><tbody><tr><td>读时合并（MOR）</td><td>只追加有序文件或增量日志，写入快</td><td>合并多个版本，读的 CPU 与内存随重叠版本增长</td><td>写多读少、要求写入延迟低</td></tr><tr><td>写时复制（COW）</td><td>每次提交都重写涉及的文件，写放大最高</td><td>只读合并好的文件，读最快</td><td>读多写少、更新不频繁</td></tr><tr><td>写时合并（删除向量）</td><td>写入时查旧行、记一份删除标记</td><td>跳过被标记的行，不必合并版本</td><td>去重表且分析查询频繁</td></tr></tbody></table></div>
+<p>Hudi 给出同样的对照：写时复制写放大最高、读延迟低；读时合并写放大与变更行数成正比，读时要合并基础文件和日志[12]。Iceberg 的更新删除默认写时复制，可改为读时合并，删除记为删除文件或删除向量[2][3]；Delta Lake 也支持删除向量[3]。名字不同，取舍相同。</p>
+<h2>三、合并策略与写入等待</h2>
+<h3>3.1 什么时候触发</h3>
+<p>各格式都用「欠了多少」来触发合并，而不是固定钟点。Paimon 主键表在有序段数达到 5 时触发合并[11]；Hudi 读时合并表默认在累计 10 次增量提交后安排合并[15]；Iceberg 的数据文件重写按目标文件大小把小文件拼起来，默认目标是 512 MB[1][2]。这些默认值是通用折中，不是某张表的答案。</p>
+<h3>3.2 欠账过多，写入就要等</h3>
+<p>合并跟不上时只有两种选择：让写入等，或让欠账继续涨、把代价转给读。RocksDB 选前者：0 层文件或待合并字节过多就减慢写入，到上限则停写，否则空间放大和读放大会失控[13]。Paimon 同理：有序段数达到停写阈值（默认 8）时写入暂停等待合并[11]。这正是第 25 篇所说的背压源头：写入在等合并，检查点变长，反压逐段传回消费端。</p>
+<h3>3.3 同步、异步与独立作业</h3>
+<p>把停写阈值调到极大，就成了异步合并：写入不再被卡住，欠账继续堆积，代价是要盯着文件数和读延迟[11]；写入在反压下呈锯齿状时，Paimon 建议考虑这种做法[14]。再进一步是独立合并作业：写入端只写不合并，合并按自己的节奏执行，多个作业同写一张表时也不会因合并同一批文件而冲突[14]。Hudi 同样把合并拆成排计划和执行两步，默认异步[15]。选哪种取决于写入能否等待：实时链路的等待就是延迟，合并移出去，延迟换成了读的代价和一份独立的资源账（第 21 篇）。</p>
+<h2>四、快照过期与孤儿文件</h2>
+<h3>4.1 快照为什么要过期</h3>
+<p>旧快照引用的文件即使已被合并替换也不能删。快照过期后，不再被任何快照引用的文件才能删除，元数据也随之变小；代价是这些版本不能再时间回溯[1]。</p>
+<h3>4.2 默认值差得很远</h3>
+<p>几种格式的默认保留差异很大：Paimon 保留 1 小时、至少 10 个快照[16]；Iceberg 的表属性默认最长保留 5 天、至少 1 个[2]；Hudi 默认保留最近 10 次提交[17]；Delta Lake 的清理默认只删 7 天以前不再引用的文件，且不会自动执行[18]。这说明保留期不由格式决定，而由读这张表的人决定，有三个下限：</p>
+<ul><li><b>最长的查询</b>：Hudi 举例，30 分钟写一次、查询最长跑 5 小时，就至少保留 10 次提交[17]；Paimon 提醒长批查询可能读到中途快照被过期而失败[16]。</li><li><b>流式读者</b>：重启要从记录的快照续读，已过期就无法恢复，Paimon 用消费者标识保护[16]；增量查询能回溯多远也由保留量决定[17]。</li><li><b>回补与核对</b>：第 11、12 篇常要对比旧版本，应当用标签或归档（第 18 篇）满足，而不是把所有快照留很久。</li></ul>
+<h3>4.3 孤儿文件：删之前想清楚</h3>
+<p>写入失败、任务重试会留下没有被元数据引用的文件，快照过期删不到它们，只能靠孤儿清理列目录比对[1]。风险有二：正在写、尚未提交的文件看起来也是孤儿，Iceberg 警告保留间隔短于写入耗时就可能损坏表，默认 3 天[1]，Paimon 默认只删 1 天以前的文件[16]；Iceberg 按路径字符串判断，文件系统地址变过（如换了 HDFS 的权威地址）就会误删而丢数据[1]。</p>
+<p>表目录总大小除以当前快照引用的大小，就是这张表的空间放大，也是第 21 篇存储账里最容易漏的一项：逻辑大小没变、账单在涨，往往是过期没执行或孤儿文件堆着。</p>
+<h2>五、读优化与新鲜度的取舍</h2>
+<h3>5.1 一条 U 形曲线</h3>
+<p>合并越勤，读越快，写放大和合并资源越多；合并越少，写省了，查询耗时随欠账上升（图 2）。总代价在中间某处最低，但「最低」取决于这张表被读得多还是写得多，不能套一个全局值。</p>
+<figure><img src="./fig2_compaction_tradeoff.png" alt="图2 合并频率的取舍" loading="lazy"><figcaption>图2 合并频率的取舍</figcaption></figure>
+<h3>5.2 读优化视图：快，但旧</h3>
+<p>另一种做法是给同一张表两种读法。Hudi 的读优化查询只读列式基础文件，快但看不到未合并的日志[12]；Paimon 有读优化系统表，并可按时间间隔安排合并来控制它的新鲜度[11][20]。读优化视图的陈旧度约等于合并间隔，「读得快」和「看得新」被拆成两个出口，由消费者选择。</p>
+<h3>5.3 由下游的承诺来定</h3>
+<p>加工过的例子：某订单主键表每分钟提交一次，看板每 5 分钟查一次，要求延迟不超过 10 分钟、查询 p95 不超过 3 秒；另有凌晨批量报表读全天数据。前者适合读时合并加较密的异步合并，后者在凌晨读之前做一次全量合并即可。两种要求都来自服务等级（第 20 篇），合并策略应从这里推出，而不是凭经验拍一个触发值。</p>
+<h2>六、AI 判断该合并哪张表、何时合并</h2>
+<h3>6.1 读数：先有表级的账</h3>
+<p>代理需要的事实大多在表的元数据里。Paimon 系统表能查到每个文件的层级、行数和大小，每个分区的文件数与更新时间，每个快照的提交时间[20]；Iceberg 的文件元数据表可用来判断何时该合并[1]。再加上查询日志里的读次数与耗时（第 21 篇）、合并作业记录，就能为每张表算出三个量：欠账（文件数、小文件占比、有序段离停写阈值还差多少、上次合并后的提交数）、读压力（被读次数与耗时）、合并代价（要重写的数据量）。</p>
+<h3>6.2 排序：欠账乘读压力</h3>
+<p>平台常有几千张湖表，合并资源有限，要回答的是「先合哪张」。可用的排序是<b>欠账乘读压力，再除以合并代价</b>。加工过的例子：表 A 有 4 万个小文件，过去 30 天无人读；表 B 只有 3000 个文件，但每天被看板查询 600 次，近一周 p95 从 2 秒升到 6 秒。按文件数会先合 A，按排序应先合 B；A 更该问的是还要不要（第 21 篇的无人读判定）。</p>
+<p>时机同样重要：避开写入高峰，免得争资源引发第 25 篇的积压；赶在下游批量读之前完成；离停写阈值近的表优先，否则下个高峰就停写。</p>
+<h3>6.3 参数变更写成命题</h3>
+<p>调参的结论最容易丢。「把这张表的停写阈值从 8 调到 12」这句话本身没有用，要写成一条带作用域、数值范围与验证时间的命题，例如（数字已加工）：<b>某订单主键表（作用域：该表全部分区，异步合并开启）的停写阈值调为 12 后，写入峰值不超过每分钟 40 万行时，写入等待占比低于 1%，看板查询 p95 增加不超过 15%；12 月某日对比调整前后各 7 天验证；依据为调整前后的写入等待与查询日志。</b></p>
+<p>这样写有三个用处：下次同一张表或同类表调参，代理以表和作业为种子召回它（第 3 篇），知道上次调过什么、在什么条件下成立；写入峰值超出范围时命题进入复核，过时的参数不会默默生效（第 19 篇）；同类表的命题放在一起，能看出某个默认值是否普遍不合适，再回平台层改默认值。</p>
+<h3>6.4 动手的边界</h3>
+<p>Delta Lake 文档说明，压缩前后读到的结果相同，读者因快照隔离不受影响，按大小合并是幂等的，按 Z 序重排则不是[19]。所以普通合并可作为可回退的写动作，由代理在规定窗口排期执行。缩短快照保留、删孤儿文件不可回退，按第 10 篇的分级由人确认，代理附上依据：最长查询多久、有哪些流式消费者、最长一次写入多久、路径变没变过。执行后对比前后的查询耗时、写入等待和文件数，结果写回命题（图 3）。</p>
+<figure><img src="./fig3_ai_compaction_loop.png" alt="图3 AI 判断该合并哪张表、何时合并的闭环" loading="lazy"><figcaption>图3 AI 判断该合并哪张表、何时合并的闭环</figcaption></figure>
+<h2>七、方法：八条原则</h2>
+<ol><li><b>三笔账一起看</b>：读放大、写放大、空间放大，任何参数只是在三者之间换。</li><li><b>小文件按数量计价</b>：关注文件数和小文件占比，不只看总大小。</li><li><b>合并放在哪一端由读写比决定</b>：写多读少用读时合并，读多写少用写时复制，去重加频繁分析考虑删除向量。</li><li><b>写入能否等待先想清楚</b>：实时链路的写入不宜被合并卡住，异步或独立合并要配上文件数与读延迟的监控。</li><li><b>快照保留期由最长读者决定</b>：最长查询、流式消费者、增量读取取最大值；长期回溯用标签或归档。</li><li><b>孤儿清理阈值长于最长写入</b>：路径变更过的表先停下来核对。</li><li><b>合并排序看欠账乘读压力</b>：无人读的表先问要不要，再问合不合；时机避开写入高峰、赶在下游读之前。</li><li><b>参数变更写成命题</b>：带作用域、数值范围与验证时间，超出范围就复核；合并可由代理执行，不可回退的清理由人确认。</li></ol>
+<p>湖表维护很少进设计评审，问题却总在半年后集中出现：查询变慢、写入卡住、账单上涨。三笔账能度量，取舍就讲得清；调过的参数能召回，下次就不必从默认值试起。AI 做的，是每天把每张表的账算一遍，按下游要求排好先后，再把结论写回去。</p>
+<h2>参考资料</h2>
+<ol><li>Apache Iceberg. <a href="https://iceberg.apache.org/docs/latest/maintenance/" target="_blank" rel="noopener" style="color:var(--m)">Maintenance</a>（快照过期、删除孤儿文件、合并数据文件）.</li><li>Apache Iceberg. <a href="https://iceberg.apache.org/docs/latest/configuration/" target="_blank" rel="noopener" style="color:var(--m)">Configuration</a>（<code>write.target-file-size-bytes</code>、<code>write.delete.mode</code>、<code>history.expire.*</code> 默认值）.</li><li>Apache Iceberg. <a href="https://iceberg.apache.org/spec/" target="_blank" rel="noopener" style="color:var(--m)">Table Spec: Row-level Deletes</a>；Delta Lake. <a href="https://docs.delta.io/latest/delta-deletion-vectors.html" target="_blank" rel="noopener" style="color:var(--m)">Deletion Vectors</a>.</li><li>M. Armbrust et al. <a href="https://www.vldb.org/pvldb/vol13/p3411-armbrust.pdf" target="_blank" rel="noopener" style="color:var(--m)">Delta Lake: High-Performance ACID Table Storage over Cloud Object Stores</a>. PVLDB 13(12), 2020.</li><li>T. White. <a href="https://blog.cloudera.com/the-small-files-problem/" target="_blank" rel="noopener" style="color:var(--m)">The Small Files Problem</a>. Cloudera Blog, 2009.</li><li>M. Athanassoulis et al. <a href="https://openproceedings.org/2016/conf/edbt/paper-12.pdf" target="_blank" rel="noopener" style="color:var(--m)">Designing Access Methods: The RUM Conjecture</a>. EDBT, 2016.</li><li>RocksDB Wiki. <a href="https://github.com/facebook/rocksdb/wiki/RocksDB-Tuning-Guide" target="_blank" rel="noopener" style="color:var(--m)">RocksDB Tuning Guide</a>（写放大、读放大、空间放大的定义）.</li><li>P. O'Neil, E. Cheng, D. Gawlick, E. O'Neil. <a href="https://www.cs.umb.edu/~poneil/lsmtree.pdf" target="_blank" rel="noopener" style="color:var(--m)">The Log-Structured Merge-Tree (LSM-Tree)</a>. Acta Informatica 33(4), 1996.</li><li>Apache Paimon. <a href="https://paimon.apache.org/docs/master/append-table/" target="_blank" rel="noopener" style="color:var(--m)">Append Table</a>.</li><li>Apache Paimon. <a href="https://paimon.apache.org/docs/master/primary-key-table/table-mode/" target="_blank" rel="noopener" style="color:var(--m)">Table Mode</a>（读时合并、写时复制、写时合并）.</li><li>Apache Paimon. <a href="https://paimon.apache.org/docs/master/primary-key-table/compaction/" target="_blank" rel="noopener" style="color:var(--m)">Compaction（Primary Key Table）</a>（有序段、触发与停写阈值、异步合并）.</li><li>Apache Hudi. <a href="https://hudi.apache.org/docs/table_types" target="_blank" rel="noopener" style="color:var(--m)">Table &amp; Query Types</a>.</li><li>RocksDB Wiki. <a href="https://github.com/facebook/rocksdb/wiki/Write-Stalls" target="_blank" rel="noopener" style="color:var(--m)">Write Stalls</a>；<a href="https://github.com/facebook/rocksdb/wiki/Compaction" target="_blank" rel="noopener" style="color:var(--m)">Compaction</a>.</li><li>Apache Paimon. <a href="https://paimon.apache.org/docs/master/maintenance/write-performance/" target="_blank" rel="noopener" style="color:var(--m)">Write Performance</a>；<a href="https://paimon.apache.org/docs/master/maintenance/dedicated-compaction/" target="_blank" rel="noopener" style="color:var(--m)">Dedicated Compaction</a>.</li><li>Apache Hudi. <a href="https://hudi.apache.org/docs/compaction" target="_blank" rel="noopener" style="color:var(--m)">Compaction</a>.</li><li>Apache Paimon. <a href="https://paimon.apache.org/docs/master/maintenance/manage-snapshots/" target="_blank" rel="noopener" style="color:var(--m)">Manage Snapshots</a>（快照保留、过期读取失败、消费者保护、孤儿清理）.</li><li>Apache Hudi. <a href="https://hudi.apache.org/docs/cleaning" target="_blank" rel="noopener" style="color:var(--m)">Cleaning</a>.</li><li>Delta Lake. <a href="https://docs.delta.io/latest/delta-utility.html" target="_blank" rel="noopener" style="color:var(--m)">Table utility commands: Vacuum</a>.</li><li>Delta Lake. <a href="https://docs.delta.io/latest/optimizations-oss.html" target="_blank" rel="noopener" style="color:var(--m)">Optimizations: Compaction and Z-Ordering</a>.</li><li>Apache Paimon. <a href="https://paimon.apache.org/docs/master/concepts/system-tables/" target="_blank" rel="noopener" style="color:var(--m)">System Tables</a>（<code>$files</code>、<code>$partitions</code>、<code>$snapshots</code>、<code>$ro</code>）.</li></ol>
+</article>
+<a class="back" href="../../">← 所有文章</a>
+</main>
+</body>
+</html>
