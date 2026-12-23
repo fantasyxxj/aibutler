@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450">
+  <rect width="800" height="450" fill="#22262e"/>
+  <!-- desk -->
+  <rect x="0" y="360" width="800" height="90" fill="#2e333d"/>
+  <line x1="0" y1="360" x2="800" y2="360" stroke="#556070" stroke-width="2"/>
+  <!-- a very thick book, pages stacked -->
+  <g transform="translate(200,120)">
+    <g fill="#e9e2cf" stroke="#b9b09a" stroke-width="1">
+      <rect x="0" y="200" width="400" height="40" rx="3"/>
+    </g>
+    <g stroke="#c8bfa8" stroke-width="1">
+      <line x1="6" y1="206" x2="394" y2="206"/>
+      <line x1="6" y1="212" x2="394" y2="212"/>
+      <line x1="6" y1="218" x2="394" y2="218"/>
+      <line x1="6" y1="224" x2="394" y2="224"/>
+      <line x1="6" y1="230" x2="394" y2="230"/>
+    </g>
+    <!-- open spread on top -->
+    <path d="M0 200 Q100 170 200 190 Q300 170 400 200 L400 60 Q300 30 200 50 Q100 30 0 60 Z" fill="#f3eddc" stroke="#b9b09a" stroke-width="1.5"/>
+    <line x1="200" y1="50" x2="200" y2="190" stroke="#b9b09a" stroke-width="1.5"/>
+    <!-- left page: dense old lines, faded -->
+    <g stroke="#a8a08a" stroke-width="2" stroke-linecap="round" opacity="0.7">
+      <line x1="25" y1="78" x2="180" y2="70"/>
+      <line x1="25" y1="92" x2="180" y2="84"/>
+      <line x1="25" y1="106" x2="180" y2="98"/>
+      <line x1="25" y1="120" x2="180" y2="112"/>
+      <line x1="25" y1="134" x2="180" y2="126"/>
+      <line x1="25" y1="148" x2="180" y2="140"/>
+      <line x1="25" y1="162" x2="160" y2="155"/>
+    </g>
+    <!-- right page: a single fresh line being written -->
+    <g stroke="#a8a08a" stroke-width="2" stroke-linecap="round" opacity="0.7">
+      <line x1="220" y1="70" x2="375" y2="78"/>
+      <line x1="220" y1="84" x2="375" y2="92"/>
+      <line x1="220" y1="98" x2="375" y2="106"/>
+    </g>
+    <line x1="220" y1="114" x2="300" y2="118" stroke="#e8c77a" stroke-width="3" stroke-linecap="round"/>
+    <!-- pen -->
+    <g transform="translate(300,118) rotate(-35)">
+      <rect x="0" y="-4" width="90" height="8" rx="3" fill="#6b5a44"/>
+      <path d="M0 -4 L-12 0 L0 4 Z" fill="#e8c77a"/>
+    </g>
+    <!-- bookmark ribbon (the cache) -->
+    <path d="M150 52 L150 250 L160 240 L170 250 L170 48" fill="#c0504d" opacity="0.9"/>
+  </g>
+  <!-- reading-from-page-one arrow loop -->
+  <g fill="none" stroke="#8a93a3" stroke-width="2" stroke-dasharray="6 6">
+    <path d="M190 110 Q120 60 220 40 Q420 10 560 70"/>
+  </g>
+  <path d="M556 62 L566 72 L552 76" fill="none" stroke="#8a93a3" stroke-width="2"/>
+  <text x="400" y="420" text-anchor="middle" fill="#8a93a3" font-family="Georgia, serif" font-size="18">every new line starts from page one</text>
+</svg>
