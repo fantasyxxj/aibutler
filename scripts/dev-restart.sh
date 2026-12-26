@@ -57,8 +57,9 @@ cd "${REPO}" || exit 1
 # 开在系统主屏: 作者 11-14 起把工作用的 4K 屏设成副屏、在上面全屏跑 butler, 测试窗口都放主屏。
 # 要开到非主屏就 `BUTLER_DEV_SCREEN=builtin ./scripts/dev-restart.sh`(core/dev-window-place.js)。
 export BUTLER_DEV_SCREEN="${BUTLER_DEV_SCREEN-}"
-nohup ./node_modules/.bin/electron . --remote-debugging-port=${CDP_PORT} > /tmp/butler-dev.log 2>&1 &
-echo "   pid=$! · 日志 /tmp/butler-dev.log · 屏幕=${BUTLER_DEV_SCREEN:-系统默认}"
+mkdir -p "${REPO}/.work"
+nohup ./node_modules/.bin/electron . --remote-debugging-port=${CDP_PORT} > ${REPO}/.work/butler-dev.log 2>&1 &
+echo "   pid=$! · 日志 ${REPO}/.work/butler-dev.log · 屏幕=${BUTLER_DEV_SCREEN:-系统默认}"
 
 echo "⑥ 验证 (只认: 单实例 + CDP 真的通)"
 waited=0

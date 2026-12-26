@@ -3,7 +3,7 @@
 html, body { margin: 0; height: 100%; }
 body {
   display: flex; flex-direction: column; height: 100vh;
-  font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font: 14px/1.6 var(--font-ui);
   background: var(--bg); color: var(--text);
 }
 
@@ -170,8 +170,8 @@ mark.search-hit.current { background: #f59e0b; color: #1a1a1a; }
 .msg-body.md li { margin: 2px 0; }
 .msg-body.md strong { font-weight: 600; }
 .msg-body.md a { color: var(--brand-hi); text-decoration: underline; }
-.msg-body.md a.filepath { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
-.msg-body.md a.filepath:hover { background: var(--tint); border-radius: 3px; }
+.msg-body.md a.filepath, .mk-full.md a.filepath { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+.msg-body.md a.filepath:hover, .mk-full.md a.filepath:hover { background: var(--tint); border-radius: 3px; }
 .msg-body.md code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .9em; }
 .msg-body.md pre { position: relative; background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 6px 0; }
 .msg-body.md pre code { background: none; padding: 0; font-size: .88em; line-height: 1.5; display: block; white-space: pre; }
@@ -198,7 +198,7 @@ mark.search-hit.current { background: #f59e0b; color: #1a1a1a; }
 /* 界面包的沙箱。框子是宿主的, 里面那一屏是包自己的 —— 白底是刻意的:
    让人一眼看出「这块不是管家在说话, 是一个装上去的界面」。 */
 .msg-body.md .ui-sandbox { display: block; margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel-2); }
-.msg-body.md .ui-sandbox iframe.ui-frame { display: block; width: 100%; border: 0; }
+.msg-body.md .ui-sandbox iframe.ui-frame { display: block; width: 100%; border: 0; } .msg-body.md .ui-inline { display: block; position: relative; } .ui-inline-x { position: absolute; top: 6px; right: 6px; z-index: 2; border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; width: 22px; height: 22px; padding: 0; font-size: 11px; cursor: pointer; opacity: .55; } .ui-inline:hover .ui-inline-x { opacity: 1; } .ui-inline-closed { display: block; margin: 8px 0; color: var(--muted); font-size: 12.5px; }   /* 对话里插件面板的关闭键(widgets.js paintUi) */
 /* 按钮外观白名单(widgets.js 的 BTN_STYLES/SHAPES/SIZES)。样式只在这儿定义 ——
    AI 那侧只能报枚举值, 报不出颜色和尺寸, 所以做不出一个伪装成系统提示的按钮。 */
 .msg-body.md button.cmd-btn.bs-primary { background: var(--brand-hi); color: #fff; }
@@ -303,11 +303,17 @@ body:not(.show-tools) .msg.tool { display: none; }   /* 设置里打开「对话
 #authBanner.hidden { display: none; }
 #authReloginBtn.hidden { display: none; }
 #authBannerText { flex: 1; }
+#authBannerText.link { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+#authBannerClose { background: none; border: none; color: var(--danger-text); font-size: 16px; line-height: 1; padding: 0 4px; cursor: pointer; opacity: .7; }
+#authBannerClose:hover { opacity: 1; }
 #authReloginBtn {
   padding: 4px 12px; background: #b03a3a; color: #fff;
   border: none; border-radius: 4px; cursor: pointer; font-size: 12px;
 }
 #authReloginBtn:hover { background: #c94a4a; }
+/* 等浏览器时的「重新打开登录页 · 取消」: 次要按钮, 不抢「重新登录」的红 */
+#authBanner .auth-wait { padding: 4px 10px; background: none; color: var(--danger-text); border: 1px solid var(--danger-line); border-radius: 4px; cursor: pointer; font-size: 12px; }
+#authBanner .auth-wait.hidden { display: none; }
 #authReloginBtn:disabled { background: var(--danger-line); color: var(--danger-text); opacity: .6; cursor: default; }
 
 /* ===== status bar: 会话状态一眼可见 (治"跟死了一样"假死感) ===== */
@@ -367,6 +373,10 @@ body:not(.show-tools) .msg.tool { display: none; }   /* 设置里打开「对话
 .chip:hover { background: var(--btn-hi); border-color: var(--btn-line); }
 .chip:disabled { opacity: .4; cursor: default; }
 .chip-main { background: color-mix(in srgb, var(--btn) 80%, var(--brand)); border-color: color-mix(in srgb, var(--btn-line) 75%, var(--brand)); font-weight: 500; }
+.chip-pinned { border-color: color-mix(in srgb, var(--btn-line) 60%, var(--brand)); }
+.chip-menu { position: fixed; z-index: 1000; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px; box-shadow: 0 6px 18px #0004; }
+.chip-menu button { display: block; font: inherit; font-size: 12.5px; color: var(--text); background: transparent; border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+.chip-menu button:hover { background: var(--btn-hi); }
 .chip-main:hover { background: color-mix(in srgb, var(--btn-hi) 75%, var(--brand)); }
 
 /* ===== 输入区 ===== */
@@ -415,7 +425,7 @@ body:not(.show-tools) .msg.tool { display: none; }   /* 设置里打开「对话
 
 
 /* 管理窗口(独立 BrowserWindow 复用同一份 style.css) */
-.manager-body { padding: 16px 20px; color: var(--text); font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); min-height: 100vh; }
+.manager-body { padding: 16px 20px; color: var(--text); font-family: var(--font-ui); background: var(--bg); min-height: 100vh; }
 .manager-body h1 { font-size: 16px; margin: 0 0 12px; }
 .manager-body .sys-lede { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 0 0 14px; }
 .manager-body .row { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
@@ -529,7 +539,7 @@ body:not(.show-tools) .msg.tool { display: none; }   /* 设置里打开「对话
 .sediment-name { flex: 1; }
 .sediment-note { font-size: 11px; color: var(--muted); line-height: 1.4; word-break: break-word; }
 .sediment-actions { display: flex; gap: 8px; margin-top: 14px; justify-content: flex-end; }
-.sediment-actions.hidden { display: none; }
+.sediment-actions.hidden, .sediment-btn.hidden { display: none; }
 .sediment-btn { padding: 6px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--field); color: var(--text); font-size: 12px; cursor: pointer; }
 .sediment-btn:hover { background: var(--panel); }
 /* 强制关闭是会丢活的那个, 用 --danger 只描边不填色: 一屏只留一个强调色, 它不该比"先别关"更抢眼 */

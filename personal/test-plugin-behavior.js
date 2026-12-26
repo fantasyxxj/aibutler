@@ -70,6 +70,7 @@ for (const k of ['find', 'get']) {
 
   console.log(`\n模型回了 ${finalText.length} 字 · plugin_find 被调 ${calls.find.length} 次 · plugin_open 被调 ${calls.get.length} 次`);
   if (calls.find.length) console.log('  查的关键词:', JSON.stringify(calls.find));
+  console.log('  模型原话:', finalText.replace(/\s+/g, ' ').slice(0, 400));
 
   console.log('\n[1] 只说自己要办的事, 它会不会自己去找插件');
   ok(!r.timeout, '这一轮跑完了(没超时)');

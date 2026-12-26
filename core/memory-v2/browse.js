@@ -94,12 +94,14 @@ class BrowseMixin {
       if (/20\d\d-\d\d-\d\d/.test(m.claim || '')) dirty.push('claim line still contains a date');
       if (Number(m.claim_provisional) === 1) dirty.push('this claim was machine-padded with an old summary during migration; no one has judged it true or false');
       if (Number(m.claim_provisional) === 2) dirty.push('this claim is still marked "under discussion" and has never been settled');
-      done.push({ id, slug: m.slug, use_count: (m.use_count || 0) + 1, claim: m.claim || '', dirty });
+      done.push({ id, slug: m.slug, use_count: (m.use_count || 0) + 1, claim: m.claim || '', dirty, sup: m.status === 'superseded' });
     }
-    if (cooccur && done.length >= 2 && done.length <= tune('co_touch_max_batch')) {
+    // 作废的不长共现边: 它的关系已经转给接替者(1.3 作废转边), 身上只该剩「取代」边
+    const co = done.filter((d) => !d.sup);
+    if (cooccur && co.length >= 2 && done.length <= tune('co_touch_max_batch')) {
       try {
-        for (let i = 0; i < done.length; i++) {
-          for (let j = i + 1; j < done.length; j++) this.store.bumpCoEdge(done[i].id, done[j].id);
+        for (let i = 0; i < co.length; i++) {
+          for (let j = i + 1; j < co.length; j++) this.store.bumpCoEdge(co[i].id, co[j].id);
         }
       } catch (e) { console.error('[co-edge] 长边失败(不挡 touch):', e && e.message); }
     }

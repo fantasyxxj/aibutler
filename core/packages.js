@@ -11,6 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const signing = require('./signing');
+const suiteSchema = require('./suite-schema');
 
 const DIR_NAME = 'packages';
 
@@ -183,8 +184,8 @@ function seedFactoryPlugins(dataDir, log = () => {}) {
    为什么不能只靠记忆库: 2026-08-25 实测, 库里三条写得清清楚楚(用 token / 底色文字色成对 /
    有范本可拷), 人格自己写插件时一条都没用上, 照样写了 `border:1px solid #ddd`。
    沙箱是深色底(--bg:#1e1e28)且已注入整套 token, 自编颜色的结果就是白底白字 —— 不报错, 只有肉眼看得见。 */
-/* 写完就提醒: 界面包得自己定「助手等不等它的结果」(await_result, 作者 12-11)。只看字段写没写,
-   不去猜里面的按钮 —— 怎么定是写包的人知道的事。true / false 都算定了。 */
+/* Nag on write: a UI package must declare for itself whether "the assistant waits for its result" (await_result, the author, 12-11). This only checks whether the field is present,
+   it doesn't try to guess from the buttons inside — deciding that is the package author's job. Either true or false counts as decided. */
 function lintPluginDeclaration(payload) {
   if (!payload || payload.type !== 'ui' || Object.prototype.hasOwnProperty.call(payload, 'await_result')) return [];
   return ['没声明 await_result —— 要拿到用户在这块屏幕上的结果, 顶层写 "await_result": true, 并做一个 primitive 为 message 的按钮把结果交回来;'
@@ -197,7 +198,7 @@ function lintPluginCss(css) {
   if (!s) return out;
   const hard = (s.match(/#[0-9a-fA-F]{3,8}\b/g) || []).filter((c) => !TOKEN_HEX.test(c));
   if (hard.length) {
-    out.push(`自己编了颜色(${[...new Set(hard)].slice(0, 6).join(' ')}) —— 沙箱是深色底且已注入整套 token,`
+    out.push(`自己编了颜色(${[...new Set(hard)].join(' ')}) —— 沙箱是深色底且已注入整套 token,`
       + ` 改成 var(--text) / var(--panel) / var(--line) / var(--brand) / var(--muted) / var(--danger)。`);
   }
   const unpaired = [];
@@ -209,17 +210,50 @@ function lintPluginCss(css) {
     unpaired.push(sel);
   }
   if (unpaired.length) {
-    out.push(`这些规则设了背景色却没设文字色(${unpaired.slice(0, 4).join(' / ')}) ——`
+    out.push(`这些规则设了背景色却没设文字色(${[...new Set(unpaired)].join(' / ')}) ——`
       + ` 另一半会继承一个你看不见也控制不了的值, 十有八九是"看不清"。两个一起给。`);
   }
   return out;
 }
 
+/* 套件(作者 12-15 定): packages.local 下一个 .json 文件 = 一个单独的插件, 一个子目录 = 一个套件。
+   套件目录里的插件共用目录里那一个库(SUITE_DB_NAME), 套件之间不共享 —— 库跟着目录走, 不另设字段。
+   单装也一样: 目录里只放一个插件, 库照样建在目录里, 后装的同套件插件放进来就用同一个库。 */
+const SUITE_DB_NAME = 'data.sqlite';
+function suiteDbFile(suiteDir) { return path.join(suiteDir, SUITE_DB_NAME); }
+
 function loadLocal(dir, accepted, rejected, hostVersion) {
+  const mine = [];
+  loadLocalDir(dir, null, mine, rejected, hostVersion);
+  let subs = [];
+  try { subs = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort(); } catch (_) {}
+  for (const suite of subs) {
+    if (!SAFE_NAME.test(suite)) continue;   // .git / 备份目录之类不算套件
+    loadLocalDir(path.join(dir, suite), suite, mine, rejected, hostVersion);
+  }
+  // 同一个 type.id 既单放又在套件里(搬进套件忘了删旧的): 认套件里那份, 单放的那份说清楚为什么没装
+  const bySuite = new Set(mine.filter((x) => x.suite).map((x) => `${x.type}.${x.id}`));
+  for (const x of mine) {
+    if (!x.suite && bySuite.has(`${x.type}.${x.id}`)) {
+      rejected.push({ file: x.file, local: true, code: 'duplicate_in_suite', id: x.id, type: x.type,
+                      message: `${x.type}.${x.id} 已经在套件目录里装了一份, 这份单放的没装 —— 删掉它即可` });
+    } else accepted.push(x);
+  }
+  for (const bad of suiteSchema.suiteConflicts(accepted)) {
+    accepted.splice(accepted.indexOf(bad.pkg), 1);
+    rejected.push({ file: bad.pkg.file, local: true, code: bad.code, id: bad.pkg.id, type: bad.pkg.type, message: bad.message });
+  }
+}
+
+function loadLocalDir(dir, suite, accepted, rejected, hostVersion) {
   let names = [];
   try { names = fs.readdirSync(dir); } catch (_) { return; }
+  // 套件的表结构声明(core/suite-schema.js): 不是插件, 挂到套件里每个插件身上, 由 db 层照它建表升级
+  const schema = suite ? suiteSchema.readSuiteSchema(dir, suite) : null;
+  if (schema && schema.error) rejected.push({ file: schema.file, local: true, code: 'bad_suite_schema', message: schema.error });
   for (const name of names.sort()) {
     if (!name.endsWith('.json')) continue;
+    if (suite && name === suiteSchema.SCHEMA_FILE) continue;
     const file = path.join(dir, name);
     let payload;
     try { payload = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {
@@ -237,7 +271,8 @@ function loadLocal(dir, accepted, rejected, hostVersion) {
     // 为什么非在这儿不可: 记忆库里那三条规矩写得清清楚楚, 实测两次(08-25 / 08-27)人格自己写
     // 插件时一条都没用上 —— 它是从常驻那行「插件地盘」知道自己能写的, 拿到路径就动手了,
     // 没有任何理由先去查记忆。规矩放对了位置也没用, 得在它动手之后立刻撞它一下。
-    accepted.push({ file, local: true, ...payload, lint: [...lintPluginCss(payload.css), ...lintPluginDeclaration(payload)] });
+    accepted.push({ file, local: true, ...payload, ...(suite ? { suite, suite_db: suiteDbFile(dir), ...(schema && schema.payload ? { suite_schema: schema.payload } : {}) } : {}),
+                    lint: [...lintPluginCss(payload.css), ...lintPluginDeclaration(payload)] });
   }
 }
 
@@ -247,4 +282,4 @@ function remove(type, id, { dataDir }) {
 
 module.exports = { DIR_NAME, LOCAL_DIR_NAME, dirOf, localDirOf, ensureLocalDir, fileOf, install, loadAll, remove, SAFE_NAME,
                    FACTORY_PLUGIN_DIR, seedFactoryPlugins, lintPluginCss, lintPluginDeclaration,
-                   cmpVersion, checkHost, VERSION_RE };
+                   cmpVersion, checkHost, VERSION_RE, SUITE_DB_NAME, suiteDbFile };

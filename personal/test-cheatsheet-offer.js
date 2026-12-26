@@ -34,7 +34,7 @@ function setup({ withCheatsheet = false, factorySecond = false, sourceKind = 'us
   const tools = registerMemoryToolsV2({ tool: (name, desc, schema, handler) => ({ name, handler }), z, graph: g,
     agent: { model: 'haiku-test', _turnSeq: 1, _turnSourceKind: sourceKind } });
   const q = tools.find((t) => t.name === 'memory_query');
-  const ask = async (query) => (await q.handler({ query })).content[0].text;
+  const ask = async (query) => (await q.handler({ reaction: 'neutral', query })).content[0].text;
   // 过去三个不同的日子各有一次查询把这两条一起带回
   const seedDays = (n, ids) => {
     for (let i = 1; i <= n; i++) {

@@ -84,6 +84,7 @@ function checkAsar() {
 // 只在直接跑时打包: 门禁 / 别的脚本 require 它取 buildConfig 时不该顺手打出一个包
 if (require.main === module) (async () => {
   const want = process.argv.slice(2);
+  run('node', ['scripts/verify-check.js']); // 验收清单缺凭据或出厂知识/规矩那一行 → 不打包
   // 先在 agent-sdk 里补装它自己的依赖: 仓根 npm install 会把 file: 依赖的子依赖提到外面, 包里就缺了
   run('npm', ['run', 'build:agent-sdk']);
   run('node', ['scripts/vendor-embed.js']);

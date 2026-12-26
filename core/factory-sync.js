@@ -110,7 +110,7 @@ function itemToNode(item, vars) {
   const raw = item && (item.slug || item.id);
   if (!raw) return null;
   const node = { slug: canon(raw), is_factory: 1 };
-  node.title = fillVars(item.title || slug, vars);
+  node.title = fillVars(item.title || node.slug, vars);
   node.claim = fillVars(item.claim || item.description || item.title || '', vars);
   node.keywords = fillVars(item.keywords || '', vars);
   node.body = fillVars(item.body || '', vars);

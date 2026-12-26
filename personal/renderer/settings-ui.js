@@ -123,7 +123,7 @@ function credRow(c, defId) {
     q('.c-test').disabled = false;
     // 厂家卡片那条路回的是 model/reason(core/credentials.js test), 原因文案与建人格选档共用 tier_why_*
     const why = { auth: 'tier_why_auth', quota: 'tier_why_quota', no_model: 'tier_why_no_model', rate: 'tier_why_rate', upstream: 'tier_why_upstream',
-      network: 'tier_why_network', list_failed: 'tier_why_list_failed', no_models: 'tier_why_no_models' }[r.reason] || (r.reason ? 'tier_why_error' : '');
+      network: 'tier_why_network', region: 'tier_why_region', list_failed: 'tier_why_list_failed', no_models: 'tier_why_no_models' }[r.reason] || (r.reason ? 'tier_why_error' : '');
     const msg = r.model ? t('sys_vendor_test_ok', { model: r.model.replace(/^[a-z]+\//, '') }) : why ? t(why) : '';
     // 自动档测出了协议(OpenAI 兼容的还可能补上 /v1): 填回表单, 保存时一起存
     let found = '';
@@ -132,7 +132,8 @@ function credRow(c, defId) {
       if (r.base_url && q('.c-base')) q('.c-base').value = r.base_url;
       found = ' · ' + t('sys_proto_detected', { proto: t(PROTO_LABEL[r.protocol] || 'sys_proto_auto') });
     }
-    q('.c-status').textContent = (r.ok ? '● ' : '○ ') + (msg || r.detail || (r.error === 'no_key' ? t('sys_api_need_key') : '')) + found;
+    // why: 主进程按代理状态翻好的原因 + 修法(personal/call-errors.js), 有就用它; 没有的几类照旧用短原因
+    q('.c-status').textContent = (r.ok ? '● ' : '○ ') + (r.why || msg || r.detail || (r.error === 'no_key' ? t('sys_api_need_key') : '')) + found;
     q('.c-status').style.color = r.ok ? 'var(--ok)' : 'var(--danger)';
   });
   q('.c-def').addEventListener('change', async () => {
@@ -187,14 +188,51 @@ if (STG) STG.addEventListener('click', async () => {
   try { r = await window.butler.runSetupToken(); }
   catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
   STG.disabled = false; STC.disabled = false;
-  if (r && r.ok) { toast(t('sys_subtok_done')); }
+  if (r && r.ok) { toast(t('sys_subtok_done')); STM.style.display = 'none'; }
+  else if (r && r.windowOpened) {
+    // Windows: 命令行窗口已弹出, 等用户授权后把 token 贴进来 —— 这不是失败
+    STS.textContent = t('sys_subtok_window_opened');
+    STS.style.color = 'var(--muted)';
+    STM.style.display = 'flex'; STW.style.display = '';
+    document.getElementById('st-manual-hint').style.display = 'none';   // 上面状态行已说清怎么做
+    STP.focus();
+    return;
+  }
   else {
     // 失败照实说, 并且明确"你原来的登录没事" —— 否则用户会以为自己刚把登录搞坏了
     STS.textContent = t('sys_subtok_failed', { err: (r && r.error) || '' });
     STS.style.color = 'var(--danger)';
+    // 退路: 用户自己跑 setup-token 再贴回来(Windows 可替他开窗口)
+    if (r && r.manual) {
+      STM.style.display = 'flex'; STW.style.display = r.canOpenWindow ? '' : 'none';
+      document.getElementById('st-manual-hint').style.display = '';
+    }
     return;                                   // 不 refresh: 让失败原因留在屏幕上
   }
   subtokRefresh();
+});
+
+// ---- 手贴 token: 自动那条拿不到时的退路 ----
+const STM = document.getElementById('st-manual');
+const STP = document.getElementById('st-paste');
+const STW = document.getElementById('st-window');
+const STSV = document.getElementById('st-save');
+
+if (STW) STW.addEventListener('click', async () => {
+  const r = await window.butler.openSetupTokenWindow();
+  if (!r || !r.ok) toast(t('sys_subtok_failed', { err: (r && r.error) || '' }));
+});
+
+if (STSV) STSV.addEventListener('click', async () => {
+  if (!STP.value.trim()) return;
+  STSV.disabled = true;
+  let r;
+  try { r = await window.butler.pasteSubToken(STP.value); }
+  catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+  STSV.disabled = false;
+  if (r && r.ok) { STP.value = ''; STM.style.display = 'none'; toast(t('sys_subtok_done')); subtokRefresh(); return; }
+  STS.textContent = t('sys_subtok_failed', { err: (r && r.error) || '' });
+  STS.style.color = 'var(--danger)';
 });
 
 if (STC) STC.addEventListener('click', async () => {
@@ -329,6 +367,7 @@ window.butler.onLocaleChanged && window.butler.onLocaleChanged((payload) => {
   if (!_pxShowingTest) pxRenderSaved();
   credRender();                               // 快照重画, 不读盘
   subtokRender();                             // 同上: 状态条是 t() 拼的, 换语言要跟着重画
+  fontPaint();                                // font-size dropdown "14 · Standard" same as above
 });
 
 // ---- 外观: 跟随系统 / 浅色 / 深色 ----
@@ -340,12 +379,60 @@ THEME_SEG.addEventListener('click', async (e) => {
   if (r && r.ok) themeMark(r.theme);
 });
 
+// ---- 版式: 没切过布局的人格按左右还是上下排(settings.defaultLayout, 首启「常用设置」也写它) ----
+const LAYOUT_SEG = document.getElementById('layoutSeg');
+function layoutMark(layout) { for (const b of LAYOUT_SEG.querySelectorAll('button')) b.classList.toggle('on', b.dataset.layout === layout); }
+LAYOUT_SEG.addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-layout]'); if (!b) return;
+  const r = await window.butler.setDefaultLayout(b.dataset.layout);
+  if (r && r.ok) layoutMark(r.layout);
+});
+
+// ---- UI font: System Default / PingFang / Source Han Sans / SimSun / KaiTi / Custom ----
+// Whether it's installed locally: measure a string with this font and compare the width against measuring with generic font families only — if the width matches all three generic families, it's not installed (fell back).
+// document.fonts.check always returns true for local fonts, so it can't tell.
+const FONT = { preset: document.getElementById('font-preset'), custom: document.getElementById('font-custom'), missing: document.getElementById('font-missing'),
+  size: document.getElementById('font-size') };
+function fontInstalled(css) {
+  const first = String(css || '').split(',')[0].trim();
+  if (!first || /^-apple-system$/.test(first)) return true;
+  const ctx = document.createElement('canvas').getContext('2d'), probe = 'mmmmmmmmmmlli WwQq ' + String.fromCharCode(0x6c38, 0x548c, 0x4e5d, 0x5e74);   // last four characters: measure Chinese glyph shapes
+  return ['monospace', 'serif', 'sans-serif'].some((g) => {
+    ctx.font = `40px ${g}`; const base = ctx.measureText(probe).width;
+    ctx.font = `40px ${first}, ${g}`; return ctx.measureText(probe).width !== base;
+  });
+}
+let _fontLast = null;   // used to redraw when the language changes / copy arrives late ("14 · Standard" is assembled by t())
+function fontPaint(r) {
+  if (r) _fontLast = r; else r = _fontLast;
+  if (!r) return;
+  FONT.preset.value = r.preset || 'system';
+  FONT.custom.style.display = r.preset === 'custom' ? '' : 'none';
+  if (r.preset === 'custom' && document.activeElement !== FONT.custom) FONT.custom.value = r.custom || '';
+  FONT.missing.style.display = r.preset !== 'system' && !fontInstalled(r.css) ? '' : 'none';
+  if (r.sizes) FONT.size.innerHTML = r.sizes.map((n) => `<option value="${n}">${n === 14 ? `${n} · ${t('sys_font_size_std')}` : n}</option>`).join('');
+  if (r.size) FONT.size.value = String(r.size);
+}
+async function fontSave() {
+  const preset = FONT.preset.value;
+  FONT.custom.style.display = preset === 'custom' ? '' : 'none';
+  if (preset === 'custom' && !FONT.custom.value.trim()) { FONT.custom.focus(); return; }   // fill in the name before it takes effect
+  const r = await window.butler.setFont(preset, FONT.custom.value).catch(() => null);
+  if (r && r.ok) fontPaint(r);
+}
+FONT.preset.addEventListener('change', fontSave);
+FONT.custom.addEventListener('change', fontSave);
+FONT.size.addEventListener('change', () => { window.butler.setFontSize(Number(FONT.size.value)).catch(() => {}); });
+
 // ---- 快速切换模型: 顶栏那颗「key · 模型 ▾」显不显示 ----
 const QS = document.getElementById('qs-enabled');
 QS.addEventListener('change', () => { window.butler.setQuickSwitch(QS.checked).catch(() => {}); });
 // ---- 工具调用条: 对话里显不显示 ----
 const TR = document.getElementById('tool-rows');
 TR.addEventListener('change', () => { window.butler.setToolRows(TR.checked).catch(() => {}); });
+// ---- × goes straight into the tray (tray.js closeToTray) ----
+const TK = document.getElementById('tray-keep');
+TK.addEventListener('change', () => { window.butler.setTray(TK.checked).catch(() => {}); });
 
 // ---- 启动小贴士: 打开时弹不弹 / 当场看一条 ----
 const TIPS = document.getElementById('tips-on');
@@ -356,10 +443,14 @@ document.getElementById('tips-now').addEventListener('click', () => { window.but
   window.butler.getTips().then((r) => { TIPS.checked = !!(r && r.on); }).catch(() => {});
   window.butler.getQuickSwitch().then((r) => { QS.checked = !!(r && r.on); }).catch(() => {});
   window.butler.getToolRows().then((r) => { TR.checked = !!(r && r.on); }).catch(() => {});
+  window.butler.getTray().then((r) => { TK.checked = !!(r && r.on); }).catch(() => {});
   window.butler.getTheme().then((r) => themeMark(r && r.theme)).catch(() => {});
+  window.butler.getDefaultLayout().then((r) => layoutMark(r && r.layout)).catch(() => {});
+  window.butler.getFont().then(fontPaint).catch(() => {});
   // 先拿语言再画: 状态条是 t() 拼出来的, S 还空着就画会得到一屏空白
   try { applyStrings(await window.butler.getLocale()); }
   catch (e) { console.error('[settings] getLocale failed:', e && e.message); }
+  fontPaint();   // getFont may arrive before the copy
   credRefresh();
   subtokRefresh();
   laRefresh();

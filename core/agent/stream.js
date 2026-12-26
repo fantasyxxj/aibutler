@@ -6,10 +6,11 @@ const { CLAUDE_BIN, HAS_EXTERNAL_TEXT, nowStamp, loadSdk, resolveSdkKind, makeMs
 const imageFit = require('../image-fit');
 const apiFailDump = require('./api-fail-dump');
 const { takeDayOpener } = require('./day-opener');
-const { buildEnv, modelForAccess, chatgptModel } = require('./env');
+const { buildEnv, modelForAccess, chatgptModel, envWithProxy, fetchForProxy } = require('./env');
 const crypto = require('crypto');
 const turnMute = require('./turn-mute');
 const { cfg } = require('../host');
+const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`);
 
 class StreamMixin {
   /* SDK 的 systemPrompt 选项。默认接在 claude_code 预设后面 —— 那份预设讲的是写代码、跑 git、
@@ -33,9 +34,17 @@ class StreamMixin {
   // 一条 SDKUserMessage; content 一律用 block 数组(流式模式下字符串会触发 SDK 报错)
   buildUserMessage(text, attachments) {
     const blocks = [{ type: 'text', text }];
+    const saved = [];
     for (const a of (attachments || [])) {
       const mt = a.mediaType || 'application/octet-stream';
       const name = a.name || 'file';
+      // 宿主已把文件存到盘上(个人版 send-message): 只告诉人格路径, 内容由它自己按需去读。
+      // 整份塞进来的老办法: 大文件一次吃满上下文, 清空重启后又只剩回顾摘录、无处重读。图片照旧直接给看。
+      if (a.savedPath) {
+        saved.push(`[Attachment: ${name} (${mt}${a.size ? `, ${fmtSize(a.size)}` : ''}) saved at: ${a.savedPath}`
+          + `${a.sourcePath ? ` · original: ${a.sourcePath}` : ''}]`);
+        if (!mt.startsWith('image/')) continue;
+      }
       if (mt.startsWith('image/')) {
         // 先缩到模型的原生上限(没超的原样): 服务端反正要缩, 先缩了请求小、也不会因太大被拒
         const f = imageFit.fit(a.base64, mt, this._imageFitHook().edge());
@@ -59,6 +68,7 @@ class StreamMixin {
     // (「两个白色药丸形按钮」), 嘴上却答「我看不到图片文件路径」并去 find /tmp 找文件。它默认图这种东西要去磁盘取。
     const _imgN = blocks.filter((b) => b.type === 'image').length;
     if (_imgN) blocks.push({ type: 'text', text: `（本条消息随附 ${_imgN} 张图，已直接在你眼前，看就是了；不要去磁盘或 /tmp 找图片文件。）` });
+    if (saved.length) blocks.push({ type: 'text', text: `${saved.join('\n')}\n(The attachment content is not in this message; the file is at the path above. Open it with your tools when you need it: PDFs can be read page by page, large files in parts.)` });
     return { type: 'user', message: { role: 'user', content: blocks }, parent_tool_use_id: null, uuid: crypto.randomUUID() };
   }
 
@@ -104,9 +114,9 @@ class StreamMixin {
       cwd: this.homeDir,
       pathToClaudeCodeExecutable: CLAUDE_BIN, // 捆绑/解析后的 claude, 免 PATH 依赖
       abortController: this._ac,             // teardown 拆不动时的硬中止句柄
-      env: buildEnv(wire, this.accessMode === 'api', chat ? null : this.gateway, this.credentialId),   // 恒传: 订阅模式靠它显式清掉外部 ANTHROPIC_* 防劫持
+      env: envWithProxy(buildEnv(wire, this.accessMode === 'api', chat ? null : this.gateway, this.credentialId), this.useProxy),   // 恒传: 订阅模式靠它显式清掉外部 ANTHROPIC_* 防劫持; 人格设了不用代理就摘掉代理变量
       ...(wire ? { model: wire } : {}),           // 空=跟随 Claude Code 默认
-      ...(kind === SDK_BUTLER && this.thinking ? { thinking: this.thinking } : {}),   // 人格的思考开关, 只 Butler 引擎认
+      ...(kind === SDK_BUTLER && this.thinking ? { thinking: this.thinking } : {}), ...(kind === SDK_BUTLER && fetchForProxy(this.useProxy) ? { fetch: fetchForProxy(this.useProxy) } : {}),   // 人格的思考开关 · 走代理还是直连的 fetch(模型请求和联网工具都用它), 只 Butler 引擎认
       permissionMode: 'bypassPermissions',
       // 关掉 SDK auto-memory: 它会在 ~/.claude/projects/<cwd>/memory/ 自建一份 MEMORY.md 并把**它的**
       // 绝对路径注进 claudeMd, 而唤醒读的是人格 memoryDir 那份 —— 模型改便条时眼前只有前者的路径,
@@ -116,6 +126,8 @@ class StreamMixin {
       // 关键是 append 内容里的强身份指令 (appendSystemPrompt()方法生成) 必须让 LLM 明确身份优先于默认 Claude 训练身份。
       systemPrompt: this._systemPromptOption(),
       ...(this._toolsOption() ? { tools: this._toolsOption() } : {}),
+      // 自家引擎: 这几个内置工具只报名字、用到再取(main/builtin_deferred); Claude Code 引擎不认这个选项
+      ...(kind === SDK_BUTLER ? { deferredBuiltins: cfg.json('main/builtin_deferred') || [] } : {}),
       ...(this.settingSources ? { settingSources: this.settingSources } : {}),
       ...(this.skills ? { skills: this.skills } : {}),
       mcpServers: { butler: butlerMcp, ...extMcp, ...this._extraMcpServers() },
@@ -134,7 +146,8 @@ class StreamMixin {
       // 拒绝理由按规矩登记表(main/rule_registry.json)的表序拼, 该递上的话一并带上, 每次命中记进错题账。
       ...(() => {
         const pre = require('../rule-registry').actionHook(this._ruleProviders(), { dir: this.memoryDir, model: () => this.model });
-        return pre ? { hooks: { PreToolUse: [{ hooks: [pre] }] } } : {};
+        const list = pre ? [{ hooks: [pre] }] : [];
+        return list.length ? { hooks: { PreToolUse: list } } : {};
       })(),
     };
     // 白名单收在 buildAllowedTools 里 —— 行业版要在个人版这份的基础上加自己那几个,
@@ -143,6 +156,8 @@ class StreamMixin {
     if (allow) options.allowedTools = allow;
     // Butler 引擎: 工具读进来的图在发之前缩, 被服务商拒了往下缩(CC 引擎的 CLI 自己会缩, 不传)
     if (kind === SDK_BUTLER) options.imageFit = this._imageFitHook();
+    // 推理档和窗口同一条优先序: 本地 windows.json → 官网表。都没有时引擎用内置兜底。
+    if (kind === SDK_BUTLER) options.reasoningEfforts = (id) => require('./util').reasoningFor(id, this._windowCredName ? this._windowCredName() : '');
     // Butler 引擎: 请求出错时把发出去的完整请求存到 logs/diag(见 api-fail-dump.js)
     if (kind === SDK_BUTLER) options.onRequestFailure = apiFailDump.sinkFor(this.name, options.model || this.preferredModel);
     // ChatGPT 订阅: 登录且给了额度权限才递 token 口子(每次请求现取, 续期归 chatgpt-auth 单飞); 没登录就不给, 引擎当场报「没登录」挂横幅
@@ -240,7 +255,9 @@ class StreamMixin {
       this._emit('onAuthExpired', { name: this.name, kind: 'cleared' });
     }
     if (!opts._bypassClearGate && !isHeartbeatPing) {
-      this.dirtySinceLastClear = true;
+      // 内务轮(体检 · 存档提醒 · 每天开口)不算"有活要存": 关闭时人格要为每个脏标记跑一轮存档,
+      // 闲着只收过这几样的人格也被拉去排队, 5 个人格能把关闭拖到 7 分钟(12-25 小高 1.2.7)。
+      if (!opts._housekeeping) this.dirtySinceLastClear = true;
       // v6 (2026-07-22): 真消息进来重置保活计数. 心跳 / sediment / wake 不算真消息, 不重置.
       // 🔴 auto 轮(存记忆提醒 · 体检 · 各类重试)也不重置: 保活攒满是「人确实走了」的唯一短程证据,
       //    30 分钟一次的 SAVE_NUDGE 每次都清零它, 闲置人格就永远走不到 keepalive_maxed 压缩(10-09 实测)。
@@ -276,6 +293,7 @@ class StreamMixin {
     // 原话流水(底片): 存【裸原话】—— 在拼时间戳和 nudge 之前。加工过的不是底片。
     // 心跳不存(它不是话, 是个空转信号, 存了只会把流水淹掉)。
     if (!isHeartbeatPing) this._logUtterance('user', text, _srcKind);
+    if (!isHeartbeatPing) require('../cautious-gate').onUser(this, text, _srcKind);   // 谨慎模式: 认「这件活都允许」等按钮
     this._turnMemoryOps = 0;
     this._turnMemoryWrites = 0;
     this._turnHadThinking = false;
@@ -318,7 +336,10 @@ class StreamMixin {
     const _stamped = typeof text === 'string' ? nowStamp() + text : text;
     // 当天第一条真人消息才有, 一天一次(见 day-opener.js)
     const _opener = takeDayOpener(this, _srcKind, isHeartbeatPing);
-    const _pre = `${_recall}${_shard}${_nudge}${_opener}`;
+    // SOP 进行中: 每个非心跳轮附一行「在执行哪个 SOP、下一步第几步」—— 步骤只靠顺序管, 压缩/清空后不能把做到一半的忘了(12-12 21:46 定)
+    let _sop = '';
+    if (!isHeartbeatPing && this.memoryDir) { try { _sop = require('../sop/runs').runNote(this.memoryDir); } catch (e) { console.error('[sop] run note failed:', e && e.message); } }
+    const _pre = `${_recall}${_sop}${_shard}${_nudge}${_opener}`;
     const body = _pre ? _pre + _stamped : _stamped;
     this._busy = true;
     const _msg = this.buildUserMessage(body, attachments);
@@ -503,7 +524,7 @@ class StreamMixin {
     // 让 dc-platform 那几十个工具都可用(逐个列名单不现实)。
     // 🔴 注册进 buildMcp 还不够, 名字必须同时出现在这份白名单里, 否则模型看得见、调不动 ——
     //    bus_put_file / bus_get_file / persona_tune 都栽在这一步。新加工具时两处一起改。
-    const out = ['mcp__butler__compact_context', 'mcp__butler__context_usage',
+    const out = ['mcp__butler__compact_context', 'mcp__butler__mcp_load', 'mcp__butler__context_usage',
         // 任务清单(自家那套 opTool)。以前这一格是 harness 的 TaskCreate/TaskUpdate, 走 builtin_tools.json。
         'mcp__butler__task',
         'mcp__butler__reminder',   // 到点提醒登记簿(core/reminders.js), 巡检到点叫醒
@@ -525,6 +546,7 @@ class StreamMixin {
     // 注册了却调不动(实测 6149 份 transcript 只 5 次, 全来自有外部 MCP 因而不受白名单约束的人格)。
     out.push('mcp__butler__persona_admin');
     out.push('mcp__butler__voice_switch');          // 自己开关自己的语音: 所有人格
+    out.push('mcp__butler__cautious_mode');         // 用户说要谨慎就自己打开(关只能用户关): 所有人格
     out.push('mcp__butler__update_prompt_chips');   // 自己维护输入框上方快捷按钮: 所有人格
     out.push('mcp__butler__get_chip_usage');        // 换之前先看哪个真在被用, 别凭印象换
     if (this.tgBotToken) out.push('mcp__butler__send_tg');             // 已配 TG 才放行 send_tg

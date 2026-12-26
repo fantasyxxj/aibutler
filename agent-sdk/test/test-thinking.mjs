@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { query } from '../dist/index.js';
-import { thinkingOptions } from '../dist/providers/thinking.js';
+import { lockedReasoning, thinkingOptions } from '../dist/providers/thinking.js';
 import { anthropicStep, fakeFetch, userMsg, queue, GATEWAY_ENV } from './helpers.mjs';
 
 // OpenAI Chat Completions 的一步流式回复(只回一句话)
@@ -40,6 +40,45 @@ test('compat: chat_template_kwargs 进请求体, setThinking 下一轮换掉, nu
   await q.setThinking(null);
   p.push(userMsg('c')); await untilResult(q);
   assert.equal(f.calls[2].body.chat_template_kwargs, undefined);
+  p.close();
+});
+
+test('官网表 efforts 压过内置兜底，从最低档起', () => {
+  assert.deepEqual(lockedReasoning('compat/grok-4.7', 'compat', ['none', 'low']), { compat: { reasoningEffort: 'none' } });
+  assert.deepEqual(lockedReasoning('openai/gpt-6.2-sol', 'openai', ['minimal', 'low'], 1), { openai: { reasoningEffort: 'low' } });
+});
+
+test('最低档: Grok 认 none 才发 none，否则 low；GPT 认 none 才发 none，否则 minimal', () => {
+  assert.deepEqual(lockedReasoning('compat/grok-4.3', 'compat'), { compat: { reasoningEffort: 'none' } });
+  assert.deepEqual(lockedReasoning('compat/grok-4.7', 'compat'), { compat: { reasoningEffort: 'low' } });
+  assert.deepEqual(lockedReasoning('openai/gpt-5.4', 'openai'), { openai: { reasoningEffort: 'none' } });
+  assert.deepEqual(lockedReasoning('openai/gpt-6.2-sol', 'openai'), { openai: { reasoningEffort: 'minimal' } });
+  assert.deepEqual(lockedReasoning('compat/gpt-6.2-astra', 'compat'), { compat: { reasoningEffort: 'minimal' } });
+  assert.deepEqual(lockedReasoning('openai/gpt-6.1-sol', 'openai'), { openai: { reasoningEffort: 'low' } });
+  assert.equal(lockedReasoning('claude-haiku-4-5', 'anthropic'), undefined);
+});
+
+test('grok-4.7: 不传思考开关也发 reasoning_effort=low，开关改不成别的档', async () => {
+  const f = fakeFetch([chatStep('一'), chatStep('二')]);
+  const p = queue();
+  const q = query({ prompt: p, options: { model: 'compat/grok-4.7', env: { OPENAI_BASE_URL: 'http://gw.test/v1', OPENAI_API_KEY: 'k' }, fetch: f, systemPrompt: 'SYS' } });
+  p.push(userMsg('a')); await untilResult(q);
+  assert.equal(f.calls[0].body.reasoning_effort, 'low');
+  await q.setThinking({ mode: 'on', style: 'effort' });
+  p.push(userMsg('b')); await untilResult(q);
+  assert.equal(f.calls[1].body.reasoning_effort, 'low');
+  p.close();
+});
+
+test('推理档被点名拒绝时升一档再发', async () => {
+  const denied = { status: 400, body: { error: { message: "The following tools cannot be used with reasoning.effort 'minimal': web_search.", type: 'invalid_request_error', param: 'tools' } } };
+  const f = fakeFetch([denied, chatStep('过了')]);
+  const p = queue();
+  const q = query({ prompt: p, options: { model: 'openai/gpt-6.2-sol', env: { OPENAI_API_KEY: 'k' }, fetch: f, systemPrompt: 'SYS',
+    reasoningEfforts: ['minimal', 'low'] } });
+  p.push(userMsg('a')); await untilResult(q);
+  assert.equal(f.calls[0].body.reasoning.effort, 'minimal');
+  assert.equal(f.calls[1].body.reasoning.effort, 'low');
   p.close();
 });
 

@@ -11,6 +11,7 @@ const path = require('path');
 const { BusEndpoint, BusPoller } = require('../../core/bus');
 const { revokeLocalToken } = require('../../core/hub-join');
 const { BothubInbox } = require('./bothub-inbox');
+const busContacts = require('../bus-contacts');   // conversation requests from the hub are intercepted here and put on the banner, never handed to the persona (the persona can't approve on the owner's behalf)
 
 // 心跳/无价值消息静默 ack: offset 照推 + 落盘, 但不 wake butler (不消耗上下文, 不打扰)。
 // 起步用硬编码规则 (猫猫心跳 5 分钟一次, 一天 288 次太吵); 后期可迁 registry.plugins.bothub.silent_filters 配置化。
@@ -134,6 +135,7 @@ class BothubNativeChannel {
       id: ep.id || `bothub${idx}`, kind: 'bothub', base_url: ep.url,
       token: ep.token, agent: ep.agent, poll_interval: ep.poll_interval,
     });
+    busContacts.refresh(ep, this.personaName).catch(() => {});   // after a restart, put unprocessed conversation requests back on the banner
     if (!this.offsets.get(idx)) await this._catchUpBacklog(ep, endpoint, idx);
     else this.onLog(`[bothub:${this.personaName}#${idx}] 从落盘 offset=${this.offsets.get(idx)} 续上`);
     if (this.stopped) return;
@@ -157,7 +159,7 @@ class BothubNativeChannel {
       // 「已连接」而实际一条都收不到, 用户连重新申请的入口都没有。清掉后它回到「申请」那屏。
       onError: (e) => {
         if (!e || e.phase !== 'auth') return;
-        const r = revokeLocalToken(ep.agent);
+        const r = revokeLocalToken(ep.agent, ep.url);
         if (r && r.cleared) {
           this.onLog(`[bothub:${this.personaName}#${idx}] token 已失效, 本地那份也清了 —— 面板回到「申请」`);
         }
@@ -173,11 +175,11 @@ class BothubNativeChannel {
   // 一批新消息落地: 先写进收件箱, 再推 offset+落盘, 再走分级唤醒。
   // 🔴 顺序不能反: 游标一推, 服务端就不会再给这批; 收件箱写失败就抛, BusPoller 不推游标、退避后重拉。
   _process(ep, idx, msgs) {
+    const all = msgs;
+    msgs = busContacts.take(msgs, ep, this.personaName);   // conversation requests: the cursor still advances, but they don't land in the inbox and don't wake anyone
     if (this.inbox) this.inbox.add(this._epKey(idx), msgs.filter((m) => !isHeartbeat(m)));
-    for (const m of msgs) {
-      this.offsets.set(idx, Math.max(this.offsets.get(idx) || 0, m.id || 0));
-      this.msgCounts.set(idx, (this.msgCounts.get(idx) || 0) + 1);
-    }
+    for (const m of all) this.offsets.set(idx, Math.max(this.offsets.get(idx) || 0, m.id || 0));
+    for (const m of msgs) this.msgCounts.set(idx, (this.msgCounts.get(idx) || 0) + 1);
     this._saveOffsets();
     return this._processGraded(ep, idx, msgs);
   }
@@ -201,8 +203,8 @@ class BothubNativeChannel {
     } catch (e) {
       this.onLog(`[bothub:${this.personaName}#${idx}]⚠ 首启补收失败: ${e.message} — 已拉到的 ${msgs.length} 条照常交付`);
     }
-    const kept = msgs.filter((m) => !isHeartbeat(m));
-    const live = msgs.filter((m) => classifyBusMsg(m) !== 'silent');
+    const kept = busContacts.take(msgs, ep, this.personaName).filter((m) => !isHeartbeat(m));
+    const live = kept.filter((m) => classifyBusMsg(m) !== 'silent');
     if (this.inbox && kept.length) this.inbox.add(this._epKey(idx), kept);
     if (cur) { this.offsets.set(idx, cur); this._saveOffsets(); }
     this.onLog(`[bothub:${this.personaName}#${idx}] 首启补收积压 ${msgs.length} 条(要交给人格 ${live.length} 条) → offset=${cur}`);

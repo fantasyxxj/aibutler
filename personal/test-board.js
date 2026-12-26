@@ -194,5 +194,88 @@ console.log('\n[await_result] 声明会回传结果的面板: 标题栏挂标签
   ok(closed.join() === 'counter' && !card('counter'), '用户点 ✕: 面板撤下并通知 onUserClose(counter)');
 }
 
+console.log('\n[工作台] |full 或包写 display:full → 全屏打开; full 不当初始值传进沙箱; 标题栏留位置给工作台键(作者 12-16)');
+{
+  const host = document.createElement('div'); document.body.appendChild(host);
+  const fulls = [], margs = [], toolCalls = [];
+  const pkgs = { todo: { id: 'todo', title: '待办' }, desk: { id: 'desk', title: '工作台', display: 'full' } };
+  const board = Board.create({
+    document,
+    strings: () => ({ board_close: '撤' }),
+    host: () => host,
+    uiPackage: (id) => pkgs[id] || null,
+    mountUi: (node, pkg, args) => margs.push(args || {}),
+    onFull: (card) => fulls.push(card.dataset.slot),
+    workbenchTools: (card, el) => { toolCalls.push(card.dataset.slot); const b = document.createElement('button'); b.className = 'wb-k'; el.appendChild(b); },
+  });
+  board.pin('todo|ui=todo|full|name=x');
+  ok(fulls.join() === 'todo', '{{pin:…|full}} 调了 onFull');
+  ok(!('full' in margs[0]) && margs[0].name === 'x', 'full 不进沙箱初始值, 别的初始值照传');
+  board.pin('desk|ui=desk');
+  ok(fulls.join() === 'todo,desk', '包写 display:full 不带 |full 也全屏打开');
+  board.pin('todo|ui=todo');
+  ok(fulls.length === 2, '不带 |full 再钉同一个槽不再全屏');
+  const head = host.querySelector('[data-slot="todo"] .board-tools');
+  ok(toolCalls.includes('todo') && head.querySelector('.wb-k') && head.lastChild.textContent === '✕', '工作台键在 ✕ 前面, ✕ 仍在最后');
+  board.setReplaying(true);
+  const body = document.createElement('div');
+  body.innerHTML = '<span class="md-widget" data-kind="pin" data-spec="replay|ui=todo|full"></span>';
+  board.harvest(body);
+  board.setReplaying(false);
+  ok(fulls.length === 2, '重放历史不全屏(也不钉)');
+}
+
+console.log('\n[再打开] 同槽同包已开着: 不重建(iframe 不重载); 带参数推给包, 包不收推送才重建(作者 12-16)');
+{
+  const host = document.createElement('div'); document.body.appendChild(host);
+  const mounts = [], pushed = [], fulls = [];
+  let canPush = true;
+  const board = Board.create({
+    document, strings: () => ({}), host: () => host,
+    uiPackage: (id) => ({ id, title: id }),
+    // 假沙箱: 跟 sandbox.js 一样把把手挂在 .ui-sandbox 的 _ui 上
+    mountUi: (node, pkg, args) => {
+      mounts.push(args || {});
+      const wrap = document.createElement('span'); wrap.className = 'ui-sandbox';
+      wrap._ui = { push: (a) => { if (!canPush) return false; pushed.push(a); return true; } };
+      node.replaceWith(wrap);
+    },
+    onFull: (card) => fulls.push(card.dataset.slot),
+  });
+  board.pin('case|ui=case|full|case=A');
+  const sb = host.querySelector('.ui-sandbox');
+  board.pin('case|ui=case|full');
+  ok(mounts.length === 1 && host.querySelector('.ui-sandbox') === sb, '不带参数再打开: 不重建, 还是原来那个沙箱');
+  ok(fulls.join() === 'case,case', '再打开带 full 照样交给工作台(切到它的标签)');
+  board.pin('case|ui=case|case=B|tab=intake');
+  ok(mounts.length === 1 && pushed.length === 1 && pushed[0].case === 'B' && pushed[0].tab === 'intake', '带参数再打开: 推给包, 不重建');
+  canPush = false;
+  board.pin('case|ui=case|case=C');
+  ok(mounts.length === 2 && mounts[1].case === 'C', '包不收推送: 照旧重建, 参数当初始值');
+  board.pin('case|ui=other');
+  ok(mounts.length === 3, '同一个槽换了别的包: 重建');
+  canPush = true;
+  board.pin('case|ui=other|reload');
+  ok(mounts.length === 4 && !('reload' in mounts[3]), '带 reload(plugin_open reload=true): 开着也重建, reload 不当成初始值传给包(12-18)');
+  board.pin('case|ui=other|reload|case=D');
+  ok(mounts.length === 5 && mounts[4].case === 'D' && pushed.length === 1, 'reload 带参数: 重建并把参数当初始值, 不走推送');
+}
+
+console.log('\n[9] 删了的包: 板上和气泡里开着的面板一起停掉(12-24)');
+{
+  const host = document.createElement('div'); document.body.appendChild(host);
+  const killed = [];
+  const fakeSandbox = (node, pkg) => { const w = document.createElement('span'); w.className = 'ui-sandbox'; w.dataset.pkg = pkg.id; w._ui = { destroy: (why) => killed.push(`${pkg.id}:${why || ''}`) }; node.appendChild(w); };
+  const board = Board.create({ document, strings: () => ({}), host: () => host, uiPackage: (id) => ({ id }), mountUi: fakeSandbox });
+  board.pin('旧|ui=gone'); board.pin('新|ui=kept');
+  const chat = document.createElement('div'); document.body.appendChild(chat);
+  fakeSandbox(chat, { id: 'gone' }); fakeSandbox(chat, { id: 'kept' });
+  const known = (id) => id === 'kept';
+  board.prune(known);
+  Board.pruneInline(document, known, '已删');
+  ok(host.querySelectorAll('.board-card').length === 1 && host.querySelector('.board-card').dataset.pkg === 'kept', '板上只撤掉删了的那块');
+  ok(killed.length === 2 && killed[0] === 'gone:' && killed[1] === 'gone:已删', `两处沙箱都停了, 气泡里那个留一句话: ${killed.join(' / ')}`);
+}
+
 console.log(`\n✅ test-board: ${pass} pass / ${fail} fail`);
 process.exit(fail ? 1 : 0);

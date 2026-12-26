@@ -3,7 +3,7 @@
 const { cfg } = require('../host');
 const { hasCjkEscape } = require('../escape-guard');
 const { FORCE_SEDIMENT_TOOLS, MEMORY_WRITE_TOOLS, NON_BOUNDARY_TOOLS, sumInput, deliveredText, replyPlan, isFormattedSeg } = require('./util');
-const { classifyAccessError, classifySdkError, dropSubscriptionToken } = require('./env');
+const { classifyAccessError, classifySdkError, dropSubscriptionToken, REGION_SIG } = require('./env');
 const { OUTPUT_CHECKS } = require('./output-rules');
 const { outputVerdict } = require('../rule-registry');
 const { retryOrReleaseTurn } = require('./turn-release');
@@ -11,6 +11,21 @@ const turnMute = require('./turn-mute');
 const toolLog = require('./tool-log');
 const { onSubagentMsg } = require('./subagent-feed');
 const bgJobs = require('./bg-jobs');
+const settingsConflict = require('../claude-settings-conflict');
+
+// 订阅模式下 oauth_expired 的两种病根同一句报错分不开("Not logged in"): 查一眼本机 Claude Code
+// 设置文件里有没有盖过订阅登录的 key/协议开关(claude-settings-conflict.js)。查出来就改判
+// settings_override(不丢长效 token、不给"重新登录"那个修不好这类的出口, 带冲突清单给界面指路);
+// 查不出来照旧当真的凭证过期。stderr 那句 CLI 自己报的"...takes precedence over your claude.ai
+// login"单独命中也算数 —— 没扫到冲突文件不等于没有冲突(例如冲突来自我们没列全的键)。
+function reclassifySettingsOverride(access, agent, text) {
+  if (!access || access.kind !== 'oauth_expired' || access.mode !== 'subscription') return;
+  const conflicts = settingsConflict.detect(agent.homeDir);
+  if (conflicts.length || settingsConflict.OVERRIDE_SIGNAL.test(String(text || ''))) {
+    access.kind = 'settings_override';
+    access.conflicts = conflicts;
+  }
+}
 
 class ConsumeMixin {
   // 消费循环: 路由消息到全局回调。一个 result = 一段回复 settle(软插话下, 一段可吸收多条用户消息)。
@@ -162,16 +177,16 @@ class ConsumeMixin {
             if (b.type === 'text' && b.text) { outChars += b.text.length; if (!this._deltaText || msg.error) { this._cur += b.text; this._emit('onText', b.text); } }
             // 每个工具调用抛成一条持久条目(而非挤成一条转瞬 activity), 渲染层排进消息流、不清除
             else if (b.type === 'tool_use') {
-              // 段落边界: 到这里为止说的话是过程, 交出去的回复从下一段算起(deliveredText); 记账类和 plugin_open 不算边界(NON_BOUNDARY_TOOLS)
+              // Paragraph boundary: everything said up to here is process talk, and the handed-out reply starts counting from the next segment (deliveredText); bookkeeping tools and plugin_open don't count as a boundary (NON_BOUNDARY_TOOLS)
               const boundary = !NON_BOUNDARY_TOOLS.test(b.name || '');
-              // 刚结束的这段带格式(表格/列表/图/控件)就是结果: 记进 _keptSegs 照交, keep 告诉屏幕别退灰(util.js isFormattedSeg)
+              // The segment that just ended, if formatted (table/list/diagram/control), is itself a result: record it in _keptSegs to hand out, and keep tells the screen not to grey it (util.js isFormattedSeg)
               let keep = false;
               if (boundary && this._cur.length > (this._segStart || 0)) {
                 keep = isFormattedSeg(this._cur.slice(this._segStart || 0));
                 if (keep) (this._keptSegs ||= []).push([this._segStart || 0, this._cur.length]);
                 this._prevSegStart = this._segStart || 0; this._segStart = this._cur.length;
               }
-              else if (!boundary && this._cur && !/\n\s*$/.test(this._cur)) this._cur += '\n\n';   // 不切段, 但前后两段话分开, 别粘成「{{btn:晚安}}两步都…」
+              else if (!boundary && this._cur && !/\n\s*$/.test(this._cur)) this._cur += '\n\n';   // don't cut a new segment, but still separate the two stretches of text so they don't run together like "{{btn:good night}}both steps…"
               argChars += JSON.stringify(b.input || {}).length;
               // 入参空不空只有这条组装后的消息说了算。SDK 的 assistant 消息可能先于 content_block_stop 到达,
               // 那时分片还没收全, 落盘会存下一截假的半成品 —— 所以没 stop 就只打标记, 交给 stop 那边落。
@@ -182,7 +197,7 @@ class ConsumeMixin {
                 else { frag.emptyInput = true; if (frag.stopped) this._dumpLostArgs(frag, frag.raw ? 'assembled_but_dropped' : 'no_fragments'); }
               }
               toolLog.start(this.name, b);
-              this._emit('onTool', { desc: this._describeTool(b), name: b.name, boundary, keep });   // boundary=false: 屏上前一段别退成过程行
+              this._emit('onTool', { desc: this._describeTool(b), name: b.name, boundary, keep });   // boundary=false: on screen, don't fade the previous segment back into process text
               // 🔴 存在实例上而不是走事件: 沉淀轮是自言自语, `onTool` 在 UI_EVENTS 里被静音掐掉,
               // 退出遮罩靠事件永远收不到"它正在干什么"。这里记的是状态, 静音管不着。
               // 写了几条记忆**不在这里另记** —— 下面已有 `_turnMemoryWrites`, 再加一个必然漂。
@@ -298,7 +313,7 @@ class ConsumeMixin {
           }
           this._emit('onUsage', this.usage());
           const finalText = deliveredText(this._cur, this._segStart, this._prevSegStart, this._keptSegs);
-          // 前一段算不算回复(短收尾/只有控件), 屏幕收尾照这个把它的灰去掉 —— 跟 deliveredText 同一判据(util.js replyPlan)
+          // Whether the previous segment counts as part of the reply (a short sign-off / nothing but a control) — the screen un-greys it based on this, the same judgment as deliveredText (util.js replyPlan)
           const withPrev = replyPlan(this._cur, this._segStart, this._prevSegStart).withPrev;
           this._segStart = 0; this._prevSegStart = 0; this._keptSegs = [];
           // 🔴 这段文本是模型逐字产出的, 还是 CLI 整块塞进来的 —— 判认证失效只认后者。
@@ -313,6 +328,14 @@ class ConsumeMixin {
           // 「Channel Access Token」, 命中 /access token/i 就被当成 401 挂起, 每轮必挂。
           const streamed = !!this._turnStreamed;
           this._cur = ''; this._deltaText = ''; this._turnStreamed = false; this._busy = false;
+          // 同步结算(含错误/重试早退)后再切, 不在消费循环里 await 拆流。
+          if (this._pendingModel) queueMicrotask(() => {
+            const pending = this._pendingModel;
+            if (!pending || this._busy) return;
+            this._pendingModel = null;
+            this.setModel(pending.model).then((r) => console.log(`[model-switch] ${this.name} → ${pending.model} ${r.via || r.reason || r.applied}`))
+              .catch((e) => console.error('[model-switch]', e.message));
+          });
           // 接入类故障(凭证/额度/权限): 报错正文会被 CLI 当成正常回复塞进 assistant 消息体
           // (result 仍报 subtype:"success"), 不截住就会把一坨英文报错当 AI 回复推给用户。
           // 走 empty-turn 那条通道: 【不】emit onResult, 这一轮对用户是折叠的。
@@ -333,6 +356,8 @@ class ConsumeMixin {
             ? classifySdkError(fault.sdkErr, this.accessMode, fault.status)
             : (cliFault ? classifyAccessError(finalText, this.accessMode) : null);
           this._lastApiFault = null;
+          reclassifySettingsOverride(access, this, finalText);
+          if (access && REGION_SIG.test(String(finalText || ''))) { access.kind = 'region'; access.retryable = false; }   // SDK 给的是 403 → 权限类, 原话才看得出是地区被拒
           // 超长且引擎截不动: 照 Claude Code 的 reactive compaction —— 沉淀后清空, 再把那条消息重发一次; 只试一次
           if (!access && fault && fault.seq === this._turnSeq && fault.rejected === 'prompt' && fault.final && !this._rejectRetried && this._lastSubmitPayload) {
             this._rejectRetried = true;
@@ -373,7 +398,7 @@ class ConsumeMixin {
             // 表现为"点多少次重新登录都没用", 且界面上看不出原因。丢掉它就回落到 keychain。
             if (access.kind === 'oauth_expired') dropSubscriptionToken(this.name);
             console.error(`[access/${access.kind}] ${this.name} 判定为真故障(mode=${access.mode}) → 挂起 · 原文=${JSON.stringify(raw)}`);
-            this._emit('onAuthExpired', { name: this.name, kind: access.kind, mode: access.mode, raw });
+            this._emit('onAuthExpired', { name: this.name, kind: access.kind, mode: access.mode, raw, conflicts: access.conflicts || null });
             this._flushAskPending();   // 别让 askOnce 的发起方(出生教育/清空前沉淀)永久卡住
             continue;
           }
@@ -391,6 +416,8 @@ class ConsumeMixin {
           //    (2026-10-09 在系统提醒轮里登记两次都没执行)。onTurnEnd 一轮必发。
           let compactReason = null;
           if (this.compactRequested && !interrupted) { compactReason = this.compactRequested; this.compactRequested = null; }
+          let mcpLoad = null;
+          if (this.mcpLoadRequested && !interrupted) { mcpLoad = this.mcpLoadRequested; this.mcpLoadRequested = null; }
           this._logUtterance('assistant', finalText, 'reply');
           this._evalMemoryNudge();   // 本回合有沉淀特征却零 memory_* → 挂一条提醒, 下条真人消息带出去
           this._emit('onResult', { finalText, interrupted, withPrev });
@@ -405,18 +432,7 @@ class ConsumeMixin {
           // held: 刚结束的是唤醒轮, 后面还有原话在等它(compact.js _awaitWake) —— 宿主别据此放开 busy,
           //       不然店主看见转圈停了、没回话, 回话过一会儿才冒出来(2026-10-13 dev 实撞)。
           const held = !!this._waking && this._wakeWaiters > 0;
-          this._emit('onTurnEnd', { interrupted, muted: _wasMuted, compactReason, held });
-          // 说话期间降下来的换模型指令, 到这儿才兑现 —— 本轮已经收尾, 切进去的是下一轮。
-          // 脱出本消费循环再切: setModel 里要 await SDK 并 submit 一条告知, 同步调会与本循环互等。
-          if (this._pendingModel) {
-            const { model: pend } = this._pendingModel;
-            this._pendingModel = null;
-            setTimeout(() => {
-              this.setModel(pend)
-                .then((r) => console.log(`[model-switch] ${this.name} 回合结束兑现 → ${pend || '(默认)'} · applied=${r.applied}${r.applied ? '' : ' reason=' + r.reason}`))
-                .catch((e) => console.error('[model-switch]', e && e.message));
-            }, 0);
-          }
+          this._emit('onTurnEnd', { interrupted, muted: _wasMuted, compactReason, mcpLoad, held });
         }
       }
     } catch (e) {
@@ -424,6 +440,7 @@ class ConsumeMixin {
       // 这里是真 error 对象, 天然就是故障, 不需要结构信号再判一次, 直接分类。
       // 抖动重试与上面同一条路: 不在这儿另开一套, 否则两个出口的行为迟早会漂。
       const thrown = classifyAccessError(e && e.message, this.accessMode);
+      reclassifySettingsOverride(thrown, this, e && e.message);
       if (thrown) {
         if (thrown.retryable && !this._authRetried) {
           this._authRetried = true;
@@ -438,7 +455,7 @@ class ConsumeMixin {
           // 与上面那个出口同一条理由: 长效 token 不好使了就丢掉, 否则重登永远救不回来
           if (thrown.kind === 'oauth_expired') dropSubscriptionToken(this.name);
           console.error(`[access/${thrown.kind}] ${this.name} 判定为真故障(消费循环抛出, mode=${thrown.mode}) → 挂起`);
-          this._emit('onAuthExpired', { name: this.name, kind: thrown.kind, mode: thrown.mode, raw: String(e && e.message || '').slice(0, 200) });
+          this._emit('onAuthExpired', { name: this.name, kind: thrown.kind, mode: thrown.mode, raw: String(e && e.message || '').slice(0, 200), conflicts: thrown.conflicts || null });
         }
       } else { died = true; throw e; }
     } finally {
@@ -462,5 +479,8 @@ class ConsumeMixin {
   }
 }
 
+// 挂成静态属性(不进原型链), 只为了给 reclassifySettingsOverride 开一条不用起 Butler/SDK 就能单测
+// 的路 —— 它本来就是纯函数(不碰 this 以外的任何全局态), 测试拿一个 { homeDir } 假对象喂它即可。
+ConsumeMixin.reclassifySettingsOverride = reclassifySettingsOverride;
 module.exports = ConsumeMixin;
 

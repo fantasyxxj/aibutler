@@ -9,19 +9,19 @@
 export interface Hit { title: string; url: string; snippet: string }
 export interface EngineConf { type: string; key?: string; url?: string }
 type Search = (q: string, conf: EngineConf, signal: AbortSignal, util: Util) => Promise<Hit[]>;
-interface Util { ua: string; text: (html: string) => string; decode: (s: string) => string }
+interface Util { ua: string; text: (html: string) => string; decode: (s: string) => string; fetch?: typeof fetch }
 
 export const ENGINE_TIMEOUT_MS = 8_000;
 
 async function brave(q: string, c: EngineConf, signal: AbortSignal, u: Util): Promise<Hit[]> {
-  const r = await fetch(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}&count=10`, { headers: { Accept: 'application/json', 'X-Subscription-Token': c.key || '' }, signal });
+  const r = await (u.fetch || fetch)(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}&count=10`, { headers: { Accept: 'application/json', 'X-Subscription-Token': c.key || '' }, signal });
   if (!r.ok) throw new Error(`Brave HTTP ${r.status}`);
   const j: any = await r.json();
   return (j.web?.results || []).map((x: any) => ({ title: x.title, url: x.url, snippet: u.text(x.description || '') }));
 }
 
-async function tavily(q: string, c: EngineConf, signal: AbortSignal): Promise<Hit[]> {
-  const r = await fetch('https://api.tavily.com/search', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.key || ''}` }, body: JSON.stringify({ query: q, max_results: 10 }), signal });
+async function tavily(q: string, c: EngineConf, signal: AbortSignal, u: Util): Promise<Hit[]> {
+  const r = await (u.fetch || fetch)('https://api.tavily.com/search', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.key || ''}` }, body: JSON.stringify({ query: q, max_results: 10 }), signal });
   if (!r.ok) throw new Error(`Tavily HTTP ${r.status}`);
   const j: any = await r.json();
   return (j.results || []).map((x: any) => ({ title: x.title, url: x.url, snippet: x.content || '' }));
@@ -31,7 +31,7 @@ async function tavily(q: string, c: EngineConf, signal: AbortSignal): Promise<Hi
 async function searxng(q: string, c: EngineConf, signal: AbortSignal, u: Util): Promise<Hit[]> {
   const base = String(c.url || '').replace(/\/+$/, '');
   if (!/^https?:\/\//.test(base)) throw new Error('SearXNG address is not set');
-  const r = await fetch(`${base}/search?q=${encodeURIComponent(q)}&format=json`, { headers: { Accept: 'application/json', 'User-Agent': u.ua }, signal });
+  const r = await (u.fetch || fetch)(`${base}/search?q=${encodeURIComponent(q)}&format=json`, { headers: { Accept: 'application/json', 'User-Agent': u.ua }, signal });
   if (!r.ok) throw new Error(`SearXNG HTTP ${r.status}${r.status === 403 ? ' (enable the json format on the instance)' : ''}`);
   const j: any = await r.json();
   return (j.results || []).slice(0, 10).map((x: any) => ({ title: x.title || '', url: x.url, snippet: u.text(x.content || '') }));

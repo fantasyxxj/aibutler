@@ -5,7 +5,7 @@
 // 验的是几条设计承诺, 不是"方法能调通":
 //   · hotness 改公式后【存量 pinned 分数一分不动】—— 否则 #17 的 after 对比会被公式改动污染
 //   · keywords 真的补上了数字主键抹掉的检索信号(与 slug 同档 3 分)
-//   · supersedes 边在召回时有执行力(强制带出推翻者的命题), 不再是没人看的字段
+//   · supersedes 边在召回时有执行力(1.3 起普通召回换成推翻者; 查重时带出推翻者的命题), 不再是没人看的字段
 //   · 检索结果带 claim —— 不带命题的返回值等于一串数字编号
 
 const fs = require('fs');
@@ -118,7 +118,8 @@ t('slug 命中与标题命中同档(都在 3 分层)', () => {
 });
 
 // ── supersedes 的执行力 ──────────────────────────────────────
-t('🔴 召回被推翻的记忆时, 强制带出推翻者的命题', () => {
+// 1.3 起普通召回不给被推翻的: 撞上它的词交出推翻者; 查重(superseded:true)照样看得见它并带出推翻者的命题
+t('🔴 召回撞上被推翻的记忆时, 交出的是推翻者', () => {
   const idOld = g.upsert({ slug: 'feedback_relay_via_butler', title: '跨人格要走管家中转',
     type: 'feedback', claim: '命题: 找别的人格要先经过管家中转, 不直接联系', keywords: '中转 人格' }).id;
   const idNew = g.upsert({ slug: 'feedback_contact_direct', title: '跨人格一律直连',
@@ -126,20 +127,20 @@ t('🔴 召回被推翻的记忆时, 强制带出推翻者的命题', () => {
   g.supersede({ winner: idNew, loser: idOld, actor: '码上飞' });
 
   const hits = g.query('中转', { k: 5, semantic: false });
-  const old = hits.find((h) => h.id === idOld);
-  assert(old, '被推翻的记忆应仍能召回(追问当时为什么那么定时要用)');
-  eq(old.status, 'superseded', '状态');
-  assert(old.overturned_by.length === 1, '没带出推翻者');
-  assert(old.overturned_by[0].claim.includes('直接联系'), `推翻者的命题应直接可读, 实得: ${JSON.stringify(old.overturned_by[0])}`);
-  return `召回时附带: ${old.overturned_by[0].slug}`;
+  assert(!hits.some((h) => h.id === idOld), '普通召回不该再给被推翻的');
+  assert(hits.some((h) => h.id === idNew), '撞上旧说法的词应交出推翻者');
+  const kept = g.query('中转', { k: 5, semantic: false, minTier: 'low', superseded: true }).find((h) => h.id === idOld);
+  assert(kept && kept.status === 'superseded' && kept.overturned_by.length === 1, 'superseded:true 时原样给, 带推翻者');
+  assert(kept.overturned_by[0].claim.includes('直接联系'), `推翻者的命题应直接可读, 实得: ${JSON.stringify(kept.overturned_by[0])}`);
+  return `交出: ${hits.find((h) => h.id === idNew).slug}`;
 });
 
-t('被推翻的记忆被降权但不被过滤(仍可召回)', () => {
+t('被推翻的记忆不出现在普通召回里', () => {
   const hits = g.query('人格', { k: 5, semantic: false });
   const oldIdx = hits.findIndex((h) => h.status === 'superseded');
   const newIdx = hits.findIndex((h) => h.slug === 'feedback_contact_direct');
-  assert(oldIdx > newIdx, `新结论应排在老结论前面 (老=${oldIdx} 新=${newIdx})`);
-  return `新 #${newIdx + 1} 老 #${oldIdx + 1}`;
+  assert(oldIdx === -1 && newIdx >= 0, `老的不该出现, 新的要在 (老=${oldIdx} 新=${newIdx})`);
+  return `新 #${newIdx + 1}`;
 });
 
 // ── pinned 配额 ──────────────────────────────────────────────

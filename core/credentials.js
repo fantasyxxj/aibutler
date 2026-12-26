@@ -141,6 +141,7 @@ function briefErr(raw) {
 
 // 挑一个**真能用**的模型来探: 网关清单第一条未必是 Anthropic 协议的东西(gptproto 第一条是
 // chatgpt-4o-latest, 打 /v1/messages 直接 500), 拿它去探等于用一个坏模型冤枉一把好 key。
+const PROBE_FALLBACK_MODEL = 'claude-haiku-4-5';
 function pickProbeModel(rows) {
   const ids = rows.map((r) => (r && (r.id || r.name)) || '').filter(Boolean);
   return ids.find((s) => /haiku/i.test(s)) || ids.find((s) => /claude/i.test(s)) || ids[0] || '';
@@ -165,10 +166,13 @@ async function probeMessages(base, key, model, nModels) {
     });
     if (res.ok) return { ok: true, sent: true, detail: `${nModels} 个模型 · ${model} 真发通过` };
     const body = briefErr(await res.text().catch(() => ''));
-    if (res.status === 401 || res.status === 403) return { ok: false, detail: `key 被拒: ${res.status} ${body}` };
+    if (res.status === 403 && require('./model-tier').REGION_RE.test(body)) return { ok: false, reason: 'region', status: 403, detail: `${res.status} ${body}` };
+    if (res.status === 401 || res.status === 403) return { ok: false, reason: 'auth', detail: `key 被拒: ${res.status} ${body}` };
     return { ok: true, status: res.status, detail: `key 没被拒(${res.status}), 但 ${model} 发不出来: ${body}` };
   } catch (e) {
-    return { ok: true, detail: e.name === 'AbortError' ? `${model} 25s 没返回 —— 慢, 但不是 key 的问题` : `探测出错: ${String(e.message || e)}` };
+    // 连不上(DNS · 拒连 · TLS)不能报绿: 什么都没验到, 而且多半是代理问题, 界面要说清(personal/call-errors.js)
+    return e.name === 'AbortError' ? { ok: true, detail: `${model} 25s 没返回 —— 慢, 但不是 key 的问题` }
+      : { ok: false, reason: 'network', detail: `探测出错: ${String(e.message || e)}` };
   } finally { clearTimeout(timer); }
 }
 
@@ -177,7 +181,9 @@ async function probeMessages(base, key, model, nModels) {
 // 这个地址, 点一次测试直接 404), 有的要 /v1。试连这一跳的 URL 是我们自己拼的, 那就两种都试,
 // 不拿我们的拼法去断定人家的端点该长什么样。
 // (真发那一条不在此列: 它必须跟 SDK 走同一个地址, 而 SDK 拼的就是 `<base>/v1/messages`。)
+// 两种都是连不上(抛错, 不是回了非 2xx) → 数组上挂 netError, test() 据此报「连不上」而不是「端点不给清单」
 async function listModels(base, key) {
+  let netError = '', answered = false, refused = false;   // refused: 清单那一跳回了 401/403
   for (const p of ['/v1/models?limit=1000', '/models?limit=1000']) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 15000);
@@ -186,14 +192,19 @@ async function listModels(base, key) {
         method: 'GET', signal: ctl.signal,
         headers: { 'x-api-key': key, authorization: `Bearer ${key}`, 'anthropic-version': '2023-06-01' },
       });
+      answered = true;
+      if (res.status === 401 || res.status === 403) refused = true;
       if (!res.ok) continue;
       const j = await res.json().catch(() => ({}));
       const rows = Array.isArray(j.data) ? j.data : (Array.isArray(j) ? j : []);
       if (rows.length) return rows;
-    } catch (_) { /* 这一种形状不通就试下一种 */ }
+    } catch (e) { netError = String((e && e.message) || e); /* 这一种形状不通就试下一种 */ }
     finally { clearTimeout(timer); }
   }
-  return [];
+  const none = [];
+  if (!answered && netError) none.netError = netError;
+  if (refused) none.refused = true;
+  return none;
 }
 
 // 先拉 models 拿一个模型名, 再拿它去 probeMessages 真验。
@@ -211,37 +222,46 @@ async function test({ settings, secrets }, patch = {}) {
   const protocol = patch.protocol !== undefined ? String(patch.protocol || '') : ((saved && saved.protocol) || '');
   const vendor = (patch.vendor !== undefined ? patch.vendor : (saved && saved.vendor))
     || (modelTier.vendorFor(table, { base_url: base, key, protocol }) || {}).id;
-  if (vendor && vendor !== 'anthropic') {
-    // 出厂表里标了 manual 的厂家(豆包: 模型要用户逐个开通, 拿哪个真发都可能撞上没开通的):
-    // 清单那一跳就验 key —— 对的 key 回清单, 错的回 401/403, 不选模型也不真发
-    const v = table.vendors.find((x) => x.id === vendor);
-    if (v && v.manual) {
-      const l = await modelTier.listIds({ protocol: v.protocol, vendor: v, base_url: base || v.base_url, key }).catch(() => ({ ok: false, status: 0 }));
-      return l.ok ? { ok: true, detail: `key 有效, 列出 ${l.ids.length} 个模型` }
-        : { ok: false, reason: l.status === 401 || l.status === 403 ? 'auth' : 'list_failed' };
+  // 失败时带上打的是哪台主机, 界面那句「连不上 xxx」要用
+  const host = String(base || (table.vendors.find((x) => x.id === vendor) || {}).base_url || 'https://api.anthropic.com')
+    .replace(/^https?:\/\//, '').replace(/[/?#].*$/, '');
+  const r = await (async () => {
+    if (vendor && vendor !== 'anthropic') {
+      // 出厂表里标了 manual 的厂家(豆包: 模型要用户逐个开通, 拿哪个真发都可能撞上没开通的):
+      // 清单那一跳就验 key —— 对的 key 回清单, 错的回 401/403, 不选模型也不真发
+      const v = table.vendors.find((x) => x.id === vendor);
+      if (v && v.manual) {
+        const l = await modelTier.listIdsSafe({ protocol: v.protocol, vendor: v, base_url: base || v.base_url, key });
+        return l.ok ? { ok: true, detail: `key 有效, 列出 ${l.ids.length} 个模型` }
+          : { ok: false, reason: modelTier.listReason(l), status: l.status, detail: l.detail };
+      }
+      const r = await modelTier.pickForTier({ table, access: { base_url: base, key, vendor, protocol }, tier: table.defaultTier || 'daily' });
+      // 整档试不通时, 原因取第一个候选的(多半全是同一个原因: key 没额度 / 没开通)
+      const first = r.reason === 'tier_unusable' && r.tried[0];
+      return r.ok ? { ok: true, model: r.model, tier: r.tier }
+        : { ok: false, reason: first ? first.reason : r.reason, status: first ? first.status : r.status, detail: first ? first.detail : r.detail };
     }
-    const r = await modelTier.pickForTier({ table, access: { base_url: base, key, vendor, protocol }, tier: table.defaultTier || 'daily' });
-    // 整档试不通时, 原因取第一个候选的(多半全是同一个原因: key 没额度 / 没开通)
-    return r.ok ? { ok: true, model: r.model, tier: r.tier }
-      : { ok: false, reason: r.reason === 'tier_unusable' && r.tried[0] ? r.tried[0].reason : r.reason };
-  }
-  base = (base || 'https://api.anthropic.com').replace(/\/+$/, '');
-  const rows = await listModels(base, key);
-  const model = pickProbeModel(rows);
-  // 🔴 两种形状都拿不到清单也**不判红**: 这一跳本来就证明不了 key(opencode / gptproto 实测
-  //    拿现编的 `sk-fake-nonsense-123` 照样返 200 + 完整清单), 既然证明不了成功, 就更不配
-  //    拿来证明失败。端点有没有 models 是各家自己的事, 跟这把 key 有没有效无关。
-  const a = model ? await probeMessages(base, key, model, rows.length) : { ok: true, detail: '这个端点不给模型清单 —— 自动验不了, 发条消息看看通不通' };
-  if (a.sent) return { ...a, protocol: 'anthropic' };
-  // 没定协议、且 Anthropic 那个口压根不存在(404/405): 再按 OpenAI 兼容试(地址不带 /v1 的顺带试加上), 通了把协议和地址带回去存。
-  // 拉不到清单 / 超时 / 5xx 不算 —— 可能只是这一下慢, 不能因此把一个 Anthropic 网关改成别的协议
-  if (protocol || !a.ok || !model || ![404, 405].includes(a.status)) return a;
-  for (const b of /\/v1$/.test(base) ? [base] : [base, `${base}/v1`]) {
-    const c = await modelTier.pickForTier({ table, access: { base_url: b, key, protocol: 'compat' }, tier: table.defaultTier || 'daily' }).catch(() => ({ ok: false }));
-    console.log(`[cred] Anthropic 口 ${a.status} · 探 OpenAI 兼容 ${b} → ${c.ok ? c.model : c.reason} (试 ${(c.tried || []).map((x) => `${x.id}:${x.ok ? 'ok' : `${x.status} ${x.detail || x.reason}`}`).join(' | ') || '无'})`);
-    if (c.ok) return { ok: true, model: c.model, protocol: 'compat', base_url: b };
-  }
-  return a;
+    base = (base || 'https://api.anthropic.com').replace(/\/+$/, '');
+    const rows = await listModels(base, key);
+    if (rows.netError) return { ok: false, reason: 'network', detail: rows.netError };
+    // 清单被 401/403 拒了: 拿官方型号真发一条再判 —— 光凭清单被拒不判红(有的网关清单另要权限), 也不能因此报绿
+  const model = pickProbeModel(rows) || (rows.refused ? PROBE_FALLBACK_MODEL : '');
+    // 🔴 两种形状都拿不到清单也**不判红**: 这一跳本来就证明不了 key(opencode / gptproto 实测
+    //    拿现编的 `sk-fake-nonsense-123` 照样返 200 + 完整清单), 既然证明不了成功, 就更不配
+    //    拿来证明失败。端点有没有 models 是各家自己的事, 跟这把 key 有没有效无关。
+    const a = model ? await probeMessages(base, key, model, rows.length) : { ok: true, detail: '这个端点不给模型清单 —— 自动验不了, 发条消息看看通不通' };
+    if (a.sent) return { ...a, protocol: 'anthropic' };
+    // 没定协议、且 Anthropic 那个口压根不存在(404/405): 再按 OpenAI 兼容试(地址不带 /v1 的顺带试加上), 通了把协议和地址带回去存。
+    // 拉不到清单 / 超时 / 5xx 不算 —— 可能只是这一下慢, 不能因此把一个 Anthropic 网关改成别的协议
+    if (protocol || !a.ok || !model || ![404, 405].includes(a.status)) return a;
+    for (const b of /\/v1$/.test(base) ? [base] : [base, `${base}/v1`]) {
+      const c = await modelTier.pickForTier({ table, access: { base_url: b, key, protocol: 'compat' }, tier: table.defaultTier || 'daily' }).catch(() => ({ ok: false }));
+      console.log(`[cred] Anthropic 口 ${a.status} · 探 OpenAI 兼容 ${b} → ${c.ok ? c.model : c.reason} (试 ${(c.tried || []).map((x) => `${x.id}:${x.ok ? 'ok' : `${x.status} ${x.detail || x.reason}`}`).join(' | ') || '无'})`);
+      if (c.ok) return { ok: true, model: c.model, protocol: 'compat', base_url: b };
+    }
+    return a;
+  })();
+  return r.ok ? r : { ...r, host };
 }
 
 // —— 跑一次 `claude setup-token`, 把结果自己收好 ——
@@ -343,13 +363,8 @@ function pickSetupToken(out) {
   return tok;
 }
 
-// 借系统 script 命令套一个伪终端。mac/BSD: script -q <file> <cmd...> · Linux: script -qec "<cmd>" <file>
-function ptyWrap(bin, args) {
-  const q = (x) => `'${String(x).replace(/'/g, `'\\''`)}'`;
-  if (process.platform === 'darwin') return ['script', ['-q', '/dev/null', bin, ...args]];
-  if (process.platform === 'linux') return ['script', ['-qec', [bin, ...args].map(q).join(' '), '/dev/null']];
-  return [bin, args];   // Windows 没有 script: 原样跑, 由调用方从失败里看出来
-}
+// 伪终端怎么套(mac/Linux 借 script; Windows 弹真窗口手贴)见 setup-token-tty.js
+const { ptyWrap, spawnTty, openSetupTokenWindow } = require('./setup-token-tty');
 
 // 拿 token 真打一次最小请求。这条完全绕开 keychain, 所以它只证明这张 token 本身好不好使。
 async function probeToken(tok) {
@@ -370,54 +385,70 @@ async function probeToken(tok) {
   } finally { clearTimeout(timer); }
 }
 
+// 🔴 存之前真打一次 API。坏 token(比如折行只捞到半截)长得跟真的一模一样, 存进去之后
+// 所有人格会集体 401, 而那时候没人知道是这张 token 的错。验一次就把这种事挡在门外。
+// 自动拿到的和用户手贴的都走这一道。
+async function checkAndSaveSubToken({ secrets }, tok) {
+  const live = await probeToken(tok);
+  if (!live.ok) {
+    console.error(`[auth/setup-token] token 验不过(${live.detail}) → 不存, 现有登录照旧`);
+    return { ok: false, error: `token 用不了: ${live.detail}` };
+  }
+  const r = saveSubToken({ secrets }, tok);
+  if (!r || r.ok === false) return { ok: false, error: `存盘失败: ${(r && r.error) || '钥匙串不可用'}` };
+  const hint = `${tok.slice(0, 12)}…${tok.slice(-4)}`;
+  console.log(`[auth/setup-token] ✅ 已存好 (${hint}, 共 ${tok.length} 字符) — 重起人格后生效`);
+  return { ok: true, hint };
+}
+
+// 用户从命令行窗口里复制来的 token。复制时常带上折行和前后空白, 拼回一行再验。
+async function pasteSubToken({ secrets }, text) {
+  const tok = String(text || '').replace(/\s+/g, '');
+  if (!/^sk-ant-[A-Za-z0-9_\-]{20,}$/.test(tok)) return { ok: false, error: '不像 token(应以 sk-ant- 开头)' };
+  return checkAndSaveSubToken({ secrets }, tok);
+}
+
 let setupInFlight = null;   // 与重登同理: 一次就够, 绝不能几处同时弹浏览器
 function runSetupToken({ secrets, claudeBin }, timeoutMs = 600000) {
   if (setupInFlight) { console.log('[auth/setup-token] 已在进行中, 共享同一次'); return setupInFlight; }
+  // Windows 没有伪终端可借: 不自动跑, 直接弹真窗口, 界面露出粘贴框等用户贴回来(半自动, 作者 12-15 定)
+  if (process.platform === 'win32') {
+    const w = openSetupTokenWindow(claudeBin);
+    console.log(`[auth/setup-token] Windows: 开命令行窗口 ${w.ok ? 'ok' : w.error}, 等用户手贴`);
+    return Promise.resolve({ ok: false, manual: true, canOpenWindow: true, windowOpened: w.ok, error: w.error });
+  }
+  // 失败都带 manual: 界面据此露出「手贴」那一排
+  const manual = { manual: true, canOpenWindow: false };
   setupInFlight = new Promise((resolve) => {
-    const { spawn } = require('child_process');
     let child;
     try {
       // 🔴 必须给它一个【伪终端】, 不能用管道。2026-09-18 实测: stdio 走 pipe 时它输出 0 字节、
       // 浏览器根本不弹, 静静挂到超时为止 —— 看日志只会以为"用户没点"。
-      // Node 没有内置 pty, 借系统的 script 命令套一层(mac/BSD 与 Linux 的参数位置不同)。
-      const [bin, argv] = ptyWrap(claudeBin, ['setup-token']);
-      child = spawn(bin, argv, { stdio: ['ignore', 'pipe', 'pipe'] });
-      console.log(`[auth/setup-token] 开始 pid=${child.pid} via ${bin} — 浏览器会打开, 需要人点一下授权`);
+      child = spawnTty(claudeBin, ['setup-token']);
+      console.log(`[auth/setup-token] 开始 pid=${child.pid} via ${child.via} — 浏览器会打开, 需要人点一下授权`);
     } catch (e) {
       console.error(`[auth/setup-token] spawn 失败: ${e && e.message}`);
-      return resolve({ ok: false, error: String(e && e.message) });
+      return resolve({ ok: false, error: String(e && e.message), ...manual });
     }
     let buf = '';
-    const eat = (tag) => (d) => { buf += String(d); console.log(`[auth/setup-token][${tag}] ${stripAnsi(d).trim().slice(0, 300)}`); };
-    try { child.stdout.on('data', eat('out')); child.stderr.on('data', eat('err')); } catch (_) {}
+    child.onData((d) => { buf += String(d); console.log(`[auth/setup-token][out] ${stripAnsi(d).trim().slice(0, 300)}`); });
     let done = false;
     const finish = (v) => {
       if (done) return; done = true;
       try { clearTimeout(to); } catch (_) {}
-      try { child.kill(); } catch (_) {}
+      child.kill();
       console.log(`[auth/setup-token] 结束 ok=${v.ok} ${v.error || ''}`);
-      resolve(v);
+      resolve(v.ok ? v : { ...v, ...manual });
     };
-    child.on('error', (e) => finish({ ok: false, error: String(e && e.message) }));
-    child.on('exit', async (code) => {
+    child.onError((e) => finish({ ok: false, error: String(e && e.message) }));
+    child.onExit(async (code) => {
       const clean = stripAnsi(buf);          // 只给人看(日志/诊断)
       const tok = pickSetupToken(buf);       // 解析必须吃原始字节, 见 replayAnsi 的注释
       if (!tok) {
         console.error(`[auth/setup-token] 没在输出里认出 token (exit ${code})。完整输出如下, 照它改 pickSetupToken 的拼行规则:\n${clean.slice(0, 4000)}`);
         return finish({ ok: false, error: `没认出 token (CLI exit ${code})`, raw: clean.slice(0, 4000) });
       }
-      // 🔴 存之前真打一次 API。坏 token(比如折行只捞到半截)长得跟真的一模一样, 存进去之后
-      // 所有人格会集体 401, 而那时候没人知道是这张 token 的错。验一次就把这种事挡在门外。
-      const live = await probeToken(tok);
-      if (!live.ok) {
-        console.error(`[auth/setup-token] token 验不过(${live.detail}) → 不存, 现有登录照旧`);
-        return finish({ ok: false, error: `拿到的 token 用不了: ${live.detail}`, raw: clean.slice(0, 2000) });
-      }
-      const r = saveSubToken({ secrets }, tok);
-      if (!r || r.ok === false) return finish({ ok: false, error: `存盘失败: ${(r && r.error) || '钥匙串不可用'}` });
-      const hint = `${tok.slice(0, 12)}…${tok.slice(-4)}`;
-      console.log(`[auth/setup-token] ✅ 已存好 (${hint}, 共 ${tok.length} 字符) — 重起人格后生效`);
-      finish({ ok: true, hint });
+      finish(await checkAndSaveSubToken({ secrets }, tok));
     });
     const to = setTimeout(() => finish({ ok: false, error: '授权超时(10 分钟)' }), timeoutMs);
   }).finally(() => { setupInFlight = null; });
@@ -425,7 +456,8 @@ function runSetupToken({ secrets, claudeBin }, timeoutMs = 600000) {
 }
 
 // 宿主把活口子递进来(subLoggedIn 是会变的, 所以要 getter 不要值)。
-function register({ ipcMain, settings, secrets, defaultName, subLoggedIn, claudeBin, openApiPersonas }) {
+// explain(r): 宿主给的「失败了给人看哪句」(个人版 personal/call-errors.js, 带代理状态), 挂在测试结果的 why 上
+function register({ ipcMain, settings, secrets, defaultName, subLoggedIn, claudeBin, openApiPersonas, explain }) {
   // 🔴 迁移在这儿无条件跑一次, 不挂在 hasAnyKey 上: 那条只在"没登录订阅"的分支里被调,
   //    而订阅已登录的机器在 main.js ensureClaudeAuth 开头就 return 了 —— 老 key 于是一直没搬家,
   //    要等用户碰巧点开设置页才补跑。register 是开机路径上必经的一步, 与登录状态无关。
@@ -451,11 +483,16 @@ function register({ ipcMain, settings, secrets, defaultName, subLoggedIn, claude
     settings.write({ defaultCredentialId: id || '' });
     return { ok: true };
   });
-  ipcMain.handle('test-credential', async (_e, patch) => test({ settings, secrets }, patch));
+  ipcMain.handle('test-credential', async (_e, patch) => {
+    const r = await test({ settings, secrets }, patch);
+    return !r.ok && explain ? { ...r, why: explain(r, patch) } : r;
+  });
   ipcMain.handle('sub-token-state', async () => subTokenState({ secrets }));
   ipcMain.handle('save-sub-token', async (_e, { token } = {}) => saveSubToken({ secrets }, token));
   ipcMain.handle('run-setup-token', async () => runSetupToken({ secrets, claudeBin }));
+  ipcMain.handle('paste-sub-token', async (_e, { text } = {}) => pasteSubToken({ secrets }, text));
+  ipcMain.handle('open-setup-token-window', async () => openSetupTokenWindow(claudeBin));
 }
 
 module.exports = { register, migrate, hasAnyKey, list, save, remove, test, normalizeBaseUrl, API_KEY_SECRET, credSecret,
-                   subTokenState, saveSubToken, runSetupToken, pickSetupToken, ptyWrap, probeToken, SUBSCRIPTION_TOKEN_KEY };
+                   subTokenState, saveSubToken, runSetupToken, pasteSubToken, pickSetupToken, ptyWrap, probeToken, SUBSCRIPTION_TOKEN_KEY };

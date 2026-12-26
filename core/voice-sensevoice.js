@@ -72,11 +72,13 @@ function recognizer(modelDir, lang) {
 // recorder.js 交来的是 16kHz 单声道 16-bit WAV; 找 data 块转 Float32, 采样率照头里写的报给识别器。
 function parseWav(bytes) {
   const b = Buffer.from(bytes);
-  const sampleRate = b.readUInt32LE(24);
+  let sampleRate = b.readUInt32LE(24);
   let off = 12;
   while (off + 8 <= b.length) {
     const id = b.toString('ascii', off, off + 4);
     const size = b.readUInt32LE(off + 4);
+    // 采样率按 fmt 块认: mac `say -o` 这类文件在 fmt 前插了 JUNK 块, 固定偏移 24 会读成 0
+    if (id === 'fmt ') sampleRate = b.readUInt32LE(off + 12);
     if (id === 'data') {
       const end = Math.min(b.length, off + 8 + size);
       const n = Math.floor((end - off - 8) / 2);

@@ -19,6 +19,8 @@ export interface ToolContext {
   cwd?: string;
   signal: AbortSignal;
   env: Record<string, string | undefined>;
+  // 宿主给的 fetch(人格设了不用代理时是直连那套); 没给就用全局 fetch。联网工具一律用它
+  fetch?: typeof fetch;
   // 让工具借当前会话的模型做一次无工具的补全(WebFetch 读长页面用)
   complete?: (system: string, user: string) => Promise<string>;
   // 起一个子代理把 prompt 做完, 拿回它的最终答复(Agent / Workflow 工具用)
@@ -87,12 +89,15 @@ export class ToolRegistry {
     this.deferralOn = !!wantBuiltins && wantBuiltins.includes(TOOL_SEARCH) && !denied.has(TOOL_SEARCH);
 
     const prepared = builtins.map((b) => (b.prepare ? b.prepare(opts) : b)).filter(Boolean) as BuiltinTool[];
+    // 宿主点名改按需加载的内置工具(butler 的 main/builtin_deferred): 只报名字, 用到时 ToolSearch 取 schema。
+    // 冷门的写代码工具常驻一份就是每次调用都付钱(12-23 实测 Agent/Grep/Glob/Edit/Write 共约 1.2k token)
+    const deferNames = new Set<string>(Array.isArray(opts.deferredBuiltins) ? opts.deferredBuiltins : []);
     const pool = new Map(prepared.map((b) => [b.name, b]));
     const order = wantBuiltins ? wantBuiltins : prepared.map((b) => b.name);
     for (const n of order) {
       const b = pool.get(n);
       if (!b || !builtinVisible(n)) continue;
-      this.add({ name: b.name, description: b.description, inputSchema: b.inputSchema, kind: 'builtin', deferred: this.deferralOn && !!b.deferred, run: (i, c) => b.run(i, c) });
+      this.add({ name: b.name, description: b.description, inputSchema: b.inputSchema, kind: 'builtin', deferred: this.deferralOn && (!!b.deferred || deferNames.has(b.name)), run: (i, c) => b.run(i, c) });
     }
     if (this.deferralOn) this.add(this.toolSearchEntry());
 

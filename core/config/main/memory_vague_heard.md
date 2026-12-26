@@ -1,1 +1,0 @@
-(System · not from them) 「{{word}}」 leaves open what exactly to do. If it is a rule for from now on, first ask one short question — what exactly, and when — with 2–3 options to pick; store it once they answer. Otherwise ignore this note.

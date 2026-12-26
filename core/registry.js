@@ -299,15 +299,17 @@ function setLocalApi(patch = {}) {
 // 所以: **模板各不同(内容), 机制只有一套(行为)**。
 //   · 点一下 = 计数 +1, 按钮**留在原地**。原先的一次性脚手架语义作废。
 //   · `used` 仍在, 但只装【显式退休】的 —— 用户说「清掉」或 AI 主动换掉。不再由"点过"填充。
-//   · 退休判据是"从没用过 + 装了够久" → 只**提醒用户**, 绝不自动删(改用户看得见的东西必须他点头)。
-// 寿命三档(2026-08-21 作者: 「不是说你的三档不对, 而是那些 chip 应该用哪档的问题」)。
-// 档位是每个 chip 建的时候自己挑的属性 —— 上面 08-17 那条定的是【出厂那批挑永久档】, 不是把档位取消。
+//   · 钉住(作者 2026-12-16 推翻上面「只提醒不自动删」): 用户在按钮上点右键钉住, 或说一句让 AI 钉;
+//     他自己要来的按钮建的时候就带 pinned。没钉的挂满 14 天一次没点 → AI 直接换掉, 换完说一句,
+//     不再挂「换成… / …留着」那种提议便签(作者: 看不懂, 点了还反问)。钉住的 AI 不碰。
+// 寿命两档(2026-08-21 作者定三档; 2026-12-16 作者拿掉 once 便签档: 「一组、点一个全没」不在按钮里做,
+// 提醒走正经的提醒, 等拍板的问题在回复里放按钮)。
 //   · permanent  默认。点过不消失, 只计数。出厂那批全是这档。
-//   · once       便签: 点完就撤, 同 group 的一起撤。装"待用户拍板的问题", 拍完这问题就不存在了。
 //   · until_done 程序不动它, 跟 permanent 表现一样。存这个字段只为让 AI 自己看得见"这按钮是临时的,
 //                事情办完该由我撤" —— 我上下文清空重启之后, 屏幕上那颗按钮不会自己解释它是临时的。
 //                没做成程序行为是因为"办完了没有"没有任何程序判据, 谁也算不出来。
-const CHIP_LIFETIMES = ['permanent', 'once', 'until_done'];
+// 老数据里的 once 便签(连同 group)读出来就丢掉 —— 作者: 原来有的都直接拿掉。
+const CHIP_LIFETIMES = ['permanent', 'until_done'];
 const CHIP_RESIDENT_MAX = 12;
 function _factoryChipIds() {
   try {
@@ -320,19 +322,24 @@ function _chipState(entry) {
   const c = (entry && entry.chips) || {};
   return {
     used: Array.isArray(c.used) ? c.used : [],
-    custom: Array.isArray(c.custom) ? c.custom : [],
+    custom: (Array.isArray(c.custom) ? c.custom : []).filter((x) => x && x.lifetime !== 'once'),
     // stats 按 id 存 { count, first_seen }。first_seen 不是 last_used ——
     // 作者 2026-08-14 否掉的是"记最后一次用的时间"; 而"这按钮摆了多久没人碰"必须知道它何时上架,
     // 否则"一段时间之后提醒"根本无从谈起。两者不冲突。
     stats: (c.stats && typeof c.stats === 'object') ? c.stats : {},
   };
 }
+// 钉没钉: 用户点过右键(stats 里有 pinned 布尔)以那为准, 没点过看按钮建的时候带没带 pinned(他自己要来的才带)。
+function _isPinned(stats, c) {
+  const s = stats && c && stats[c.id];
+  return (s && typeof s.pinned === 'boolean') ? s.pinned : !!(c && c.pinned === true);
+}
 // 当前该显示的 chip 列表 = 出厂池(去掉已退休的) + AI 自定义池。
 // 出厂池读不到不炸(chip 是锦上添花, 不该拖垮开窗)。
 function resolveChips(id) {
   const entry = get(id);
   if (!entry) return [];
-  const { used, custom } = _chipState(entry);
+  const { used, custom, stats } = _chipState(entry);
   let factory = [];
   try {
     const j = require('./host').cfg.json('chips/default');
@@ -346,11 +353,10 @@ function resolveChips(id) {
       .map((c) => ({ ...c, label: localize(c.label), prompt: localize(c.prompt),
         ...(c.desc ? { desc: localize(c.desc) } : {}) }));
   } catch (e) { console.error('[registry] 出厂 chip 池读取失败(跳过):', e && e.message); }
-  return [...factory, ...custom];
+  return [...factory, ...custom].map((c) => ({ ...c, pinned: _isPinned(stats, c) }));
 }
 
-// 点一下: 计数 +1。按钮留不留在原地看它自己挑的寿命档(见 _chipState 上方那段)。
-// 出厂的和 AI 自定义的只有"内容从哪来"的区别 —— 出厂那批一律永久档, 所以表现仍是点过不消失。
+// 点一下: 计数 +1, 按钮留在原地。
 function bumpChip(id, chipId) {
   const reg = loadRegistry();
   const entry = reg.personas.find((p) => p.id === id);
@@ -358,14 +364,24 @@ function bumpChip(id, chipId) {
   const st = _chipState(entry);
   const s = st.stats[chipId] || { count: 0, first_seen: nowLocalISO() };
   s.count = (s.count || 0) + 1;
-  // once 档: 点完就撤。同 group 的一起撤 —— 一组就是一个问题的几个互斥答案,
-  // 拍了板剩下那些选项就不存在了, 留在屏幕上只会被误点成"又问了一遍"。
-  const hit = st.custom.find((c) => c && c.id === chipId);
-  const custom = (hit && hit.lifetime === 'once')
-    ? st.custom.filter((c) => c.id !== chipId && !(hit.group && c.group === hit.group))
-    : st.custom;
-  entry.chips = { used: st.used, custom, stats: { ...st.stats, [chipId]: s } };
+  entry.chips = { used: st.used, custom: st.custom, stats: { ...st.stats, [chipId]: s } };
   return saveRegistry(reg) ? s.count : 0;
+}
+
+// 右键钉住 / 取消钉住(用户亲手点的)。记在 stats 里, 出厂的和自定义的一个办法; 显式记 false 才压得过建的时候带的 pinned。
+function pinChip(id, chipId, on) {
+  const reg = loadRegistry();
+  const entry = reg.personas.find((p) => p.id === id);
+  if (!entry || !chipId) return false;
+  const st = _chipState(entry);
+  const s = st.stats[chipId] || { count: 0, first_seen: nowLocalISO() };
+  entry.chips = { used: st.used, custom: st.custom, stats: { ...st.stats, [chipId]: { ...s, pinned: !!on } } };
+  return saveRegistry(reg);
+}
+
+// 右键删除(用户亲手点的): 跟 update_prompt_chips 的 remove 同一个办法 —— 出厂的记进 used, 自定义的从池里删。
+function deleteChip(id, chipId) {
+  return setCustomChips(id, [], { mode: 'merge', remove: [String(chipId || '')] }).ok === true;
 }
 
 // 上架时间戳补登记。放在"取列表"这一步而不是"装上"那一步: 出厂池是配置文件, 改文件就会多出新按钮,
@@ -388,7 +404,7 @@ function touchChipSeen(id) {
 
 // 使用情况 + 清理建议。给 AI 看的, 由它挑时机跟用户提 —— **不自动删**。
 // 判据是作者 2026-08-17 定的两条: 从没用过的(count=0)摆够久了就提醒去掉; 用得多的可以总结出新按钮。
-// 🔴 行里带**完整定义**(prompt/icon/lifetime/group), 不只是 id+label: 改一颗按钮要先读得到其余那些
+// 🔴 行里带**完整定义**(prompt/icon/lifetime), 不只是 id+label: 改一颗按钮要先读得到其余那些
 // 原样是什么, 否则只能凭印象重编 —— 那正是"加一个按钮却把别的改坏"的成因。
 function chipUsage(id, { staleDays = 14 } = {}) {
   const entry = get(id);
@@ -401,10 +417,11 @@ function chipUsage(id, { staleDays = 14 } = {}) {
     const days = s.first_seen ? Math.floor((now - Date.parse(s.first_seen)) / 86400000) : 0;
     return { id: c.id, label: c.label, count: s.count || 0, days: Number.isFinite(days) ? days : 0,
              icon: c.icon || '💡', prompt: c.prompt || '', lifetime: c.lifetime || 'permanent',
-             ...(c.group ? { group: c.group } : {}),
+             pinned: !!c.pinned,
              source: customIds.has(c.id) ? 'custom' : 'factory' };
   });
-  return { rows, stale: rows.filter((r) => r.count === 0 && r.days >= staleDays) };
+  // 钉住的不算: 用户说过要留, 挂多久没点都不换
+  return { rows, stale: rows.filter((r) => r.count === 0 && r.days >= staleDays && !r.pinned) };
 }
 // AI 侧整体替换自定义池。默认不动出厂池的 used 记录。
 // opts.retireFactory=true → 出厂池也一起退休(全标已用)。用户说「把这些按钮清掉」时他指的是
@@ -412,7 +429,7 @@ function chipUsage(id, { staleDays = 14 } = {}) {
 // opts.mode='merge' → 按 id 增量: 传进来的覆盖同 id 的, 没提到的原样留着, 新 id 追加在后面。
 // opts.remove=[id…] → 摘掉这几颗; 出厂的 id 记进 used(单颗退休), 自定义的从池里删。两者可同用。
 // opts.keep=[id…] → 用户看过、说留着: 上架时间重记为现在, 再满 14 天没人点才会再被体检提出来。
-// 🔴 常驻(非 once)最多 CHIP_RESIDENT_MAX 颗, 超了整次不写 —— 便签点完就撤, 不占名额。
+// 🔴 最多 CHIP_RESIDENT_MAX 颗, 超了整次不写。
 // 🔴 增量模式下"传空 = 全清"那条【不成立】: merge 传空数组的意思是"这次没有要改的",
 //    不是"把屏幕清空"。清空仍走 replace + 空数组这条唯一入口。
 function setCustomChips(id, chips, opts = {}) {
@@ -423,16 +440,13 @@ function setCustomChips(id, chips, opts = {}) {
   const removeIds = Array.isArray(opts && opts.remove) ? opts.remove.map(String) : [];
   const clean = (Array.isArray(chips) ? chips : []).map((c, i) => {
     const lt = String((c && c.lifetime) || '');
-    const g = String((c && c.group) || '').slice(0, 40);
     return {
       id: String((c && c.id) || `custom${i + 1}`).slice(0, 40),
       icon: String((c && c.icon) || '💡').slice(0, 4),
       label: String((c && c.label) || '').slice(0, 20),
       prompt: String((c && c.prompt) || ''),
-      // 认不出的档位一律退回 permanent: 寿命只有 once 一档会让屏幕上的东西自己消失,
-      // 拼错个字就把按钮悄悄点没了, 比"该撤的没撤"难查得多。
-      lifetime: CHIP_LIFETIMES.includes(lt) ? lt : 'permanent',
-      ...(g ? { group: g } : {}),
+      lifetime: CHIP_LIFETIMES.includes(lt) ? lt : 'permanent',   // 认不出的(含老的 once)一律当 permanent
+      ...(c && c.pinned === true ? { pinned: true } : {}),   // 用户自己要来的按钮建的时候就钉住
     };
   }).filter((c) => c.label && c.prompt);
   // 增量: 老池按 id 覆盖/摘除, 再把没见过的追加在尾巴上(顺序稳定, 屏幕上按钮不会跳位)。
@@ -454,16 +468,19 @@ function setCustomChips(id, chips, opts = {}) {
     : (!merging && clean.length === 0);
   if (retireFactory) used = [...new Set([...used, ...factoryIds])];
   const resident = factoryIds.filter((x) => !used.includes(x)).length
-    + final.filter((c) => c.lifetime !== 'once').length;
+    + final.length;
   const st0 = _chipState(entry);
-  const before = factoryIds.filter((x) => !st0.used.includes(x)).length
-    + st0.custom.filter((c) => c && c.lifetime !== 'once').length;
+  const before = factoryIds.filter((x) => !st0.used.includes(x)).length + st0.custom.length;
   if (resident > CHIP_RESIDENT_MAX && resident > before) {   // 老用户已超的不卡减法
-    return { ok: false, error: `resident chips would be ${resident}, max ${CHIP_RESIDENT_MAX} (once notes not counted) — remove some first` };
+    return { ok: false, error: `resident chips would be ${resident}, max ${CHIP_RESIDENT_MAX} — remove some first` };
   }
   const stats = { ..._chipState(entry).stats };
   const keepIds = Array.isArray(opts && opts.keep) ? opts.keep.map(String) : [];
   for (const k of keepIds) stats[k] = { ...(stats[k] || {}), count: (stats[k] && stats[k].count) || 0, first_seen: nowLocalISO() };
+  // pin / unpin: 用户说一句「把 X 钉住 / 别钉了」, 跟右键同一个记法
+  for (const [ids, on] of [[opts && opts.pin, true], [opts && opts.unpin, false]]) {
+    for (const k of (Array.isArray(ids) ? ids.map(String) : [])) stats[k] = { count: 0, first_seen: nowLocalISO(), ...(stats[k] || {}), pinned: on };
+  }
   entry.chips = { used, custom: final, stats };
   if (!saveRegistry(reg)) return { ok: false, error: '写登记簿失败' };
   return { ok: true, chips: final };
@@ -486,6 +503,6 @@ module.exports = {
   grantPeer, revokePeer, arePeersLinked,
   getLocalApi, setLocalApi,
   getCapabilitySeen, setCapabilitySeen,
-  resolveChips, bumpChip, touchChipSeen, chipUsage, setCustomChips,
+  resolveChips, bumpChip, pinChip, deleteChip, touchChipSeen, chipUsage, setCustomChips,
   BASE_SKILLS, DEV_SKILLS,
 };

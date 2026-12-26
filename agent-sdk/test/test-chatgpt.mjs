@@ -162,3 +162,28 @@ test('fetch 包装: 宿主续不上 token 就回同形 401, 不抛到 AI SDK 外
   assert.equal(r.status, 401);
   assert.match(await r.text(), /chatgpt_not_signed_in.*refresh_token_expired|refresh_token_expired/);
 });
+
+
+test('OpenAI direct key: next request changes model without a new conversation', async () => {
+  const prompt = queue(), env = { OPENAI_API_KEY: 'fixture' };
+  const fetch = fake(['first', 'second'].map(text => responsesStep([{ text }])));
+  const q = query({ prompt, options: { model: 'openai/old', env, fetch, systemPrompt: 'old instructions' } });
+  async function turn(text) {
+    prompt.push(userMsg(text));
+    for (;;) {
+      const { value, done } = await q.next();
+      assert.ok(!done);
+      if (value.type === 'result') { assert.equal(value.is_error, false); return value; }
+    }
+  }
+  try {
+    const a = await turn('remember-this');
+    await q.switchModel({ model: 'openai/new', env, systemPrompt: 'new instructions' });
+    const b = await turn('continue');
+    assert.equal(a.session_id, b.session_id);
+    assert.deepEqual(fetch.calls.map(c => c.body.model), ['old', 'new']);
+    assert.match(JSON.stringify(fetch.calls[1].body), /remember-this/);
+    assert.match(JSON.stringify(fetch.calls[1].body), /new instructions/);
+    await assert.rejects(q.switchModel({ model: 'deepseek/other', env: { DEEPSEEK_API_KEY: 'fixture' } }), /provider changed/);
+  } finally { prompt.close(); await q.return(); }
+});

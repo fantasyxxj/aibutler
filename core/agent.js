@@ -61,7 +61,7 @@ class Butler {
     this.accessMode = opts.accessMode === 'api' || opts.accessMode === 'chatgpt' ? opts.accessMode : 'subscription';
     // 凭据仓库里认领哪一条(registry.credentialId)。空 = 跟默认那条走 ——
     // 老人格没有这个字段, 空着照常能起, 这是"多把 key"不惊动存量的关键。
-    this.credentialId = opts.credentialId || '';
+    this.credentialId = opts.credentialId || ''; this.useProxy = opts.useProxy !== false;   // useProxy: 人格级代理开关, 系统设置里代理开着才有意义(personal/proxy.js fetchFor)
     // 思考开关 { mode: 'on'|'off', style }(只 Butler 引擎认): 空 = 跟随服务端默认。style 是界面实测出来的写法, 见 agent-sdk providers/thinking.ts
     this.thinking = normThinking(opts.thinking);
     // 引擎不存在人格上: 建流时 resolveSdkKind 按接入方式定 —— 走 key 一律 butler, 订阅走 claude-code
@@ -92,6 +92,8 @@ class Butler {
     this.memory.actor = this.name;   // 修订历史要记是谁改的
     // 红线动作侧守卫。
     this.redlineGuard = new RedlineGuard(this.memory);
+    this.redlineGuard.once = require('./cautious-gate').redlineOnce(this);   // 谨慎模式下撞红线一事一议
+    this.cautious = false;   // 谨慎模式开关, 宿主按人格登记簿覆盖
     // 4.2 索引类知识: 同一个 PreToolUse 口子, 但只附一眼不拦人。
     this.indexGuard = new IndexGuard(this.memory, { cfg, memoryDir: this.memoryDir });
     // 先查后办: 真人回合没查过记忆就动手, 打回一次(query-first-guard.js)。
@@ -162,6 +164,7 @@ class Butler {
     // 清空后置 null 下次苏醒重测; keepalive 动态门用 wakeCtxBase * ratio 判 "净涨够不够值得保 cache".
     this.wakeCtxBase = null;
     this.compactRequested = null;  // 模型调压缩工具时置为 reason
+    this.mcpLoadRequested = null;  // 模型调 mcp_load 时置为 { name, action }，回合结束由宿主执行
     this.sessionHits = new Set();  // §2.5 反思批 touch: 本轮 memory_query 命中过的 ids · 压缩前提示 AI 挑真用过的 touch
     this.sessionExpanded = new Map();  // memory_section 已展开过的 id → {chars, hash} · 防"顺 [[link]] 一路 section 绕圈"的 memory-storm 循环, 命中返精简, force=true 才重发全文
     this._gateCancelToken = new CancelToken();  // rate gate 排队 cancel · interrupt 时 cancel + renew
@@ -225,8 +228,7 @@ class Butler {
     this._turnUserText = null;     // 本回合的真人原话(auto 回合为 null); result 时据此判要不要提醒
     this._turnKnowledgeHits = [];  // 本回合拿到过哪些"新知识"(WebSearch/WebFetch 等, submit 归零) — 强制沉淀的判据
     // 🔴 跨回合累加, submit 时**不**归零 —— 归零的唯一条件是真调了 memory_*。
-    // 平静的技术讨论既撞不上 memory_nudge 的情绪词表, 也够不着 force_sediment 的外部来源判据,
-    // 没有这个计数就一条提醒都不会有。
+    // 提醒只按行为数(连续几轮零写库), 不看原话字面。
     this._turnsSinceMemoryOp = 0;  // 连续几个真人回合零 memory_*
     this._memoryNudgeStreak = 0;   // >0 = 待注入的连续零沉提醒(注入时清零)
     this._forceSedimentRetried = false; // 本轮强制沉淀是否已用掉; 限 1 次, 免死循环
@@ -236,7 +238,6 @@ class Butler {
     this._authRetried = false;     // 本轮接入故障是否已重试过; 限 1 次 —— 抖动重试一次就好, 两次还同一个错就是真的
     this._authBlocked = false;     // 认证失效挂起中: 停止一切自动重试, 等用户点横幅重登 → replayAfterRelogin 解除
     this._lastSubmitPayload = null;// 最后一条真消息 {text, attachments, opts}, 供重登后原样重发(心跳/内部轮不留存)
-    this._memoryNudge = null;      // 待注入的提醒理由(命中的词); 下一条真人消息 prepend 后清空
     this._dialogs = new Map();     // AskUserQuestion: dialogId → { resolve, cancel } — main 回填用户选择
     this._dialogSeq = 0;
     this.tgBotToken = null;        // v2: send_tg 工具用 (由 main.js installPlugins 后 setTgConfig 注入)
@@ -280,6 +281,7 @@ class Butler {
     return {
       self_lock: () => (this.selfGuard ? this.selfGuard.hook : null),
       escape_cjk: () => require('./escape-guard').hook(this),   // 中日文写成 \u 转义 → 打回重写
+      cautious_mode: () => require('./cautious-gate').hook(this),   // 谨慎模式: 钩子常挂, 开没开每次现看 this.cautious
       redline_action: () => (this.redlineGuard.enabled ? this.redlineGuard.hook() : null),
       query_first: () => (this.queryFirstGuard ? this.queryFirstGuard.hook() : null),
       index_hint: () => (this.indexGuard.enabled ? this.indexGuard.hook() : null),
@@ -367,43 +369,42 @@ class Butler {
     return { applied: true, thinking: this.thinking };
   }
 
-  // 运行时切模型 —— 不必关标签重开, 下一轮就用新模型。
-  // SDK 的 setModel 只在 streaming input 模式可用(sdk.d.ts: "Change the model used for
-  // subsequent responses"), 而我们正是这个模式。
-  //
-  // 🔴 必须自己更新 model/window: 运行时切换【不会重发 system/init】, 那是会话启动才有的消息。
-  //    不更新的话界面上的模型名还是旧的, 更要命的是 window 停在旧模型的值 —— 1M 换 200k 之后
-  //    占用只显示实际的 1/5, 自动压缩永远够不着阈值, 一路撞上真实上限。
+  // 换模型不打断本轮。窗口跟着实际选中的型号重算, 不再沿用旧档位。
   async setModel(model) {
     const next = model || null;
     this.preferredModel = next;
-    // 说到一半不换。下面那句 _applyModelWindow(next) 一执行, 本轮的占用就改按新模型的
-    // 窗口算 —— 1M 换到 200k 时占用率当场翻五倍, 可能直接撞上压缩阈值, 把正在说的话截断。
-    // 回合结束(consume.js 的 result 分支)再兑现, 那时切进去的正好是下一轮。
     if (this._busy) {
       this._pendingModel = { model: next };
       return { applied: false, reason: 'deferred_busy', model: next };
     }
-    const access = accessConfig(this.accessMode === 'api', this.gateway, this.credentialId);
-    // 走网关时 _q.setModel 只切得动主对话。那几个分档模型变量(标题生成这类小活走 haiku 档)在
-    // env 里, env 在 spawn 那刻定死 —— 切一半(主对话新模型 + 内部小活仍打旧模型名)会等到某次
-    // 生成标题或压缩时才炸。所以不切主对话, 改成把流叠掉: 下一句话 ensureStream 自动重建,
-    // buildEnv 带的是新模型名, 全套一致。park 保留会话对象与 LINE/TG 通路, 还会补一次唤醒 ——
-    // 对店主是无感的, app 不用退。
-    // ChatGPT 订阅同理: Butler 引擎没有 setModel, 叠流重建最干净(token 每次请求现取, 重建不用重登)
-    if ((access && access.base_url) || this.accessMode === 'chatgpt') {
-      if (next) { this.model = next; this._applyModelWindow(next); }
+    this._pendingModel = null;
+    const q = this._q;
+    const api = this.accessMode === 'api';
+    const access = accessConfig(api, this.gateway, this.credentialId);
+    // 自建引擎同协议直接换模型, 连同分档、提示、缩图和诊断一起更新。不提交额外通知轮。
+    if (q && api && next && !this.gateway && typeof q.switchModel === 'function') {
+      const { modelForAccess, buildEnv, envWithProxy } = require('./agent/env');
+      const wire = modelForAccess(next, true, null, this.credentialId, this.sdkKind);
+      try {
+        this._applyModelWindow(wire);
+        await q.switchModel({ model: wire, env: envWithProxy(buildEnv(wire, true, null, this.credentialId), this.useProxy),
+          systemPrompt: this._systemPromptOption(), imageFit: this._imageFitHook(),
+          onRequestFailure: require('./agent/api-fail-dump').sinkFor(this.name, wire) });
+        this.model = wire;
+        return { applied: true, model: wire, window: this.window, via: 'live' };
+      } catch (e) { console.warn('[model-switch] rebuilding:', e.message); }
+    }
+    // 无热切能力 ≠ 没有流。直连 Key 也要摘掉旧流, 否则后续请求永远走旧模型。
+    const rebuild = async () => {
       const parked = await this.park();
-      // 刻意不发 model-switch-notice: submit 会把刚叠掉的流又建起来, park 就白做了;
-      // 而重建后 systemPrompt 里那行"运行模型"本来就是新的, 没有过期可纠正。
+      if (next) { this.model = next; this._applyModelWindow(next); }
       return { applied: true, model: next, window: this.window, via: 'restream', parked };
-    }
-    if (!this._q || typeof this._q.setModel !== 'function') return { applied: false, reason: 'no_stream' };
-    try {
-      await this._q.setModel(next || undefined);
-    } catch (e) {
-      return { applied: false, reason: 'sdk_refused', error: String((e && e.message) || e) };
-    }
+    };
+    if (api || access?.base_url || this.accessMode === 'chatgpt') return rebuild();
+    if (!q) return { applied: false, reason: 'no_stream' };
+    if (typeof q.setModel !== 'function') return rebuild();
+    try { await q.setModel(next || undefined); }
+    catch (e) { console.warn('[model-switch] rebuilding:', e.message); return rebuild(); }
     if (next) { this.model = next; this._applyModelWindow(next); }
     // systemPrompt 里那行"运行模型"是建 query 那刻定死的, 切完不会自己刷新 —— 不纠正的话
     // 它被问到"你现在什么模型"会照着旧的答。同 voice 热切换那条的处理。

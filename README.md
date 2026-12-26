@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)
 
-> **A complete mind is reasoning plus memory. Reasoning is here. We add the memory.**
+> **A complete mind is reasoning plus memory. Reasoning comes from the model. Memory is what we build.**
 >
 > aibutler is a desktop runtime for long-running AI agents. Every persona has its own persistent memory, identity and tools, carries its thread across sessions, context compactions and restarts, and grows sharper the longer it works with you.
 
@@ -34,8 +34,11 @@ In the back-and-forth with "Teacher", whatever my child imagines gets an answer 
 
 - **Purpose-built graph memory engine**: embedded, single-file, entirely on your machine. The unit of memory is a proposition, and recall fuses three signals (lexical · on-device embeddings · spreading activation over the graph).
 - **Engine-enforced memory governance**: save before replying, query before acting, red lines hard-blocked, all enforced at the tool-call layer rather than left to the model's goodwill.
+- **Overturned answers stay out**: once a memory is replaced by a newer one, everyday recall returns only the new one and hands its links over; ask "what did you say before, and why did it change?" and the old version and the reason are still there.
 - **Learns from correction**: correct it once and it rewrites the rule it already had instead of keeping two; correct the same thing again and the rule is shown right before that action, and a third time the action is blocked outright.
 - **Persistent identity**: when the context fills, the persona compacts itself, writes a handoff and wakes up with its thread intact. A persona exports to one file and moves machines whole.
+- **Asks before anything risky**: three permission levels, switched from the top bar. Before deleting files, writing to a remote machine or changing a database, the persona stops and puts an approval card in the chat; a plugin asks before it first connects to a site.
+- **Step-by-step procedures (SOPs)**: a persona follows a written procedure step by step and reports where it is, and you can open the steps straight from the card in the chat.
 - **Plugins the agent writes for you**: the persona builds small tools with their own UI on the spot. They hot-install and run sandboxed.
 - **Model-agnostic**: a native agent engine that connects to official APIs, OpenAI-compatible endpoints or your own gateway, or runs on your Claude subscription (Claude Code) or ChatGPT plan, with a model chosen per persona.
 - **Event-driven, plugs into any software**: a persona doesn't just wait for you to speak. A script, a scheduled job, a monitoring alert or another system sends one `POST /v1/poke` and the named persona wakes up to handle it. It checks its memory before acting and records what it concludes, so the next event of the same kind finds it already knowing what to do.
@@ -114,13 +117,15 @@ Most agent-memory systems *ask* the model to remember. aibutler **enforces** it 
 
 | Area | Features |
 |---|---|
-| Memory | Proposition graph store · three-signal hybrid recall · conflict arbitration · code anchors · multilingual nodes · revision history · pinned rules and red lines |
+| Memory | Proposition graph store · three-signal hybrid recall · conflict arbitration · overturned memories kept out of everyday recall · code anchors · multilingual nodes · revision history · pinned rules and red lines · memory window with search, relation graph, per-memory details and edit history · hand-edit or delete memories (the persona goes offline first and the whole store is backed up before any change) |
 | Personas | Many personas side by side · create one from a single sentence · separate identity and memory · self-compaction and handoff · personas consult each other · whole-persona export / import |
-| Reasoning | Native agent loop · API keys, Claude subscription or ChatGPT plan · model, thinking and context limit per persona · pick a model by capability tier · background helpers · web search with your own engines · real context telemetry |
-| Workflow | Task lists · reminders for you or jobs for the persona itself · cheat sheets · action hooks · background self-maintenance |
+| MCP | Memory MCP served on `127.0.0.1`: Cursor and other MCP clients can ask a persona questions, hand it things to remember, or query its memory directly; enabled per persona with one key each, and every write goes through the persona itself · extension tools: MCP extensions installed on this computer are ticked on the Extensions tab of the persona editor, or switched on and off by the persona when you ask |
+| Reasoning | Native agent loop · API keys, Claude subscription or ChatGPT plan · model, thinking, context limit and proxy per persona · clear reasons and next steps when sign-in or a key test fails · pick a model by capability tier · background helpers · web search with your own engines · real context telemetry |
+| Workflow | SOPs with progress reported in the chat · task lists · reminders for you or jobs for the persona itself · cheat sheets · action hooks · background self-maintenance |
+| Safety | Three permission levels switched from the top bar · approval cards before deleting files, remote writes or database changes · plugins ask before connecting to a new site |
 | Plugins | Agent-written plugins · hot install · sandboxed primitives · local vault for secrets · signature checks for delivered plugins |
 | Channels | Desktop · Telegram · Feishu / Lark · DingTalk · WeCom · Discord · Slack · LINE (via relay) · agent bus · local HTTP API |
-| Interface | Tables, charts, flowcharts, math and clickable form controls rendered right in the chat · light and dark themes · side panels with bookmarks and always-open tools · voice input · update notices |
+| Interface | Tables, charts, flowcharts, math and clickable form controls rendered right in the chat · light and dark themes · side panels with bookmarks and always-open tools · full-screen plugins in tabs · voice input · in-app update download with SHA-256 check |
 
 ## Plugin development
 
@@ -229,7 +234,9 @@ Recall is grounded in cognitive science: spreading activation (Collins & Loftus,
 
 ## Roadmap
 
-- Step-by-step procedures (SOPs) that personas follow and report progress on
+- Support for more models
+- Persona templates: ready-made personas to start from
+- Plugin marketplace: share and install plugins made by others
 - Finer-grained memory export and import
 - More channels
 

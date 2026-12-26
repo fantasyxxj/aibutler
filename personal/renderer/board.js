@@ -102,13 +102,15 @@
       const tools = doc().createElement('span');
       tools.className = 'board-tools';
       head.appendChild(tools);
+      // 工作台(1.3, 作者 12-16): 插件全屏占对话区、对话收进右栏。卷起 / 还原 / 全屏三个键由 workbench.js 管, 这里只留位置。
+      if (typeof deps.workbenchTools === 'function') deps.workbenchTools(card, tools);
       // ✕ 是用户自己撤的口。AI 的 {{pin:槽名}} 和它走同一个 remove。
       const x = doc().createElement('button');
       x.className = 'board-x';
       x.type = 'button';
       x.textContent = '✕';
       x.title = S().board_close || '';
-      x.addEventListener('click', () => { remove(slot); if (typeof deps.onUserClose === 'function') deps.onUserClose(slot); });   // 只有用户点 ✕ 才算「关了」, AI 撤不算
+      x.addEventListener('click', () => { remove(slot); if (typeof deps.onUserClose === 'function') deps.onUserClose(slot); });   // Only counts as "closed" when the user clicks ✕; the AI removing it doesn't count
       tools.appendChild(x);
       card.appendChild(head);
       const bodyEl = doc().createElement('div');
@@ -127,7 +129,7 @@
 
     /* 把一个界面包钉上去。包还是跑在沙箱里(renderer/sandbox.js), 只是宿主从气泡换成了板上的一个框 ——
        能做的事没有变多, 仍是那几扇窗。 */
-    function paintUi(slot, pkgId, title, openArgs) {
+    function paintUi(slot, pkgId, title, openArgs, full, reload) {
       unmarkRemoved(slot);
       const pkg = typeof deps.uiPackage === 'function' ? deps.uiPackage(pkgId) : null;
       // 标题: 显式 title= > 包自带的 title > 槽名。槽名是 AI 取的人话, 比机器 id 更该给人看。
@@ -135,8 +137,24 @@
       const loc = typeof deps.locale === 'function' ? deps.locale() : '';
       const own = pickLang(pkg && pkg.title, loc);
       const label = title || own || slot;
-      const { bodyEl, tools } = shell(slot, label, pkg && pkg.display === 'side' ? 'side' : 'top');
-      // 包声明了会把结果交回助手(await_result), 标题栏挂个小标签让人知道「做完会告诉助手」
+      const where = pkg && pkg.display === 'side' ? 'side' : 'top';
+      const wantFull = full || (pkg && pkg.display === 'full');
+      // reload(plugin_open reload=true): 包改了新版要换上, 不管开没开着都重建 iframe
+      // 同一个槽、同一个包已经开着: 不重建(重建 = iframe 重载)。没带参数就原样留着; 带了参数推给它, 包不收推送才往下重建
+      const live = cardOf(slot);
+      const sb = live && live.dataset.pkg === pkgId && live.parentNode === host(where) && live.querySelector('.ui-sandbox');
+      const ui = sb && sb._ui;
+      if (ui && !reload && (!Object.keys(openArgs || {}).length || ui.push(openArgs))) {
+        if (title) { const h = live.querySelector('.board-title'); if (h) h.textContent = title; }
+        if (wantFull && typeof deps.onFull === 'function') deps.onFull(live);
+        return;
+      }
+      const { card, bodyEl, tools } = shell(slot, label, where);
+      card.dataset.ui = '1';
+      card.dataset.pkg = pkgId;
+      // 全屏打开: 包写 display:'full', 或这次打开带 |full(plugin_open full=true)。重放历史不走到这里(harvest 已跳过)。
+      if (wantFull && typeof deps.onFull === 'function') deps.onFull(card);
+      // If the package declares that it reports its result back to the assistant (await_result), show a small badge in the title bar so people know "it'll tell the assistant when done"
       if (pkg && pkg.await_result && S().board_reports_back) {
         const tag = doc().createElement('span');
         tag.className = 'board-tag';
@@ -169,8 +187,8 @@
       if (!slot) return null;
       // ui / title 之外的键是打开时的初始值(plugin_open 的参数, 同 {{ui:id|k=v}}), 照样交给沙箱
       if (opts.ui) {
-        const { ui, title, ...openArgs } = opts;
-        paintUi(slot, ui, title, openArgs);
+        const { ui, title, full, reload, ...openArgs } = opts;
+        paintUi(slot, ui, title, openArgs, !!full, !!reload);
       }
       else if (opts.title) paintFree(slot, opts.title, sourceBody);
       else remove(slot);
@@ -195,7 +213,20 @@
       return specs.map((s) => pin(s, body)).filter(Boolean);
     }
 
-    return { harvest, pin, paintUi, paintFree, remove, parsePin,
+    /* 包被删了(packages-changed 后包清单里没有它): 板上开着的那块连沙箱一起撤掉, 跟用户点 ✕ 同一条路。
+       不撤的话旧面板照旧定时调命令, 每次都回 unknown_command 把人格叫醒去「补救」(12-24 dev 实测)。 */
+    function prune(known) {
+      for (const h of hosts()) {
+        for (const card of Array.from(h.querySelectorAll(`.${CARD}[data-ui="1"]`))) {
+          if (!card.dataset.pkg || known(card.dataset.pkg)) continue;
+          const sb = card.querySelector('.ui-sandbox');
+          if (sb && sb._ui) sb._ui.destroy();
+          remove(card.dataset.slot);
+        }
+      }
+    }
+
+    return { harvest, pin, paintUi, paintFree, remove, parsePin, prune,
              setRemoved, getRemoved, setReplaying };
 
     function setRemoved(list) { removed = new Set(Array.isArray(list) ? list : []); }
@@ -203,7 +234,15 @@
     function setReplaying(v) { replaying = !!v; }
   }
 
-  const api = { create, parsePin };
+  /* 对话气泡里的 {{ui:}} 面板同理: 包没了就停掉沙箱, 原地留一句「已删除」(不删气泡, 对话记录不该少一块) */
+  function pruneInline(root, known, reason) {
+    for (const sb of Array.from(root.querySelectorAll('.ui-sandbox'))) {
+      if (sb.closest(`.${CARD}`) || !sb.dataset.pkg || known(sb.dataset.pkg) || !sb._ui) continue;
+      sb._ui.destroy(reason);
+    }
+  }
+
+  const api = { create, parsePin, pruneInline };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.Board = api;
 })();

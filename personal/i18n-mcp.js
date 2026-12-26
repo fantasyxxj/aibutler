@@ -1,0 +1,98 @@
+// i18n-mcp.js — 记忆 MCP(1.3 · Q8)与系统托盘的四语文案: 人格编辑「通道」页的 MCP 块(mcp_*) · 托盘菜单(tray_*) ·
+// 系统设置「关窗口直接进托盘」(mcp_tray_keep*) · 关窗确认框(close_msg) · 窗口内确认卡片(qc_*, renderer/quit-card.js) · 退回用的系统对话框(quit_*) · 设置向导没完成时的退出确认(setup_quit_*)。代码在 tray.js onClose/confirmQuit · renderer/mcp-panel.js · memory-mcp.js · tray.js · renderer/settings-ui.js。
+// 单独成文件: i18n.js 已过 500 行上限。
+module.exports = (UI) => {
+  const add = (loc, s) => { if (UI[loc]) Object.assign(UI[loc], s); };
+
+  add('zh-CN', {
+    qc_close_title: '关闭窗口', qc_quit_title: '退出全能管家', qc_setup_title: '还没设置完，要退出吗?', qc_tray: '进托盘', qc_tray_desc: '只藏起窗口。人格继续在线，消息、定时任务和提醒都照常。', qc_quit: '退出', qc_quit_desc: '人格先把手头的活存进记忆（几秒钟），之后消息、定时任务和提醒都停，直到下次打开。', qc_setup_quit_desc: '下次打开还从设置这里开始，存好的 Key 会留着。', qc_cancel: '取消',
+    setup_quit_msg: '还没设置完, 确定退出吗?', setup_quit_detail: '下次打开还从设置这里开始, 已经存好的 Key 会留着。',
+    close_msg: '关闭窗口: 进托盘还是退出?',
+    quit_title: '退出全能管家', quit_msg: '确定退出全能管家吗?', quit_btn_quit: '退出', quit_btn_tray: '进托盘', quit_btn_cancel: '取消',
+    quit_detail: '退出前，人格会先把手头的活存进记忆（几秒钟）。退出后，所有通道停止收发消息，定时任务和提醒不再执行，其它程序也连不上人格的记忆，直到下次打开。',
+    quit_detail_tray: '进托盘：只藏起窗口，人格照常在线，通道照常收发消息，定时任务和提醒照常执行，点托盘图标随时打开。\n退出：人格先把手头的活存进记忆（几秒钟），然后所有通道停止收发消息，定时任务和提醒不再执行，其它程序也连不上人格的记忆，直到下次打开。',
+    mcp_head: '记忆 MCP',
+    mcp_hint: '让 Claude Desktop、Cursor 等本机程序连上这个人格。\n查记忆: 直接翻记忆, 不打扰人格, 不花额度。\n问它 / 告诉它: 交给人格本人处理, 会花额度; 人格不在线时当场回「不在线」, 不排队。告诉它的事记不记, 由它自己决定。',
+    mcp_enable: '开通 MCP', mcp_url: '地址', mcp_key: '密钥',
+    mcp_show: '显示', mcp_hide: '隐藏', mcp_copy: '复制', mcp_copied: '已复制',
+    mcp_regen: '换新密钥', mcp_regen_confirm: '换新密钥后旧密钥立刻失效, 已配好的客户端要改成新的。继续吗?',
+    mcp_revoke: '关闭 MCP', mcp_revoke_confirm: '关闭后密钥作废, 外部程序再也连不上这个人格。继续吗?',
+    mcp_server_on: '服务运行中 · 127.0.0.1:{port}(只有本机能连)', mcp_server_off: '服务没在运行', mcp_server_err: '端口 {port} 被占用, 服务起不来',
+    mcpqa_line: '{from} 问：{q}', mcpqa_anon: '外部程序', mcpqa_answered: '已回答', mcpqa_pending: '还没回答', mcpqa_q: '问', mcpqa_a: '答',
+    mcp_cfg_head: '客户端怎么配', mcp_cfg_http: 'Cursor 等(填地址 + 请求头)', mcp_cfg_desktop: 'Claude Desktop(经 mcp-remote 转接, 需要本机装 Node)', mcp_cfg_cli: 'Claude Code(命令行)',
+    mcp_err: '没办成: {error}',
+    mcp_tray_keep: '关闭窗口', mcp_tray_keep_enable: '关窗口直接进托盘', mcp_tray_keep_hint: '勾上后点 × 不再询问, 直接藏进托盘(人格照常在线、记忆 MCP 照常应答)。不勾时每次问进托盘还是退出。退出一律要确认, 确认后人格先存档。',
+    tray_tip: '全能管家', tray_open: '打开主窗口', tray_quit: '退出',
+    tray_mcp_on: '记忆 MCP: 运行中 · {addr}', tray_mcp_off: '记忆 MCP: 未开启', tray_mcp_err: '记忆 MCP: 端口 {port} 被占用',
+    tray_balloon: '全能管家还在托盘里运行, 人格照常在线。要退出请右键托盘图标选「退出」。',
+  });
+
+  add('zh-TW', {
+    qc_close_title: '關閉視窗', qc_quit_title: '結束全能管家', qc_setup_title: '還沒設定完，要結束嗎?', qc_tray: '進系統匣', qc_tray_desc: '只藏起視窗。人格繼續在線，訊息、排程任務和提醒都照常。', qc_quit: '結束', qc_quit_desc: '人格先把手頭的活存進記憶（幾秒鐘），之後訊息、排程任務和提醒都停，直到下次開啟。', qc_setup_quit_desc: '下次開啟還從設定這裡開始，存好的 Key 會留著。', qc_cancel: '取消',
+    setup_quit_msg: '還沒設定完, 確定結束嗎?', setup_quit_detail: '下次開啟還從設定這裡開始, 已經存好的 Key 會留著。',
+    close_msg: '關閉視窗: 進系統匣還是結束?',
+    quit_title: '結束全能管家', quit_msg: '確定結束全能管家嗎?', quit_btn_quit: '結束', quit_btn_tray: '進系統匣', quit_btn_cancel: '取消',
+    quit_detail: '結束前，人格會先把手頭的活存進記憶（幾秒鐘）。結束後，所有通道停止收發訊息，排程任務和提醒不再執行，其他程式也連不上人格的記憶，直到下次開啟。',
+    quit_detail_tray: '進系統匣：只藏起視窗，人格照常在線，通道照常收發訊息，排程任務和提醒照常執行，點系統匣圖示隨時開啟。\n結束：人格先把手頭的活存進記憶（幾秒鐘），然後所有通道停止收發訊息，排程任務和提醒不再執行，其他程式也連不上人格的記憶，直到下次開啟。',
+    mcp_head: '記憶 MCP',
+    mcp_hint: '讓 Claude Desktop、Cursor 等本機程式連上這個人格。\n查記憶: 直接翻記憶, 不打擾人格, 不花額度。\n問它 / 告訴它: 交給人格本人處理, 會花額度; 人格不在線時當場回「不在線」, 不排隊。告訴它的事記不記, 由它自己決定。',
+    mcp_enable: '開通 MCP', mcp_url: '位址', mcp_key: '金鑰',
+    mcp_show: '顯示', mcp_hide: '隱藏', mcp_copy: '複製', mcp_copied: '已複製',
+    mcp_regen: '換新金鑰', mcp_regen_confirm: '換新金鑰後舊金鑰立刻失效, 已設定好的用戶端要改成新的。繼續嗎?',
+    mcp_revoke: '關閉 MCP', mcp_revoke_confirm: '關閉後金鑰作廢, 外部程式再也連不上這個人格。繼續嗎?',
+    mcp_server_on: '服務執行中 · 127.0.0.1:{port}(只有本機能連)', mcp_server_off: '服務沒在執行', mcp_server_err: '連接埠 {port} 被佔用, 服務起不來',
+    mcpqa_line: '{from} 問：{q}', mcpqa_anon: '外部程式', mcpqa_answered: '已回答', mcpqa_pending: '還沒回答', mcpqa_q: '問', mcpqa_a: '答',
+    mcp_cfg_head: '用戶端怎麼設定', mcp_cfg_http: 'Cursor 等(填位址 + 請求標頭)', mcp_cfg_desktop: 'Claude Desktop(經 mcp-remote 轉接, 需要本機裝 Node)', mcp_cfg_cli: 'Claude Code(命令列)',
+    mcp_err: '沒辦成: {error}',
+    mcp_tray_keep: '關閉視窗', mcp_tray_keep_enable: '關視窗直接進系統匣', mcp_tray_keep_hint: '勾選後點 × 不再詢問, 直接藏進系統匣(人格照常在線、記憶 MCP 照常回應)。不勾時每次問進系統匣還是結束。結束一律要確認, 確認後人格先存檔。',
+    tray_tip: '全能管家', tray_open: '開啟主視窗', tray_quit: '結束',
+    tray_mcp_on: '記憶 MCP: 執行中 · {addr}', tray_mcp_off: '記憶 MCP: 未開啟', tray_mcp_err: '記憶 MCP: 連接埠 {port} 被佔用',
+    tray_balloon: '全能管家還在系統匣裡執行, 人格照常在線。要結束請在系統匣圖示上按右鍵選「結束」。',
+  });
+
+  add('en', {
+    qc_close_title: 'Close the window', qc_quit_title: 'Quit Butler', qc_setup_title: 'Setup is not finished. Quit?', qc_tray: 'Go to tray', qc_tray_desc: 'Only hides the window. Personas stay online; messages, scheduled tasks and reminders keep going.', qc_quit: 'Quit', qc_quit_desc: 'Personas first save their work to memory (a few seconds); then messages, scheduled tasks and reminders stop until you open Butler again.', qc_setup_quit_desc: 'Next time, setup starts here again. Keys you saved are kept.', qc_cancel: 'Cancel',
+    setup_quit_msg: 'Setup is not finished. Quit anyway?', setup_quit_detail: 'Next time Butler opens, setup starts here again; keys you already saved are kept.',
+    close_msg: 'Close the window: go to the tray or quit?',
+    quit_title: 'Quit Butler', quit_msg: 'Quit Butler?', quit_btn_quit: 'Quit', quit_btn_tray: 'Go to tray', quit_btn_cancel: 'Cancel',
+    quit_detail: 'Before quitting, personas save what they are working on to memory (a few seconds). After that, all channels stop sending and receiving messages, scheduled tasks and reminders stop running, and other apps can no longer reach the personas\' memory until you open Butler again.',
+    quit_detail_tray: 'Go to tray: only hides the window. Personas stay online, channels keep sending and receiving messages, scheduled tasks and reminders keep running; click the tray icon to open it again.\nQuit: personas first save what they are working on to memory (a few seconds); then all channels stop sending and receiving messages, scheduled tasks and reminders stop running, and other apps can no longer reach the personas\' memory until you open Butler again.',
+    mcp_head: 'Memory MCP',
+    mcp_hint: 'Let apps on this computer (Claude Desktop, Cursor…) connect to this persona.\nSearch memory: reads the memory directly — doesn\'t disturb the persona or spend tokens.\nAsk / tell: handled by the persona itself and spends tokens; if the persona is offline the app gets "offline" right away, nothing is queued. Whether something it\'s told gets saved is up to the persona.',
+    mcp_enable: 'Enable MCP', mcp_url: 'Address', mcp_key: 'Key',
+    mcp_show: 'Show', mcp_hide: 'Hide', mcp_copy: 'Copy', mcp_copied: 'Copied',
+    mcp_regen: 'New key', mcp_regen_confirm: 'The old key stops working immediately; clients you set up need the new one. Continue?',
+    mcp_revoke: 'Turn off MCP', mcp_revoke_confirm: 'The key will be revoked and no app can connect to this persona any more. Continue?',
+    mcp_server_on: 'Server running · 127.0.0.1:{port} (this computer only)', mcp_server_off: 'Server not running', mcp_server_err: 'Port {port} is in use; the server could not start',
+    mcpqa_line: '{from} asked: {q}', mcpqa_anon: 'An app', mcpqa_answered: 'answered', mcpqa_pending: 'not answered yet', mcpqa_q: 'Question', mcpqa_a: 'Answer',
+    mcp_cfg_head: 'How to set up a client', mcp_cfg_http: 'Cursor and others (URL + header)', mcp_cfg_desktop: 'Claude Desktop (via mcp-remote, needs Node)', mcp_cfg_cli: 'Claude Code (command line)',
+    mcp_err: 'Failed: {error}',
+    mcp_tray_keep: 'Closing the window', mcp_tray_keep_enable: 'Closing the window goes straight to the tray', mcp_tray_keep_hint: 'When on, × no longer asks and hides the window in the tray (personas stay online, Memory MCP keeps answering). When off, × asks: tray or quit. Quitting always asks first; personas save their work before quitting.',
+    tray_tip: 'Butler', tray_open: 'Open window', tray_quit: 'Quit',
+    tray_mcp_on: 'Memory MCP: running · {addr}', tray_mcp_off: 'Memory MCP: off', tray_mcp_err: 'Memory MCP: port {port} in use',
+    tray_balloon: 'Butler is still running in the tray and your personas stay online. Right-click the tray icon and choose Quit to exit.',
+  });
+
+  add('ja', {
+    qc_close_title: 'ウィンドウを閉じる', qc_quit_title: '万能執事を終了', qc_setup_title: 'まだ設定が終わっていません。終了しますか?', qc_tray: 'トレイに入れる', qc_tray_desc: 'ウィンドウを隠すだけです。人格はオンラインのまま、メッセージ・予定タスク・リマインダーもそのまま動きます。', qc_quit: '終了', qc_quit_desc: '人格が手元の作業を記憶に保存してから（数秒）、メッセージ・予定タスク・リマインダーが止まります。次に開くまでこのままです。', qc_setup_quit_desc: '次に開いたときもこの設定から始まります。保存したキーは残ります。', qc_cancel: 'キャンセル',
+    setup_quit_msg: 'まだ設定が終わっていません。終了しますか?', setup_quit_detail: '次に開いたときもこの設定画面から始まります。保存済みのキーは残ります。',
+    close_msg: 'ウィンドウを閉じる: トレイに入れますか、終了しますか?',
+    quit_title: '万能執事を終了', quit_msg: '万能執事を終了しますか?', quit_btn_quit: '終了', quit_btn_tray: 'トレイに入れる', quit_btn_cancel: 'キャンセル',
+    quit_detail: '終了する前に、人格が手元の作業を記憶に保存します（数秒）。終了後はすべてのチャネルの送受信が止まり、予定タスクとリマインダーも実行されなくなり、他のアプリから人格の記憶にもつながらなくなります。次に開くまでこのままです。',
+    quit_detail_tray: 'トレイに入れる：ウィンドウを隠すだけです。人格はオンラインのまま、チャネルのメッセージ送受信も、予定タスクとリマインダーもそのまま動きます。トレイアイコンからいつでも開けます。\n終了：人格が手元の作業を記憶に保存してから（数秒）、すべてのチャネルの送受信が止まり、予定タスクとリマインダーも実行されなくなり、他のアプリから人格の記憶にもつながらなくなります。次に開くまでこのままです。',
+    mcp_head: '記憶 MCP',
+    mcp_hint: 'Claude Desktop や Cursor などこのパソコンのアプリをこの人格につなげます。\n記憶を調べる: 記憶を直接読みます。人格の邪魔をせず、トークンも使いません。\n質問する / 伝える: 人格本人が対応するのでトークンを使います。人格がオフラインのときはその場で「オフライン」と返し、ためておきません。伝えたことを記録するかは人格が決めます。',
+    mcp_enable: 'MCP を有効にする', mcp_url: 'アドレス', mcp_key: 'キー',
+    mcp_show: '表示', mcp_hide: '隠す', mcp_copy: 'コピー', mcp_copied: 'コピーしました',
+    mcp_regen: 'キーを再発行', mcp_regen_confirm: '古いキーはすぐ使えなくなります。設定済みのクライアントは新しいキーに変えてください。続けますか?',
+    mcp_revoke: 'MCP を無効にする', mcp_revoke_confirm: 'キーが失効し、外部アプリはこの人格に接続できなくなります。続けますか?',
+    mcp_server_on: 'サーバー稼働中 · 127.0.0.1:{port}(このパソコンからのみ)', mcp_server_off: 'サーバーは停止中', mcp_server_err: 'ポート {port} が使用中でサーバーを起動できません',
+    mcpqa_line: '{from} の質問：{q}', mcpqa_anon: '外部アプリ', mcpqa_answered: '回答済み', mcpqa_pending: '未回答', mcpqa_q: '質問', mcpqa_a: '回答',
+    mcp_cfg_head: 'クライアントの設定方法', mcp_cfg_http: 'Cursor など(URL + ヘッダー)', mcp_cfg_desktop: 'Claude Desktop(mcp-remote 経由、Node が必要)', mcp_cfg_cli: 'Claude Code(コマンドライン)',
+    mcp_err: '失敗しました: {error}',
+    mcp_tray_keep: 'ウィンドウを閉じたとき', mcp_tray_keep_enable: '閉じたらそのままトレイに入れる', mcp_tray_keep_hint: 'オンなら × で確認せずトレイに隠します(人格はオンラインのまま、記憶 MCP も応答)。オフなら毎回トレイか終了かを確認します。終了は必ず確認し、人格が保存してから終了します。',
+    tray_tip: '万能執事', tray_open: 'ウィンドウを開く', tray_quit: '終了',
+    tray_mcp_on: '記憶 MCP: 稼働中 · {addr}', tray_mcp_off: '記憶 MCP: オフ', tray_mcp_err: '記憶 MCP: ポート {port} 使用中',
+    tray_balloon: '万能執事はトレイで動いています。人格はオンラインのままです。終了するにはトレイアイコンを右クリックして「終了」を選んでください。',
+  });
+};

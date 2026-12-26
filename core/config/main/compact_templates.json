@@ -1,0 +1,7 @@
+{
+  "default": { "remind": [0.15, 0.3, 0.45], "clear": 0.8 },
+  "priceLines": [
+    { "match": "grok", "clearTok": 190000, "idleClearMin": 25 },
+    { "match": "^gpt", "clearTok": 260000, "idleClearMin": 25 }
+  ]
+}

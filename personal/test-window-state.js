@@ -12,6 +12,18 @@ const put = (s) => fs.writeFileSync(path.join(dir, ws.FILE), JSON.stringify(s));
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
 t('nothing saved → fallback', () => assert.deepStrictEqual(ws.load(dir, screen([main]), FB), { bounds: FB, maximized: false }));
+t('first launch: 1280×820 fits a laptop screen as is (wide enough for side-by-side)', () => {
+  const b = ws.load(dir, screen([main]), { width: 1280, height: 820 }).bounds;
+  assert.deepStrictEqual(b, { width: 1280, height: 820 }); assert.ok(b.width >= 1100);
+});
+t('first launch on a small screen → clamped to 90% of the work area', () => {
+  const small = { id: 3, workArea: { x: 0, y: 25, width: 1280, height: 775 } };
+  assert.deepStrictEqual(ws.load(dir, screen([small]), { width: 1280, height: 820 }).bounds, { width: 1152, height: 697 });
+});
+t('first launch never below the window minimum', () => {
+  const tiny = { id: 4, workArea: { x: 0, y: 0, width: 600, height: 400 } };
+  assert.deepStrictEqual(ws.firstSize({ width: 1280, height: 820 }, tiny.workArea), { width: 640, height: 480 });
+});
 t('saved on main screen → same bounds', () => {
   put({ x: 100, y: 60, width: 1200, height: 800, maximized: false });
   assert.deepStrictEqual(ws.load(dir, screen([main]), FB).bounds, { x: 100, y: 60, width: 1200, height: 800 });
@@ -30,6 +42,10 @@ t('collapsed size in file → raised to min', () => {
   const b = ws.load(dir, screen([main]), FB).bounds; assert.ok(b.width >= 640 && b.height >= 480);
 });
 t('broken file → fallback', () => { fs.writeFileSync(path.join(dir, ws.FILE), '{'); assert.deepStrictEqual(ws.load(dir, screen([main]), FB).bounds, FB); });
+t('saved bounds win over the first-launch size (existing users keep theirs)', () => {
+  put({ x: 100, y: 60, width: 980, height: 780 });
+  assert.deepStrictEqual(ws.load(dir, screen([main]), { width: 1280, height: 820 }).bounds, { x: 100, y: 60, width: 980, height: 780 });
+});
 t('track skips a collapsed window, saves a normal one', () => {
   fs.rmSync(path.join(dir, ws.FILE), { force: true });
   const h = {}; let b = { x: 1, y: 30, width: 0, height: 0 };

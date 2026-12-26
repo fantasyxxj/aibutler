@@ -47,6 +47,8 @@ function applyStrings(payload) {
   document.documentElement.style.setProperty('--tool-done-label', JSON.stringify(` · ${t('tool_done')}`));
   window.MD_I18N = S;                           // md.js/widgets.js 的用户可见文案跟着界面语言走
   setStatus(_statusKey, _statusOverride);       // 状态条是拼出来的, 切完语言要重拼
+  if (window.SopCard) window.SopCard.redrawAll();   // Redraw SOP cards in the new language
+  if (window.McpQaNote) window.McpQaNote.redrawAll();
 }
 
 function fillLocales(el, locales, current) {
@@ -101,6 +103,8 @@ function addMsgTo(tab, role, text, ts) {
   // 🔴 dataset.ts 存原始时间戳: msg-time 里那个 "16:35" 解析不回绝对时间, 而翻页要拿它当游标去日志定位。少了它就只能退回数条数, 那正是丢消息的老病根。
   el.dataset.h = '1';
   if (ts != null) el.dataset.ts = String(new Date(ts).getTime() || '');
+  // 实时气泡(ts 省略)没有落盘时刻, 记下上屏时刻 —— 往上翻要拿它当游标, 否则屏幕上全是实时气泡时游标落空, 日志里这同一段会被整段再画一遍(12-25 插话55)
+  else if (ts === undefined) el.dataset.live = String(Date.now());
   if (tab._insertBefore) {                        // 往上拉: 插到顶部那批的前面, 而不是追加到底
     tab.chat.insertBefore(el, tab._insertBefore);
     tab.msgEls.splice(tab._insertAt++, 0, el);
@@ -119,6 +123,7 @@ const bodyOf = (el) => (el && el._body) || el;
 // 所以屏幕只留最近这些条, 更早的**销毁**, 内存里一个对象都不留(作者: "留着对象没用")。
 // 要回看就滚到顶, 从磁盘日志重新读出来渲染 —— 90% 的时候没人往上翻, 不该为这 10% 常驻内存。
 const SCREEN_MSG_CAP = 400;
+const LIVE_SLACK_MS = 2000;
 const PAGE_MSGS = 100, HARD_MSG_CAP = 1200;   // 后者: 往上翻着不放也绝不越过, 防 DOM 无限堆
 const NEAR_TOP_PX = 120; let replayDepth = 0;   // 后者 >0 = 正在回放历史: 下面两个动作全程跳过, 由 loadHistory 结束时统一补一次。每条都做等于每条强制一次同步布局(它们都要碰 scrollHeight), 400 条实测 2.5 秒, 跳过后 75 毫秒。用计数不用布尔: 多个标签可能同时回放, 布尔会被先结束的那个提前关掉。
 function trimChat(tab) { if (replayDepth) return;
@@ -138,8 +143,9 @@ function trimChat(tab) { if (replayDepth) return;
 // 进快照不进日志), 条数对不上就整段跳过, 表现为"上一条从今天早上跳到昨天下午"。详见 chat-store。
 async function restoreOlder(tab) {
   if (tab._paging) return;
-  const _f = tab.chat.querySelector('.msg[data-h][data-ts]');   // 屏幕上最早那条落盘消息; 没有 → 0 = 从最新取
-  const before = _f ? Number(_f.dataset.ts) : 0;
+  // 屏幕上最早那条落盘消息或实时气泡; 都没有 → 0 = 从最新取。实时气泡上屏比它落盘的时刻晚几毫秒(主进程先记后推), 所以往前让 LIVE_SLACK_MS, 免得把它自己的日志那份收进来
+  const _f = tab.chat.querySelector('.msg[data-h][data-ts], .msg[data-h][data-live]');
+  const before = !_f ? 0 : _f.dataset.ts ? Number(_f.dataset.ts) : Number(_f.dataset.live) - LIVE_SLACK_MS;
   // 🔴 记的是"翻到哪个时间点问到过空", 不是"已到顶"的布尔 —— 布尔会把**当时**没得翻固化成永远没得翻:
   // 刚装上这版时日志还是空的, 随手往上滚一下就永久关掉了。时间点会自愈: 只有再次翻到同一个或更早的位置才短路。
   if (tab._emptyBefore != null && before && before <= tab._emptyBefore) return;
@@ -357,7 +363,7 @@ refreshUiPackages();
 /* 装包可以发生在开窗之后(bus 下发 / packages.local 落盘), 而上面两份都是缓存 ——
    不重取的话新装的包在这个窗口里永远是"没装这个界面包", 用户得重开 app 才看得见。
    命令目录必须一起刷: 包带的命令走的是同一份热更目录, 漏了它包里的 {{cmd:}} 按钮会犯同样的毛病。 */
-window.butler.onPackagesChanged(() => { refreshUiPackages(); refreshCommandCatalog(); pluginErrSeen.clear(); });
+window.butler.onPackagesChanged(() => { refreshUiPackages().then(() => { const known = (id) => !!uiPkgs[id]; for (const tb of tabs.values()) if (tb.board) tb.board.prune(known); window.Board.pruneInline(document, known, S.ui_pkg_gone); }); refreshCommandCatalog(); pluginErrSeen.clear(); });   // 删了的包: 板上和气泡里开着的面板一起停掉(board.js prune)
 
 // 包界面报过的错(重装包时清空, 修好的包再坏要能再报一次)
 const pluginErrSeen = new Set();
@@ -389,10 +395,11 @@ const uiSandbox = window.UiSandbox.create({
      🔴 失败不看 notify_ai 一律告诉人格(不然它不知道自己的插件坏了), 但同一句报错到重装前只说一次:
         30 秒一刷的面板调一个不存在的命令, 每次都叫醒人格就是刷屏 + 白计费。 */
   runCommand: async (name, args, from) => {
-    const r = await window.butler.runCommand(name, args);
     const sid = (from && from.node && sidOfPanelNode(from.node)) || activeSid;
+    const r = await window.butler.runCommand(name, args, sid);   // sid: llm 原语借这个人格的模型
     const tab = tabs.get(sid);
     if (!r || !tab) return r;
+    openFromCommand(tab, r);
     const label = t('plugin_label', { title: pickTitle(from && from.title) || name });
     if (!r.ok) {
       const body = t('cmd_failed', { reason: r.message || t('cmd_failed_no_reason') });
@@ -402,7 +409,7 @@ const uiSandbox = window.UiSandbox.create({
       sysMsgTo(tab, `${label} ${body}`);
       window.emitUserMessage(sid, `[${name}] ${body}`, '');
     } else if (r.notifyAi) {
-      reportedPkgs.add(String(name).split('.')[0]);   // 这个面板交过结果了, 撤下时不用再告诉助手「没交」
+      reportedPkgs.add(String(name).split('.')[0]);   // This panel already reported its result; no need to tell the assistant "didn't report" when it's removed
       if (r.message) sysMsgTo(tab, `${label} ${r.message}`);
       window.emitUserMessage(sid, `[${name}] ${r.message || ''}`.trim(), '');
     }
@@ -415,9 +422,16 @@ const uiSandbox = window.UiSandbox.create({
   },
 });
 
+/* open 原语(core/primitive-open.js)的回执: 在按钮所在人格的常驻板上打开目标插件。
+   槽名就用目标 id —— 同一个插件已经开着就是同一个槽, 板会切过去并把参数推给它(onPush), 不另开一个。 */
+function openFromCommand(tab, r) {
+  if (!tab || !tab.board || !r || !r.ok || !r.open || !r.open.id) return;
+  tab.board.paintUi(r.open.id, r.open.id, '', r.open.args || {}, r.open.full === true);
+}
+
 /* 挂之前先把它上次存的东西取回来 —— 沙箱起来后第一件事就是收 init, 那时候
    状态得已经在手上。晚一步的话包会看到"我明明存过却是空的", 而且只在第一次出现。 */
-// 面板交过结果的包 id(按包算, 重新挂上时清掉)。声明 await_result 的面板被用户从常驻板撤下时, 没交过才告诉助手。
+// Package ids of panels that already reported a result (tracked per package, cleared when remounted). When a user removes an await_result panel from the persistent board, the assistant is told only if it hadn't reported yet.
 const reportedPkgs = new Set();
 function mountUi(node, pkg, openArgs) {
   reportedPkgs.delete(pkg && pkg.id);
@@ -433,7 +447,8 @@ const widgets = window.MdWidgets.create({
   /* 命令跑完要不要告诉 AI, 由目录说了算(翻屏的不告诉 —— 18 屏就是 18 次计费)。
      发给哪个人格用当前标签: 按钮得看得见才按得下去, 看得见的就是当前标签。 */
   runCommand: async (name, args) => {
-    const r = await window.butler.runCommand(name, args);
+    const r = await window.butler.runCommand(name, args, activeSid);
+    openFromCommand(tabs.get(activeSid), r);
     // 发给模型的带 [命令名] 前缀(它要知道是哪个包哪条命令触发的), 画在屏幕上的只留人话:
     // 那个前缀是机器标记, 用户刚点的按钮就在上面几行, 再回显一遍内部 id 是纯噪音。
     // 🔴 没人话就传空串 = 屏幕上一个气泡都不画(见 emitUserMessage)。别 fallback 成命令名:
@@ -602,7 +617,7 @@ function settleBubble(tab, bub, text) {
 function finalizeAssistantBubble(tab) {
   const bub = tab.activeBubble;
   if (!bub) return;
-  if (settleBubble(tab, bub) !== false) (tab.settledBubbles ||= []).push(bub);   // 紧接着来(算边界的)工具调用的话, 它们就是过程话
+  if (settleBubble(tab, bub) !== false) (tab.settledBubbles ||= []).push(bub);   // Tool calls that immediately follow (counted as a boundary) are narration
   tab.activeBubble = null;
 }
 
@@ -737,9 +752,12 @@ function makeTab(meta, { activate = false } = {}) {
     host: (where) => (where === 'side' ? sideEl : boardEl), locale: () => curLocale,
     uiPackage: (id) => uiPkgs[id] || null,
     mountUi,
+    // 工作台(workbench.js): 标题栏上的全屏 / 卷起 / 退出键, 和全屏打开
+    workbenchTools: (card, el) => { if (window.Workbench) window.Workbench.tools(card, el); },
+    onFull: (card) => { if (window.Workbench) window.Workbench.full(card, meta.sid); },
     // 撤下/钉上的黑名单持久化(写在 board.js 里, 读在 loadHistory 渲染前用 setRemoved 补一次)。
     persistRemoved: (removed) => { window.butler.boardStateWrite(meta.sid, removed).catch(() => {}); },
-    // 用户撤下一个等结果的面板(包声明 await_result)而没交过结果: 替它告诉助手, 助手不会一直干等
+    // If the user removes a panel awaiting a result (package declares await_result) before it reported: tell the assistant on its behalf, so it isn't left waiting forever
     onUserClose: (slot) => {
       const pkg = uiPkgs[slot];
       if (!pkg || !pkg.await_result || reportedPkgs.has(pkg.id)) return;
@@ -816,6 +834,12 @@ async function closeTab(sid) {
   if (!window.confirm(t('close_tab_confirm', { name: nm }))) return;
   const r = await window.butler.closeSession(sid);
   if (!r || !r.ok) return;
+  dropTab(sid);
+}
+// Only tears down the tab in the UI (the session on the main-process side is already closed): closing a tab and memory-edit-mode going offline (frozen-note.js) both go through here
+function dropTab(sid) {
+  const tab = tabs.get(sid);
+  if (!tab) return;
   const order = [...tabs.keys()];
   const idx = order.indexOf(sid);
   tab.panel.remove(); tab.tabEl.remove();
@@ -847,6 +871,9 @@ function paintHistoryMsg(tab, m, srcs) {
   // display:'' = 当初就没画给人看的(包按钮触发、命令没返回人话)。重绘也不该画,
   // 否则关一次窗口再开, 那些机器标记就全冒出来了。
   if (!m || m.display === '') return null;
+  if (window.SopCard && window.SopCard.owns(m)) return window.SopCard.paint(tab, m);   // SOP progress card / list card / draft card (sop-card.js)
+  if (window.GuardCard && window.GuardCard.owns(m)) return window.GuardCard.paint(tab, m);   // 授权卡片(guard-card.js)
+  if (window.McpQaNote && window.McpQaNote.owns(m)) return window.McpQaNote.paint(tab, m);   // memory-MCP question line (mcp-qa-note.js)
   let el;
   if (srcs) el = renderImageMessage(tab, m.role, m.text, srcs, m.ts != null ? m.ts : null);
   else if (m.role === 'user' && Array.isArray(m.imgs) && m.imgs.length) {
@@ -926,11 +953,16 @@ function renderAttachStrip() {
   });
 }
 function fileToAttachment(file) {
+  // 盘上有原路径的非图片文件不读内容、不复制: 只交路径, 人格按原路径去读(12-17 作者定)。
+  // 图片照旧读成 base64 —— 要直接给模型看; 粘贴来的没有原路径, 也照旧读、由主进程落盘。
+  const sourcePath = (window.butler.pathOf && window.butler.pathOf(file)) || '';
+  const mediaType = file.type || 'application/octet-stream';
+  if (sourcePath && !mediaType.startsWith('image/')) return Promise.resolve({ mediaType, name: file.name || 'file', sourcePath, size: file.size });
   return new Promise((resolve) => {
     const r = new FileReader();
     r.onload = () => {
       const b64 = String(r.result).split(',')[1] || '';
-      resolve({ mediaType: file.type || 'application/octet-stream', base64: b64, name: file.name || 'file' });
+      resolve({ mediaType, base64: b64, name: file.name || 'file', sourcePath });
     };
     r.readAsDataURL(file);
   });
@@ -1025,7 +1057,7 @@ window.butler.onTextDone((sid) => {
   finalizeAssistantBubble(tab);
   maybeScroll(tab);
 });
-window.butler.onResult((sid, { finalText, interrupted, card, merged, withPrev }) => {
+window.butler.onResult((sid, { finalText, interrupted, card, merged, alone, withPrev }) => {
   const tab = tabs.get(sid);
   if (!tab) return;
   clearActivity(tab);   // 一段回复收尾, 撤活动状态行
@@ -1033,6 +1065,7 @@ window.butler.onResult((sid, { finalText, interrupted, card, merged, withPrev })
   const prev = merged && !tab.activeBubble ? [...tab.chat.querySelectorAll('.msg.assistant:not(.narration):not(.thinking)')].pop() : null;
   if (prev) { bodyOf(prev).textContent = merged; renderMd(bodyOf(prev)); maybeScroll(tab); }
   else if (merged) settleBubble(tab, addMsgTo(tab, 'assistant', ''), merged);
+  else if (alone && !tab.activeBubble) settleBubble(tab, addMsgTo(tab, 'assistant', ''), finalText);   // 补发控件轮没东西可并(头一条只有写错的控件): 自己一个气泡
   if (tab.activeBubble) {
     const body = bodyOf(tab.activeBubble);
     tab.activeBubble.classList.remove('thinking');
@@ -1049,7 +1082,7 @@ window.butler.onResult((sid, { finalText, interrupted, card, merged, withPrev })
   // 这一轮说完了: 最后那段是回答, 下一轮的工具调用不能回头把它标成过程话。放在上面定稿之后 ——
   // 断流的回合没走 onTextDone, 气泡到这里才定稿, 先清再定稿会把它塞回去(12-07 被截断的回答变灰)
   tab.settledBubbles = [];
-  // 内核判定前一段也是回复(最后只剩一句短收尾/只放了控件, core/agent/util.js replyPlan): 把它的灰去掉, 跟交出去的那份一致
+  // If the core decides the previous segment is also part of the reply (only a short closing line / just controls left, see core/agent/util.js replyPlan): remove its grey-out, to match the delivered copy
   if (withPrev) for (const b of tab.prevSegBubbles || []) b.classList.remove('narration');
   tab.prevSegBubbles = [];
   // 程序贴的卡片(速查卡提议): 跟历史里的系统卡片同一种画法, 带按钮
@@ -1087,11 +1120,11 @@ window.butler.onTool((sid, tool) => {
   if (sid === activeSid) setStatus('tool', tool && tool.desc ? `🟡 ${tool.desc}` : null);
   finalizeAssistantBubble(tab);
   // 工具前说的话是边做边说的过程, 不是回答: 画成过程行(同 Claude Code), 交出去的回复只取最后一步
-  // 记账类工具和 plugin_open 不是段落边界(boundary=false), 前面的话仍是回答; 跟内核 deliveredText 同一判据(core/agent/util.js NON_BOUNDARY_TOOLS)
-  // 退灰的这几个记下来: 回合收尾内核若说前一段也是回复(withPrev), 再把灰去掉。这次没新话就不动, 跟内核切段一样
-  if (!(tool && tool.boundary === false)) {   // 工具前收尾当前文本气泡 → 顺序: 文本→工具→后续文本
+  // Bookkeeping tools and plugin_open are not paragraph boundaries (boundary=false); the preceding text is still part of the answer — same criterion as the core's deliveredText (core/agent/util.js NON_BOUNDARY_TOOLS)
+  // Track the ones that got greyed out: if the core says at turn end that the previous segment is also a reply (withPrev), remove the grey-out. If there's no new text this time, leave it as is — same as how the core splits segments
+  if (!(tool && tool.boundary === false)) {   // Close out the current text bubble before the tool call → order: text → tool → following text
     const seg = tab.settledBubbles || [];
-    if (!(tool && tool.keep)) for (const b of seg) b.classList.add('narration');   // keep: 这段带格式(表格/列表/图/控件), 是结果不退灰(core/agent/util.js isFormattedSeg)
+    if (!(tool && tool.keep)) for (const b of seg) b.classList.add('narration');   // keep: this segment has formatting (table/list/image/controls); it's a result, so it doesn't get greyed out (core/agent/util.js isFormattedSeg)
     if (seg.length) tab.prevSegBubbles = seg;
     tab.settledBubbles = [];
   }
@@ -1128,41 +1161,107 @@ window.butler.onUsage((sid, u) => {
 const authBanner = document.getElementById('authBanner');
 const authBannerText = document.getElementById('authBannerText');
 const authReloginBtn = document.getElementById('authReloginBtn');
+const authOpenFileBtn = document.getElementById('authOpenFileBtn');
+const authRetryBtn = document.getElementById('authRetryBtn');
 
-// 🔴 重登按钮只给 oauth_expired —— 那是唯一一类重登真能修的。其余三类给按钮等于把人往死路上指:
+// 🔴 重登按钮只给 oauth_expired —— 那是唯一一类重登真能修的。其余几类给按钮等于把人往死路上指:
 // 额度满、key 写错、403 组织校验, 重登一万次也是同一个结果。它们改为显示报错原文, 让用户
 // 看得见真因(2026-08-26 之前全部被说成"登录失效", 于是有人反复重登, 永远修不好)。
+// settings_override 单列文案(不进这张表): 它不是"登录失效"的某一种, 是本机设置文件盖过了
+// 好好的订阅登录, 消息要点名文件+键名, 固定模板套不进 ACCESS_BANNER_TEXT 那种 {name} 单槽。
 const ACCESS_BANNER_TEXT = {
   oauth_expired: 'auth_expired_named',
   quota: 'access_quota_named',
   org_forbidden: 'access_org_forbidden_named',
   key_bad: 'access_key_bad_named',
   no_model: 'access_no_model_named',
-  chatgpt_auth: 'access_chatgpt_auth_named',   // ChatGPT 订阅: 去系统设置重新登录 ChatGPT, 不给 Claude 那个重登按钮
+  chatgpt_auth: 'access_chatgpt_auth_named', region: 'access_region_named',   // ChatGPT 订阅: 去系统设置重新登录 ChatGPT, 不给 Claude 那个重登按钮 · 地区被拒: 后面接主进程按代理状态给的修法(d.hint)
 };
+// One entry per persona (sid): a fault belongs to the persona that hit it, and only that persona clears it —
+// by recovering, switching access, or being closed. One shared banner with one shared "ok" signal stayed up
+// for good once the faulty persona was closed, over a persona that worked fine (12-15, seen on Windows).
+// The banner shows the latest fault; its name switches to that persona; × hides it until it faults again.
+const accessFaults = new Map();   // sid → { kind, name, msg, file? } — file only set for settings_override (「打开这个文件」按钮用)
+const authBannerClose = document.getElementById('authBannerClose');
+function renderAccessBanner() {
+  const last = [...accessFaults.entries()].pop();
+  if (!last) { authBanner.classList.add('hidden'); return; }
+  const [sid, f] = last, kind = f.kind;
+  authBannerText.textContent = f.msg;
+  authBannerText.classList.toggle('link', !!sid && tabs.has(sid) && sid !== activeSid);
+  authBannerText.onclick = () => { if (sid && tabs.has(sid)) switchTab(sid); };
+  authReloginBtn.classList.toggle('hidden', kind !== 'oauth_expired');
+  if (kind === 'oauth_expired') { authReloginBtn.disabled = false; authReloginBtn.textContent = t('relogin'); }
+  // settings_override 的出口是「打开这个文件」(去删那几行) + 「重试」(拆流重建, 不走 OAuth) ——
+  // 刻意不给重登按钮: OAuth 走通了也还是同一份 key 盖在上面, 重登一次都修不好。
+  const isOverride = kind === 'settings_override';
+  authOpenFileBtn.classList.toggle('hidden', !isOverride || !f.file);
+  authRetryBtn.classList.toggle('hidden', !isOverride);
+  if (isOverride) { authRetryBtn.disabled = false; authRetryBtn.textContent = t('btn_access_retry'); }
+  authBanner.classList.remove('hidden');
+}
 window.butler.onAuthExpired((d) => {
   const kind = (d && d.kind) || 'oauth_expired';
   const name = (d && d.name) ? d.name : 'AI';
-  let msg = t(ACCESS_BANNER_TEXT[kind] || 'auth_expired_named', { name });
-  // 认不出来的那类连文案都不该编 —— 原样显示, 别给结论。
-  if (d && d.raw && kind !== 'oauth_expired') msg += ' · ' + t('access_raw_detail', { raw: d.raw });
-  authBannerText.textContent = msg;
-  authBanner.classList.remove('hidden');
-  if (kind === 'oauth_expired') {
-    authReloginBtn.classList.remove('hidden');
-    authReloginBtn.disabled = false;
-    authReloginBtn.textContent = t('relogin');
+  const conflicts = (d && d.conflicts) || [];
+  let msg, file = null;
+  if (kind === 'settings_override') {
+    // 多个文件都冲突时全列出来; 一个都没扫到(只命中了 stderr 信号)就退回显示报错原文。
+    // "A 里的 B" 那句跟语言走(t() 这个键), 枚举用的逗号/分号用 ASCII, 放哪种语言里都不扎眼。
+    const detail = conflicts.length ? conflicts.map((c) => t('access_settings_conflict_item', { file: c.file, keys: c.keys.join(', ') })).join('; ') : (d.raw || '');
+    msg = t('access_settings_override_named', { name, detail });
+    file = conflicts.length ? conflicts[0].file : null;
   } else {
-    authReloginBtn.classList.add('hidden');
+    msg = t(ACCESS_BANNER_TEXT[kind] || 'auth_expired_named', { name }); if (d && d.hint) msg += (/[。！？]$/.test(msg) ? '' : ' ') + d.hint;   // hint: 地区被拒时主进程按代理状态给的修法
+    // 认不出来的那类连文案都不该编 —— 原样显示, 别给结论。
+    if (d && d.raw && kind !== 'oauth_expired') msg += ' · ' + t('access_raw_detail', { raw: d.raw });
+  }
+  const sid = (d && d.sid) || '';
+  accessFaults.delete(sid);   // re-insert so it becomes the latest
+  accessFaults.set(sid, { kind, name, msg, file });
+  renderAccessBanner();
+});
+// With a sid: that persona recovered / switched access / was closed. Without: a global fix (Claude re-login).
+window.butler.onAuthOk((d) => {
+  if (d && d.sid) accessFaults.delete(d.sid); else accessFaults.clear();
+  renderAccessBanner();
+});
+if (authBannerClose) authBannerClose.addEventListener('click', () => {
+  const last = [...accessFaults.keys()].pop();
+  accessFaults.delete(last);
+  renderAccessBanner();
+});
+if (authOpenFileBtn) authOpenFileBtn.addEventListener('click', () => {
+  const last = [...accessFaults.values()].pop();
+  if (last && last.file) window.butler.openPath(last.file, true).catch(() => {});
+});
+if (authRetryBtn) authRetryBtn.addEventListener('click', async () => {
+  const last = [...accessFaults.entries()].pop();
+  const sid = last && last[0];
+  authRetryBtn.disabled = true;
+  authRetryBtn.textContent = t('relogin_ing');
+  const r = await window.butler.accessRetry(sid).catch((e) => ({ ok: false, error: String(e && e.message || e) }));
+  if (r && r.ok) { accessFaults.delete(sid); authBanner.classList.add('hidden'); }
+  else {
+    authRetryBtn.disabled = false;
+    authRetryBtn.textContent = t('btn_access_retry');
+    if (r && r.error) authBannerText.textContent += ' · ' + t('relogin_failed', { err: r.error });
   }
 });
-window.butler.onAuthOk(() => authBanner.classList.add('hidden'));
+
+// 等浏览器期间横幅上给「重新打开登录页 · 取消」; 取消了就回到点之前那样(有故障还显示「重新登录」, 没有就收起)
+const authWaitBtns = [document.getElementById('authReopenBtn'), document.getElementById('authCancelBtn')];
+const authWaiting = (on) => { for (const b of authWaitBtns) if (b) b.classList.toggle('hidden', !on); };
+if (authWaitBtns[0]) authWaitBtns[0].addEventListener('click', () => window.butler.claudeLoginReopen().catch(() => {}));
+if (authWaitBtns[1]) authWaitBtns[1].addEventListener('click', () => window.butler.claudeLoginCancel().catch(() => {}));
 
 // 首登点了"连接 Claude": 授权在后台跑, 启动不再等它 → 这条横幅就是它唯一的进度显示。
-// 等待期间把按钮收起来: 那次授权已经在飞, 再点一次只会跟上同一个单飞, 白点。
+// 等待期间把「重新登录」收起来: 那次授权已经在飞, 再点一次只会跟上同一个单飞, 白点。
 window.butler.onAuthPending((d) => {
+  authWaiting(!(d && d.done));
+  if (d && d.done && d.error === 'cancelled') { renderAccessBanner(); return; }
   if (d && d.done) {
-    authBannerText.textContent = t('relogin_failed', { err: d.error || t('unknown_error') });
+    authBannerText.textContent = d.why || t('relogin_failed', { err: d.error || t('unknown_error') });   // why: 主进程按代理状态翻好的原因 + 修法
     authReloginBtn.classList.remove('hidden');
     authReloginBtn.disabled = false;
     authReloginBtn.textContent = t('relogin_retry');
@@ -1177,11 +1276,16 @@ authReloginBtn.addEventListener('click', async () => {
   authReloginBtn.disabled = true;
   authReloginBtn.textContent = t('relogin_ing');
   authBannerText.textContent = t('relogin_browser');
+  authReloginBtn.classList.add('hidden'); authWaiting(true);
   const r = await window.butler.relogin();
+  authWaiting(false);
   if (r && r.ok) {
     authBanner.classList.add('hidden');
+  } else if (r && r.error === 'cancelled') {
+    renderAccessBanner();
   } else {
-    authBannerText.textContent = t('relogin_failed', { err: (r && r.error) || t('unknown_error') });
+    authReloginBtn.classList.remove('hidden');
+    authBannerText.textContent = (r && r.why) || t('relogin_failed', { err: (r && r.error) || t('unknown_error') });
     authReloginBtn.disabled = false;
     authReloginBtn.textContent = t('relogin_retry');
   }
@@ -1739,6 +1843,7 @@ function showPersona(p) {
   personaDir.title = `${t('dir_label')}: ${p.homeDir}\n${t('mem_label')}: ${p.memoryDir}`;
   document.title = `${t('title')} v${window.butler.version} · ${p.name || ''}`;
   if (window.ModelSwitch) window.ModelSwitch.show(p.homeDir);
+  if (window.GuardGrants) window.GuardGrants.show(p); if (window.ProxyChip) window.ProxyChip.show(p);   // 顶栏「已授权」(guard-grants.js) · 「代理: 用 / 不用」(proxy-chip.js)
 }
 
 // Mermaid 一次性初始化 (securityLevel:'strict' 禁止图内 <script> / 点击回调; startOnLoad:false 由 renderMd 手动 render)
@@ -1774,6 +1879,7 @@ window.butler.onLocaleChanged((payload) => {
   const list = (r && r.sessions) || [];
   const active = (r && r.active) || (list[0] && list[0].sid);
   for (const meta of list) makeTab(meta, { activate: meta.sid === active });
+  if (!list.length && r && r.frozen && r.frozen.length) { window.frozenNote.show(r.frozen); return; }   // Only for personas currently editing memory → show "editing", not the empty-state screen
   if (!list.length) { await window.emptyState.maybeShow(); return; }   // 没人格 → 空状态屏(接 AI + 选目录 + 点了才建)
   await refreshTabsFromRegistry();   // 启动时从登记簿再同步一次名字/头像(重启后 meta 可能是旧的)
   input.focus();

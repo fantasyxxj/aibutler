@@ -8,6 +8,7 @@ import { classify, backoffMs } from './errors.js';
 import { userToModel, toolOutputToModel, toolOutputToBlock, errorOutput, toCcUsage } from './convert.js';
 import { runPreToolUse } from './hooks.js';
 import { systemMessages, markMessages } from './providers/cache.js';
+import { reasoningRejected } from './providers/thinking.js';
 import type { ToolOutput, BuiltinTool, SubagentOpts, SubagentResult } from './tools/registry.js';
 import type { BgStart } from './background.js';
 import { STRUCTURED_OUTPUT } from './tools/agent.js';
@@ -79,6 +80,11 @@ export async function runTurn(s: Session, batch: any[], signal: AbortSignal): Pr
           break;
         }
         const c = classify(e);
+        // 报错原文点名 reasoning.effort / reasoning_effort：当前请求升一档再发。没点名的 400 不升。
+        if (reasoningRejected(c.message) && s.bumpReasoning()) {
+          s.log(`[api] ${s.modelId} 推理档被拒, 升一档再发: ${c.message.slice(0, 240)}`);
+          continue;
+        }
         // 内容被拒: 改掉出问题的那块再发, 最多三次(缩图两级, 第三次换成文字说明; 超长先截最长的工具结果)
         const fix = c.rejected && rescues < MAX_RESCUES ? rescue(s, pendingFrom, c, ++rescues) : null;
         if (fix && fix.edge) rescuedEdge = fix.edge;
@@ -305,7 +311,7 @@ async function execTool(s: Session, call: StepCall, signal: AbortSignal): Promis
     const runSubagent = s.isChild ? undefined : (prompt: string, o: SubagentOpts) => runChild(s, prompt, o, signal);
     const startBackground = s.isChild ? undefined : (o: BgStart) => s.bg.start({ ...o, toolUseId: call.id });
     const sendToAgent = s.isChild ? undefined : (to: string, message: string) => sendToChild(s, to, message, call.id);
-    out = await entry.run(v.input, { cwd: s.cwd, signal, env: s.env, complete, runSubagent, startBackground, sendToAgent,
+    out = await entry.run(v.input, { cwd: s.cwd, signal, env: s.env, fetch: s.opts.fetch, complete, runSubagent, startBackground, sendToAgent,
       stopBackground: s.isChild ? undefined : (id: string) => s.bg.stop(id), sessionId: s.sessionId, toolUseId: call.id });
   } catch (e: any) {
     out = errorOutput(`<tool_use_error>${e && e.message ? e.message : String(e)}</tool_use_error>`);
@@ -426,7 +432,7 @@ export function uuid(): string {
   });
 }
 
-function dropReasoning(history: any[]): any[] {
+export function dropReasoning(history: any[]): any[] {
   return history
     .map((m) => (m.role !== 'assistant' || !Array.isArray(m.content)) ? m
       : { ...m, content: m.content.filter((p: any) => p.type !== 'reasoning' && p.type !== 'redacted-reasoning') })

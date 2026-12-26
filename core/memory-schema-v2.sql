@@ -117,6 +117,8 @@ CREATE TABLE IF NOT EXISTS history (
   actor   TEXT DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_history_node ON history(node_id, at);
+-- 1.3 作废转边的账(op='edge_move', core/store-v2/edge-journal.js)要按 op 捞在账的几行, 不扫整张历史
+CREATE INDEX IF NOT EXISTS idx_history_op ON history(op);
 
 -- ── 向量(不变, 只是主键跟着换数字) ───────────────────────────────
 -- 喂 embedder 的配方是 title+claim+keywords, 不喂 body: 长正文毒化向量(hubness), 真库实测。

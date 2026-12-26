@@ -139,7 +139,7 @@ class McpChannelsMixin {
           return `找到 ${list.length} 个:\n${lines.join('\n')}${list.length > 1 ? '\n不止一个时让用户挑, 别自己猜。' : ''}`;
         } },
       send: { req: ['to_agent', 'text'], opt: ['payload', 'bus'],
-        hint: 'to_agent 写 "all" 是广播。payload 是给对方的结构化数据。',
+        hint: 'to_agent "all" (broadcast) is for hub admin accounts only; others are refused. payload is structured data for the recipient. A reply saying the other side has not agreed yet means the message is held, not delivered.',
         run: async (a, ep) => {
           // 平铺参数里没声明的 payload 常被模型写成 JSON 字符串, 原样转发服务端回 422(它要 dict)
           let payload = a.payload;

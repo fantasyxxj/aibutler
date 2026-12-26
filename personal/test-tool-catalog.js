@@ -66,18 +66,20 @@ const t = (name, ok, extra = '') => { if (ok) { pass++; console.log(`  ✅ ${nam
   // 人格会因此少查少沉, 而这种退化**不报错**: 工具还在、名字还在、测试还绿, 只是没人再去查了。
   // 所以只能靠断言守。⚠️ 记忆工具注册在两处(v2 走 memory-tools-v2.js, v1 走 agent.js),
   // 只改一处会静默失效 —— 2026-08-20 实测踩过, 5 个只中 1 个。
-  const MUST_RESIDENT = ['memory_query', 'memory_hot', 'memory_upsert', 'memory_touch', 'memory_section'];
+  // 个人版 读正文/标用过/看最近活跃 并进了 memory_query(main/memory_tools.json merged_query), 常驻只剩两件
+  const MUST_RESIDENT = ['memory_query', 'memory_upsert'];
+  t('并掉的三件没再注册', !['memory_hot', 'memory_touch', 'memory_section'].some((n) => names.includes(n)), names.filter((n) => /memory_(hot|touch|section)$/.test(n)).join(','));
   const isResident = (n) => {
     const d = server.instance._registeredTools[n];
     return !!(d && d._meta && d._meta['anthropic/alwaysLoad']);
   };
   const missing = MUST_RESIDENT.filter((n) => !isResident(n));
-  t('五件记忆工具都标了 alwaysLoad', missing.length === 0,
+  t('常驻的记忆工具都标了 alwaysLoad', missing.length === 0,
     missing.length ? `掉了: ${missing.join(',')}` : MUST_RESIDENT.join(','));
   // 反向也要守: 名额是有代价的(每轮都注入), 不能谁都往里塞。compact_context 是低频动作,
   // 刻意排除在外 —— 它要是哪天被加回来, 说明判据又漂回"反正占比小"了。
   const extra = names.filter((n) => isResident(n) && !MUST_RESIDENT.includes(n));
-  t('没有多余的常驻工具', extra.length === 0, extra.length ? `多了: ${extra.join(',')}` : '仅此五件');
+  t('没有多余的常驻工具', extra.length === 0, extra.length ? `多了: ${extra.join(',')}` : '仅此两件');
 
   console.log('\n=== T5: 空参保护(入参整体丢成 {} 时给人话, 不给 zod 原文) ===');
   // 这条守的是 agent.js guardEmptyArgs 那个钩子点。它扎在 MCP SDK 的私有 _requestHandlers 上,
@@ -99,8 +101,12 @@ const t = (name, ok, extra = '') => { if (ok) { pass++; console.log(`  ✅ ${nam
   // 而不是"有没有必填字段"。同一个结论本文件上方注释里早写过(按 input 空不空筛有 7.7% 假阳性)。
   const optSaid = String(((await call('plugin_find', {})).content || [{}])[0].text || '');
   t('全可选参数的工具留空调用不被拦(plugin_find)', !optSaid.includes('空对象'), optSaid.slice(0, 40));
-  const hotSaid = String(((await call('memory_hot', {})).content || [{}])[0].text || '');
-  t('memory_hot 同理(k 可选)', !hotSaid.includes('空对象'), hotSaid.slice(0, 40));
+  // memory_hot 已并进 memory_query: 不给 query 就看最近活跃。挑的工具必须真注册着(见下方 memory_doctor 假绿)
+  t('memory_query 注册着', !!server.instance._registeredTools.memory_query);
+  const hotSaid = String(((await call('memory_query', {})).content || [{}])[0].text || '');
+  t('memory_query 不给 query 不被拦, 回最近活跃', !hotSaid.includes('空对象') && !/MCP error/.test(hotSaid), hotSaid.slice(0, 40));
+  const usedSaid = String(((await call('memory_query', { used: 'no_such_node_x' })).content || [{}])[0].text || '');
+  t('memory_query(used=…) 走标用过那条路', /no nodes matched/.test(usedSaid), usedSaid.slice(0, 40));
   // 丢参 51.9% 成串(2026-08-21 普查 86683 次调用, 最长连丢 8 次)。只报"第几次"这个事实,
   // 让 AI 自己判断该不该换形态 —— 不报的话它看每次都一样, 会一直原样重试。
   const said2 = String(((await call('memory_upsert', {})).content || [{}])[0].text || '');

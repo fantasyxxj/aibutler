@@ -20,7 +20,7 @@
 //     at the turn's end the host asks once for the controls again (main/widget_retry)
 // Whether a reply needs buttons at all is the assistant's call (presentation.md), not the gate's: the old
 // whole-reply check (finalProblems) asked 139 times in 11 days, every time for a reply that was not waiting on
-// anyone, and the assistant padded it with stale buttons — removed 12-11 (作者). Only the form of controls is checked here.
+// anyone, and the assistant padded it with stale buttons — removed 12-11 (the author). Only the form of controls is checked here.
 'use strict';
 
 const FIELD = /\{\{(?:in|sel|pick|picks):/;
@@ -50,7 +50,7 @@ const stripCode = (s) => String(s).replace(FENCE, '').replace(INLINE, '');
 const KINDS = ['in', 'sel', 'pick', 'picks', 'btn', 'cmd', 'ui', 'pin', 'mark'];
 // A {{…}} that tries to be a control: a word and a colon, or a control kind's name — caught even when the
 // closing }} never comes. Any other closed {{…}} outside code is broken too: {{…}} is reserved for controls
-// the screen draws, and talking about it goes in backticks (作者 12-11: `{{4 个就按实数说}}` showed as raw text).
+// the screen draws, and talking about it goes in backticks (the author, 12-11: `{{say the actual count for the 4}}` showed as raw text).
 const CONTROLISH = new RegExp(`\\{\\{\\s*(?:[A-Za-z_-]+\\s*:|(?:${KINDS.join('|')})\\b)`);
 const BRACED = /\{\{[^\n]*?\}\}/;
 const brokenAt = (rest) => { const a = CONTROLISH.exec(rest), b = BRACED.exec(rest); return a && b ? (a.index <= b.index ? a : b) : a || b; };
@@ -190,7 +190,7 @@ const HOW = {
 };
 // Only a hint, never held back: the assistant may be talking about how controls are written (作者 11-15).
 const SOFT = new Set(['in_code', 'html_fence_hint']);
-// A bare {{text}} was meant as a button: show the very line rewritten (作者 12-11: a rejection must give the right form).
+// A bare {{text}} was meant as a button: show the very line rewritten (the author, 12-11: a rejection must give the right form).
 const asButtons = (sample) => sample.replace(/\{\{(?![A-Za-z_-]+\s*:)([^{}\n]+?)\}\}/g, '{{btn:$1}}');
 const describe = (problems) => problems.map((p) => {
   const fix = p.code === 'malformed' ? asButtons(p.sample) : p.sample;
@@ -208,7 +208,7 @@ function create(opts = {}) {
   let problems = [];
   let soft = [];             // hints only (SOFT): shown as written, the next turn gets one line about it
   let redo = false;          // something kept off still has to reach them (see needsRedo)
-  let panel = false;         // plugin_open ran this turn: the panel is the reply, so the turn is not asked for buttons (作者 11-20)
+  let panel = false;         // plugin_open ran this turn: the panel is the reply, so the turn is not asked for buttons (the author, 11-20)
   const tapLine = new RegExp(tapLines(kinds).source);
 
   const controlLine = (l) => {
@@ -326,7 +326,7 @@ function create(opts = {}) {
     /** Next turn. */
     reset() { endBlock(); cuts = []; problems = []; soft = []; redo = false; panel = false; },
     /** plugin_open ran in this turn: the turn is not asked for buttons. Which buttons may stand beside the panel is
-     *  the plugin_open receipt's business (core/agent/plugin-tools.js): none that repeat the panel's own (作者 12-11). */
+     *  the plugin_open receipt's business (core/agent/plugin-tools.js): none that repeat the panel's own (the author, 12-11). */
     panelOpened() { panel = true; },
     opened() { return panel; },
   };

@@ -35,6 +35,7 @@ class ChannelHost {
     this.stateFile = stateFile;
     this.onMessage = onMessage || null;
     this.running = new Map();   // id → { spec, impl, dir }
+    this.builtins = new Map();  // id → { typeName, send } — host-owned two-way channels (the memory MCP's questions); not in personas.json, survive install()
     this.state = {};
     try { this.state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}; } catch (_) { this.state = {}; }
   }
@@ -63,12 +64,14 @@ class ChannelHost {
     this.running.clear();
   }
 
+  addBuiltin(id, { typeName, send }) { this.builtins.set(id, { typeName, send }); }
+
   // 给 send_message 工具看的清单: 人格不带 channel 时就把这张表还给它
   list() {
     return [...this.running.values()].map(({ spec, dir }) => ({
       id: spec.id, type: spec.type, typeName: TYPE_NAMES[spec.type] || spec.type, label: spec.label || '',
       direction: dir === 'two' ? 'two-way' : 'send-only', lastChat: (this.state[spec.id] || {}).chat_id || null,
-    }));
+    })).concat([...this.builtins].map(([id, b]) => ({ id, type: id, typeName: b.typeName, label: '', direction: 'two-way', lastChat: null })));
   }
 
   status() {
@@ -78,6 +81,8 @@ class ChannelHost {
   }
 
   async send(id, { to, text } = {}) {
+    const b = this.builtins.get(id);
+    if (b) return to ? b.send({ to: String(to), text: String(text || '') }) : { ok: false, error: `channel "${id}" needs "to": the id from the message you are answering` };
     const r = this.running.get(id);
     if (!r) return { ok: false, error: `no channel "${id}"` };
     const target = to != null && to !== '' ? String(to) : (this.state[id] || {}).chat_id;

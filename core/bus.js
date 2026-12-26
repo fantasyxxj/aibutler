@@ -197,9 +197,8 @@ class BusEndpoint {
     }
   }
 
-  // —— 出向 ③ 给另一个 agent 发一句话(bothub 协议) ——
-  // 判成功看返回 id 而不是 ok: 心跳/ACK 前缀会被服务端静默 drop(id=null, dropped=silent);
-  // 30 分钟内同 (from,to,text) 三元组重发会被去重(dedup=true, id 指向原消息)。
+  // —— Outbound ③ send a message to another agent (bothub protocol) — success is judged by the returned id, not ok: heartbeat/ACK prefixes are silently dropped (dropped=silent);
+  // the same (from,to,text) within 30 minutes is deduped (dedup); if the other side hasn't agreed to talk with you yet → held (sent once they agree); if they've already refused → 403 "not accepted by the other side".
   async send({ to, text, payload = {} } = {}) {
     if (this.kind !== 'bothub') return { ok: false, error: `bus「${this.id}」不是 bothub 协议, 没有 send` };
     if (!this.agent) return { ok: false, error: `bus「${this.id}」缺 agent(本机身份), 发不出去` };
@@ -222,6 +221,7 @@ class BusEndpoint {
       }
       if (j.dropped === 'silent') return { ok: true, text: '✅ 已发(心跳/ACK 前缀, 服务端静默 drop 不入队)' };
       if (j.dedup) return { ok: true, text: `✅ 已发(30 分钟内同 (from,to,text) 重发, 服务端去重 → id=${j.id})` };
+      if (j.held) return { ok: true, text: '✅ 已发, 但对方还没同意跟你对话: 对方主人同意后才会送到(7 天内没同意就作废)' };
       return { ok: true, text: `✅ 已发 id=${j.id != null ? j.id : '?'}` };
     } catch (e) {
       return unreachable(e);

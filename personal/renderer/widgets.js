@@ -372,6 +372,24 @@
       }
       const pkg = typeof deps.uiPackage === 'function' ? deps.uiPackage(id) : null;
       if (!pkg) return widgetError(n, `${S().ui_unknown || 'unknown interface package'}: ${id}`);
+      const titleOf = (p) => (typeof p.title === 'string' ? p.title
+        : (typeof window !== 'undefined' && window.I18nPick && window.I18nPick.pickLang(p.title, typeof deps.locale === 'function' ? deps.locale() : ''))) || id;
+      // 右上角一个 ✕(作者 12-24): 关掉 = 停掉沙箱、原地留一行「已关闭 · 重新打开」, 气泡不删
+      const box = doc().createElement('span');
+      box.className = 'ui-inline';
+      const x = Object.assign(doc().createElement('button'), { type: 'button', className: 'ui-inline-x', textContent: '✕', title: S().board_close || '' });
+      x.addEventListener('click', () => {
+        const sb = box.querySelector('.ui-sandbox');
+        if (sb && sb._ui) sb._ui.destroy();
+        box.textContent = '';
+        const line = Object.assign(doc().createElement('span'), { className: 'ui-inline-closed', textContent: `${titleOf(pkg)} · ${S().ui_closed || 'closed'} ` });
+        const again = Object.assign(doc().createElement('button'), { type: 'button', className: 'md-btn', textContent: S().ui_reopen || 'reopen' });
+        again.addEventListener('click', () => { const m = doc().createElement('span'); m.dataset.spec = n.dataset.spec; box.replaceWith(m); paintUi(m); });
+        line.appendChild(again);
+        box.appendChild(line);
+      });
+      n.replaceWith(box);
+      box.append(x, n);
       deps.mountUi(n, pkg, args);
     }
 

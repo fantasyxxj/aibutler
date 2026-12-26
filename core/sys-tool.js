@@ -25,7 +25,8 @@ const OPS = {
       + '· minutes / hours (may be negative) → at shifted by that much, says if it crosses midnight.\n'
       + '· until → how long from at to until (an earlier until counts as the next day).' },
   math: { req: ['expr'], opt: ['round'], run: (a) => mathOp(a),
-    hint: 'expr = arithmetic with + - * / % ( ) and decimals, e.g. "3*1200 + 2*800". '
+    hint: 'expr = arithmetic with + - * / ( ) and decimals, e.g. "3*1200 + 2*800". % and ‰ are percent / per mille '
+      + '(write rates as given: "1180000*0.5‰", "800*30%"); remainder is "mod". '
       + 'round = floor / ceil / round to a whole number (leave it out to get the exact result).' },
 };
 
@@ -150,11 +151,14 @@ function timeOp(a, now) {
     + `\ne.g. sys(op='time', at='18:30', minutes=90)`;
 }
 
-// 四则运算的递归下降 —— 不用 eval: 参数是模型写的, 照样可能夹带别的东西
-function evaluate(src) {
+// 四则运算的递归下降 —— 不用 eval: 参数是模型写的, 照样可能夹带别的东西。
+// % ‰ 是跟在数后面的百分号 / 千分号(合同、利率照原样写, 不让模型自己换小数 —— 12-17 有助手把 0.5‰ 换算了两遍);
+// 取余写 mod。换算过的写进 conv, 结果里回显给模型和用户核对。
+function evaluate(src, conv = []) {
   const orig = String(src);
   const s = orig
     .replace(/[０-９．（）＋－＊／％]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/‰/g, '\u2030')
     .replace(/[×xX]/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-')
     .replace(/(\d),(?=\d{3}(?!\d))/g, '$1');   // 1,200 的千分位逗号
   let i = 0;
@@ -162,21 +166,32 @@ function evaluate(src) {
   const fail = (why) => { throw new Error(`${why} at position ${i + 1} of "${orig}"`); };
   function num() {
     const c = peek();
-    if (c === '(') { i++; const v = sum(); if (peek() !== ')') fail('missing )'); i++; return v; }
     if (c === '-') { i++; return -num(); }
     if (c === '+') { i++; return num(); }
-    const m = /^\d+(?:\.\d+)?|^\.\d+/.exec(s.slice(i));
-    if (!m) fail(c === undefined ? 'unexpected end' : `unexpected "${c}"`);
-    i += m[0].length;
-    return Number(m[0]);
+    let v, lit;
+    if (c === '(') { const at = i; i++; v = sum(); if (peek() !== ')') fail('missing )'); i++; lit = s.slice(at, i); }
+    else {
+      const m = /^\d+(?:\.\d+)?|^\.\d+/.exec(s.slice(i));
+      if (!m) fail(c === undefined ? 'unexpected end' : `unexpected "${c}"`);
+      i += m[0].length; v = Number(m[0]); lit = m[0];
+    }
+    const q = peek();
+    if (q === '%' || q === '\u2030') {
+      i++;
+      const r = v / (q === '%' ? 100 : 1000);
+      conv.push(`${lit}${q} = ${Number(r.toPrecision(12))}`);
+      return r;
+    }
+    return v;
   }
   function prod() {
     let v = num();
-    for (let c = peek(); c === '*' || c === '/' || c === '%'; c = peek()) {
-      i++;
+    for (let c = peek(); c === '*' || c === '/' || /^mod\b/i.test(s.slice(i)); c = peek()) {
+      const mod = c !== '*' && c !== '/';
+      i += mod ? 3 : 1;
       const r = num();
-      if ((c === '/' || c === '%') && r === 0) fail('division by zero');
-      v = c === '*' ? v * r : c === '/' ? v / r : v % r;
+      if (c !== '*' && r === 0) fail('division by zero');
+      v = c === '*' ? v * r : mod ? v % r : v / r;
     }
     return v;
   }
@@ -186,18 +201,20 @@ function evaluate(src) {
     return v;
   }
   const v = sum();
-  if (peek() !== undefined) fail(`unexpected "${s[i]}"`);
+  if (peek() !== undefined) fail(/[%\u2030] *$/.test(s.slice(0, i)) ? `"%" is percent here (remainder is "mod"), unexpected "${s[i]}"` : `unexpected "${s[i]}"`);
   return v;
 }
 
 function mathOp(a) {
   let v;
-  try { v = evaluate(a.expr); } catch (e) { return `⚠️ ${e.message}`; }
+  const conv = [];
+  try { v = evaluate(a.expr, conv); } catch (e) { return `⚠️ ${e.message}`; }
   const clean = Number(v.toPrecision(12));   // 1100.0000000000002 这种浮点尾巴
-  if (a.round === undefined || a.round === '') return `${a.expr} = ${clean}`;
+  const pre = conv.length ? `(${conv.join('; ')}) ` : '';
+  if (a.round === undefined || a.round === '') return `${pre}${a.expr} = ${clean}`;
   const f = { floor: Math.floor, ceil: Math.ceil, round: Math.round }[String(a.round).toLowerCase()];
   if (!f) return '⚠️ round must be floor / ceil / round.';
-  return `${a.expr} = ${clean} → ${a.round} ${f(clean)}`;
+  return `${pre}${a.expr} = ${clean} → ${a.round} ${f(clean)}`;
 }
 
 function sysOp(op, args, now = new Date()) {

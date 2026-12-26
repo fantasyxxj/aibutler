@@ -80,17 +80,27 @@ async function sedimentSerially(items, { reason = '退出 butler', onProgress, o
   const t0 = Date.now();
   const out = [];
   let at = -1;
-  for (const x of items) {
-    at++;
-    const left = QUIT_SEDIMENT_TOTAL_BUDGET_MS - (Date.now() - t0);
-    const r = left <= 0
-      ? { ok: false, error: '前面的人格把退出沉淀的总时间用完了, 没轮上 —— 上下文原样留着, 下次开起来还能再沉一次' }
-      : await sedimentOne(x.s, reason, SEDIMENT_DEADLINE_MS,
-        { hardCapMs: Math.min(QUIT_SEDIMENT_HARD_CAP_MS, left),
-          // 串行的代价是后面的人在排队, 而排队的人在遮罩上和"卡住了"长得一样 —— 把还剩几个一起报出去。
-          onAlive: onAlive ? (info) => onAlive(x, { ...info, queued: items.length - 1 - at }) : undefined });
-    if (onProgress) { try { onProgress(x, r); } catch (_) {} }
-    out.push({ x, r });
+  // 遮罩一出来就有「直接关闭」: 用户按下就不再等当前这个, 后面排队的也不开始(12-25 作者定)。
+  // 当前那轮不掐 —— 进程马上要退, 掐不掐都一样; 没存的活靠 keepContextOnSedimentFail 留在上下文里。
+  const forced = new Promise((resolve) => { _forceWaiter = resolve; });
+  let forcedNow = false;
+  void forced.then(() => { forcedNow = true; });
+  const FORCED = { ok: false, forced: true, error: '用户选了直接关闭, 没等它存完 —— 上下文原样留着, 下次开起来还能再存' };
+  try {
+    for (const x of items) {
+      at++;
+      const left = QUIT_SEDIMENT_TOTAL_BUDGET_MS - (Date.now() - t0);
+      const r = forcedNow ? FORCED
+        : left <= 0
+          ? { ok: false, error: '前面的人格把退出沉淀的总时间用完了, 没轮上 —— 上下文原样留着, 下次开起来还能再沉一次' }
+          : await Promise.race([forced.then(() => FORCED), sedimentOne(x.s, reason, SEDIMENT_DEADLINE_MS,
+            { hardCapMs: Math.min(QUIT_SEDIMENT_HARD_CAP_MS, left),
+              onAlive: onAlive ? (info) => onAlive(x, { ...info, queued: items.length - 1 - at }) : undefined })]);
+      if (onProgress) { try { onProgress(x, r); } catch (_) {} }
+      out.push({ x, r });
+    }
+  } finally {
+    _forceWaiter = null;
   }
   return out;
 }
@@ -125,7 +135,12 @@ async function waitUntilSettled(items, { onTick, shouldStop } = {}) {
 //   · 拦路框同步阻塞, 后台就算写完了也没人能替用户把它关掉, 只能让用户自己猜要不要按。
 // 所以这里三个出口是平等的: 后台自己干完(settled) · 用户等不及了(force) · 用户决定先别关(cancel)。
 let _noticeResolve = null;
-const answerQuitNotice = (action) => { const r = _noticeResolve; _noticeResolve = null; if (r) r(action); };
+let _forceWaiter = null;   // 存档还在跑(还没到通知那一步)时按的「直接关闭」落在这里
+const answerQuitNotice = (action) => {
+  const r = _noticeResolve; _noticeResolve = null;
+  if (r) return r(action);
+  if (action === 'force' && _forceWaiter) { const f = _forceWaiter; _forceWaiter = null; f(); }
+};
 try { require('electron').ipcMain.on('quit-notice', (_e, action) => answerQuitNotice(action)); } catch (_) {}
 
 async function noticeAndWait(failed, send) {

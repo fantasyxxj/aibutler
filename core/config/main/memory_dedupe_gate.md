@@ -1,19 +1,10 @@
-⚠️ Gate: suspected duplicate (top_score={{top}} > {{gate}})
+⚠️ Not saved — suspected duplicate (top_score={{top}} > {{gate}}). This call wrote nothing. Everything you saved before is still there exactly as it was, `{{slug}}` included; only the new node you tried to create was not made.
 
-Candidate existing node:
+Existing node it overlaps:
 {{candidates}}
 
-**Answer this one question first, then choose a path** — does the node you're trying to save change the **truth value** of the old claim above?
+Decide first whether what you are saving changes the truth value of that node's claim, then pick one:
 
-- **Old claim is wrong / the accepted position has changed** → this is not adding content, it's a **rewrite**.
-  Read the body with `memory_section(node="{{slug}}")`, then use `memory_write` to **replace that sentence** — the goal is to make the wrong sentence **disappear from the graph**, not to append a correction below it. If both sentences stay, they'll both be returned on recall and readers won't know which one is current.
-  If the claim itself needs to change, call `memory_upsert(id="{{slug}}", claim="<new claim>")` — the old id lands in place with no further gate.
-
-- **Old claim is unchanged, this is additional detail for the same proposition** → merge it into the existing body: read it with `memory_section` first, merge, then replace the whole thing with `memory_write`.
-  ⚠️ `memory_write` **only replaces, never appends** — content longer than the original will be rejected. To actually add, use `memory_upsert(body)`, but think first: anything a single proposition can't hold is probably another proposition — create a new node and link it with [[edges]]. Memory is propositions. Propositions shouldn't grow.
-
-- **This is a different proposition** (its truth value can be judged independently — neither implies the other) → **create a new node**, don't force a merge.
-  Call `memory_upsert` again with `confirm_new=true`, and link to `{{slug}}` in `links`.
-  Related topic ≠ same proposition. The gate only checks surface overlap — **whether it's actually the same proposition is your call**.
-
-- **Thought it through — there's genuinely nothing new here** → abandon saving this node.
+- **Same thing, now changed or added to** (a value they corrected, a detail they added) → save it into that node: `memory_upsert(id="{{slug}}", claim="<the full up-to-date claim>")`. Do not make a second node for it.
+- **A different claim** (its truth can be judged on its own; neither implies the other) → call `memory_upsert` again with `confirm_new=true` and `{{slug}}` in `links`. The gate only compares words; whether it is the same claim is your call.
+- **Nothing new** → do not save; `{{slug}}` already says it.

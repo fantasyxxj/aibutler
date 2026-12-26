@@ -6,6 +6,7 @@
 //   用户装完留一句话 → 作者在 hub 上看见谁申请了、点头 → 用户回来点一下「检查」自己把 token 拉回来
 //
 // 码不用在两个人之间传递, 少一次人工传递就少一处出错。
+// As of 1.3, the server auto-approves applications (the author decided this for Q4 on 12-10); abuse is now blocked via conversation authorization instead (an unfamiliar number messaging in needs the other owner's consent).
 //
 // 🔴 claim_secret 只留本地, 上传的是它的 sha256。所以 apply_id 泄露也没用 —— 只有原机器取得走。
 'use strict';
@@ -13,9 +14,9 @@
 const { createHash, randomBytes } = require('crypto');
 const registry = require('./registry');
 
-// 出厂就带的两个地址: 先域名, 域名走不通(DNS 被污染 / 证书环境不对)再试 IP。
-// 两个都不通就不管了 —— 用户有代理自己去设置里填。
-const ENDPOINTS = ['https://hub.aicreditup.com', 'http://160.251.231.68:8012'];
+// Ships with only the domain (https). As of 1.3 the plaintext-http IP fallback address is gone (the author decided this for Q12 on 12-10): sending the token over plaintext is the same as handing it over.
+// If the domain doesn't resolve, that's it — users with a proxy fill in the address themselves in settings. BUTLER_HUB_URL is dev-only: points at a local bus-server.
+const ENDPOINTS = process.env.BUTLER_HUB_URL ? [String(process.env.BUTLER_HUB_URL).replace(/\/+$/, '')] : ['https://hub.aicreditup.com'];
 const API = '/api/v1/agent-bus';
 
 // 一个人格一份身份。🔴 install_id 也必须按人格分 —— 服务端 /apply 是按 install_id 找
@@ -75,7 +76,7 @@ async function post(baseUrl, pathname, body, timeoutMs = 15000) {
   return { status: resp.status, json, text };
 }
 
-// 探活只为在两个出厂地址里挑一个通的。挑不出来就是这台机器上不去, 不是没配置。
+// Liveness check: pick whichever factory address responds. If none respond, this machine can't reach it — it's not a config problem.
 async function pickEndpoint(candidates = ENDPOINTS) {
   for (const base of candidates) {
     try {
@@ -118,7 +119,7 @@ async function apply({ displayName, ownerName, message = '', personaId } = {}) {
 
   const st = ensureIdentity(personaId);
   const base = await pickEndpoint();
-  if (!base) return { ok: false, error: '连不上 hub —— 域名和 IP 都试过了。有代理的话去设置里手动填地址。' };
+  if (!base) return { ok: false, error: '连不上 hub。有代理的话去设置里手动填地址。' };
 
   const claimHash = createHash('sha256').update(st.claim_secret).digest('hex');
   let r;
@@ -200,14 +201,17 @@ function attachBus(personaId, { base_url, agent, token }) {
 // 面板的 hubBusOf 是连 token 一起看的, 清掉之后那个人格就回到「申请」那一屏, 用户
 // 自己能重新申请 —— 不清的话他看到的是「已连接」而实际一条也收不到, 且无路可走。
 // 🔴 按 agent 名找而不是按人格 id: 报 401 的是收件循环, 它手上只有 endpoint 的 agent 名。
-function revokeLocalToken(agentName) {
+// 给了 baseUrl 就只清这台服务器上的那条: 同一个 agent 名可以挂在两台 bus 上(如生产 + 测试平台),
+// 一台撤了 token 不能把另一台的也清掉。
+function revokeLocalToken(agentName, baseUrl) {
   const name = String(agentName || '').trim();
+  const url = String(baseUrl || '').trim();
   if (!name) return { ok: false, error: '没有 agent 名' };
   const reg = registry.loadRegistry();
   let cleared = 0;
   for (const p of reg.personas || []) {
     for (const b of (p.plugins && p.plugins.buses) || []) {
-      if (b && b.kind === 'bothub' && b.agent === name && b.token) { b.token = ''; cleared++; }
+      if (b && b.kind === 'bothub' && b.agent === name && (!url || b.base_url === url) && b.token) { b.token = ''; cleared++; }
     }
   }
   if (!cleared) return { ok: true, cleared: 0 };

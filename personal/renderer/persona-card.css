@@ -68,3 +68,24 @@
 .manager-body .m-form[data-group][hidden] { display: none !important; }
 .manager-body .m-form .e-dir-note { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
 .manager-body .m-form select { background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 5px 6px; font: inherit; font-size: 13px; }
+/* settings: subscription group heading on the model tab (settings.html .m-sect) */
+.m-sect { margin: 18px 4px 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+
+/* ===== 导出人格选择窗(export-picker.js) ===== */
+.ex-overlay { position: fixed; inset: 0; background: var(--shadow); z-index: 10001; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.ex-card { width: 560px; max-width: 100%; max-height: calc(100vh - 32px); display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.ex-title { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+.ex-sec { font-size: 13px; font-weight: 600; margin-top: 10px; }
+.ex-hint { font-size: 12px; color: var(--muted); }
+.ex-list { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.ex-scroll { flex: 1 1 auto; min-height: 64px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 4px; }
+.ex-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: var(--radius-sm); font-size: 13px; }
+.ex-row:hover { background: var(--field); }
+.ex-fixed { width: 13px; text-align: center; color: var(--muted); }
+.ex-name { color: var(--text); text-decoration: none; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-name:hover { color: var(--brand-hi); text-decoration: underline; }
+.ex-size { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ex-total { font-size: 13px; margin-top: 10px; }
+.ex-status { font-size: 12px; color: var(--muted); min-height: 16px; }
+.ex-status.err { color: var(--danger); }
+.ex-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }

@@ -38,6 +38,11 @@ const t = (name, ok, extra = '') => { if (ok) { pass++; console.log(`  ✅ ${nam
   t('库按声明的包认', seen && seen.pkg === 'todo-test');
   await commands.run('todo-test.list', {}, ctx);
   t('SELECT 走 query', seen && seen.op === 'query');
+  const { sqlOpOf } = commands;
+  t('WITH … SELECT 走 query', sqlOpOf("WITH t AS (SELECT 1) SELECT * FROM t") === 'query');
+  t('WITH … INSERT 走 run', sqlOpOf("WITH v AS (SELECT ? AS x) INSERT INTO items(title) SELECT x FROM v") === 'run');
+  t('字符串和注释里的 update 不算写', sqlOpOf("WITH t AS (SELECT 'update me' AS s) -- delete\nSELECT * FROM t") === 'query');
+  t('DELETE 走 run', sqlOpOf('DELETE FROM items') === 'run');
 
   console.log('\n[2b] 包级 db_setup: 第一次跑 db 命令前建表, 只跑一次; 只收 CREATE … IF NOT EXISTS');
   commands.pkgCommandsReset();
@@ -109,7 +114,7 @@ const t = (name, ok, extra = '') => { if (ok) { pass++; console.log(`  ✅ ${nam
   const all = await call('plugin_find', {});
   t('列全部时不给完整用法, 只指路', !all.includes('How to use') && all.includes("plugin_find(keyword='say-test')"));
   t('按包的 keywords 也找得到', (await call('plugin_find', { keyword: 'pronunciation' })).includes('How to use say-test'));
-  // 每个界面包都标上「等不等结果」(包的 await_result 声明, 作者 12-11); 没声明 = 不回传
+  // Every UI package is tagged with "awaits a result or not" (the package's await_result declaration, the author 12-11); undeclared = does not report back
   t('没写说明的包照旧只列标题 + 声明标记', /say-test2　跟读二　\[single-page\]　\[no report: opening it is the whole job\](\n|$)/.test(all), all.split('\n').find((l) => l.includes('say-test2')));
   uiPackages.reset();
 

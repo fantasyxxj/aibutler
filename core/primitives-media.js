@@ -4,6 +4,19 @@
 // 做什么只从声明读, 真正碰外界的动作由 ctx 注入, 本文件在纯 node 下跑得动。
 const pronAssess = require('./pron-assess.js');
 
+async function transcribeRecording(args, ctx, decl) {
+  const id = String(args.id || '').trim();
+  const lang = String(args.lang || '').trim();
+  if (!/^[0-9a-z-]{1,40}$/.test(id)) return { ok: false, code: 'bad_param', message: 'record: transcribe 要给 stop 交回的 id' };
+  if (lang && !/^[a-z]{2,3}(-[A-Z]{2})?$/.test(lang)) return { ok: false, code: 'bad_param', message: `record: lang 写成 ja-JP 这种形状(收到 ${lang})` };
+  if (typeof ctx.transcribe !== 'function' || typeof ctx.recordFile !== 'function') return { ok: false, code: 'no_stt', message: 'record: 这个版本没有语音识别' };
+  const wav = ctx.recordFile(decl.pkg, id);
+  if (!wav) return { ok: false, code: 'recording_not_found', message: `record: 没有这段录音 ${id}` };
+  const r = await ctx.transcribe(wav, lang ? lang.slice(0, lang.indexOf('-') > 0 ? lang.indexOf('-') : undefined) : '');
+  if (!r || !r.ok) return { ok: false, code: 'stt_failed', message: `record: 没认出来(${(r && r.error) || '语音识别没装好'})` };
+  return { ok: true, message: '', data: { text: String(r.text || '').trim() } };
+}
+
 module.exports = {
   /* 录音。插件沙箱里没有麦克风(不是安全上下文, navigator.mediaDevices 不存在),
      所以由宿主页代录, 录好的 wav 落在**这个包自己的**录音目录, 只交回 { id, path, duration_sec }。
@@ -11,12 +24,14 @@ module.exports = {
         warm = 界面一显示就调: 窗口在前台时先把麦克风开着、只在内存里留最近 0.5 秒, start 时接在最前面
         (人一按下就开口, 而开麦要时间); stop 后宿主再多收 0.5 秒才停。
      🔴 时长上限 max_sec 写在声明里(默认 60, 最多 300), 到点宿主自己停 —— 包忘了 stop 麦克风也会关。
-     🔴 play 只认 id, 不收路径: 读得到的只有本包录过的那几段。 */
+     🔴 play 只认 id, 不收路径: 读得到的只有本包录过的那几段。
+     transcribe = 本包录的一段(id)转成文字, 走本机语音识别(core/voice-stt.js, 不联网); lang 可选(ja-JP / zh-CN / en-US…), 不给按界面语言。 */
   async record(args, ctx, decl) {
     const op = String((decl && decl.op) || '').trim();
-    if (!['warm', 'start', 'stop', 'cancel', 'play'].includes(op)) {
-      return { ok: false, code: 'bad_decl', message: 'record: op 只能是 warm / start / stop / cancel / play' };
+    if (!['warm', 'start', 'stop', 'cancel', 'play', 'transcribe'].includes(op)) {
+      return { ok: false, code: 'bad_decl', message: 'record: op 只能是 warm / start / stop / cancel / play / transcribe' };
     }
+    if (op === 'transcribe') return transcribeRecording(args || {}, ctx, decl);
     if (typeof ctx.record !== 'function') {
       return { ok: false, code: 'no_record', message: 'record: 这个版本录不了音' };
     }

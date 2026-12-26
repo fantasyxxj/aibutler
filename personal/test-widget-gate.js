@@ -208,6 +208,13 @@ ok('the controls resent by a retry turn join the last reply, not a bubble of the
   assert.ok(/s\.widgetGate\.merge\(convo/.test(main) && /merged \? '' : cleanText, merged/.test(main));
 });
 
+ok('a rewrite with nothing to join onto still reaches the screen as its own bubble (12-16 dev: first reply was only broken buttons, the fixed ones never showed)', () => {
+  const main = require('fs').readFileSync(require('path').join(__dirname, 'main.js'), 'utf8');
+  const ren = require('fs').readFileSync(require('path').join(__dirname, 'renderer', 'renderer.js'), 'utf8');
+  assert.ok(/const alone = !merged && s\.widgetGate\.isRetry\(\)/.test(main) && /merged, alone,/.test(main));
+  assert.ok(/else if \(alone && !tab\.activeBubble\) settleBubble\(tab, addMsgTo\(tab, 'assistant', ''\), finalText\)/.test(ren));
+});
+
 ok('main.js wires the gate into the stream, the text-done, the discard and the result', () => {
   const main = require('fs').readFileSync(require('path').join(__dirname, 'main.js'), 'utf8');
   assert.ok(/widgetGate\.text\(stripSsmlTagsInline\(s\.hiddenFilter\(t\)\)\)/.test(main));

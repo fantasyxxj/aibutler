@@ -114,9 +114,9 @@ ok(hit('mcp__butler__memory_upsert', { id: 'x', claim: '新命题' }).length ===
 ok(hit('mcp__butler__memory_upsert', { id: 'x', claim: 'c', links: 'foo bar' }).length === 0,
   'links 参数走的是正路 → 不拦');
 ok(hit('mcp__butler__memory_upsert', { id: 'x', body: 'see [[foo]]' })
-  .includes('feedback_no_parsable_double_brackets_in_memory_body'), '正文里写可解析双括号 → 提醒');
+  .includes('feedback_body_double_brackets_do_not_link_use_links_param'), '正文里写 [[名字]] → 提醒它连不出边、该用 links');
 ok(hit('mcp__butler__memory_write', { node: 'x', content: 'see [[foo]]' })
-  .includes('feedback_no_parsable_double_brackets_in_memory_body'), '段级写入同样守');
+  .includes('feedback_body_double_brackets_do_not_link_use_links_param'), '段级写入同样守');
 ok(hit('Bash', { command: 'ls' }).length === 0, '不相干的工具 → 不拦');
 
 console.log('=== MCP 工具真名带前缀, 写裸名匹不到 ===');

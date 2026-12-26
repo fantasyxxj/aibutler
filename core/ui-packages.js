@@ -33,14 +33,14 @@ function registerPackage(payload) {
     id,
     version: payload.version || '',
     title: payload.title || id,
-    // 认得的只有 'board'(挂聊天面板上面) / 'side'(挂右侧栏) 两个值。别的一律当没写(随对话流) —— 拼错的字面量不该悄悄变成第四种行为。
-    display: payload.display === 'board' || payload.display === 'side' ? payload.display : undefined,
+    // 认得的只有 'board'(挂聊天面板上面) / 'side'(挂右侧栏) / 'full'(工作台: 全屏占对话区, 对话收右栏) 三个值。别的一律当没写(随对话流) —— 拼错的字面量不该悄悄变成第四种行为。
+    display: ['board', 'side', 'full'].includes(payload.display) ? payload.display : undefined,
     // 切界面语言时能不能推一条 {locale} 进去让它自己重画。不声明的宿主只能整个重挂, 会冲掉没保存的输入。
     locale_push: payload.locale_push === true || undefined,
-    // 助手等不等这个面板的结果, 写包的人定(作者 12-11): true = 用户做完会把结果送回助手(包里必须有回传按钮),
-    // 没交就从常驻板撤下时宿主替它告诉助手; 不写 = 打开就完, 助手不等。plugin_find / plugin_open 回执照它说。
+    // Whether the assistant waits for this panel's result is decided by whoever writes the package (the author, 12-11): true = once the user is done, the result is sent back to the assistant (the package must have a report-back button),
+    // and if it's withdrawn from the persistent board without being submitted, the host tells the assistant on its behalf; unset = opening it is the end, the assistant doesn't wait. plugin_find / plugin_open receipts follow this.
     await_result: payload.await_result === true || undefined,
-    // 本机包写完时查出的毛病(core/packages.js lint): 谁打开它, plugin_open 回执里就告诉谁(作者 12-11, 不广播)
+    // Problems found when the local package was written (core/packages.js lint): told only to whoever opened it, via the plugin_open receipt (the author, 12-11, not broadcast)
     lint: Array.isArray(payload.lint) && payload.lint.length ? payload.lint.slice() : undefined,
     // 给人格读的说明跟包放在一起: summary 一句话(plugin_find 每条都带), usage 完整用法(要用时才读)。
     // keywords 供 plugin_find 按「要干什么」找到它。都可以是四语对象。

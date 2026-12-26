@@ -37,12 +37,28 @@
   let homeDir = '', persona = null, auth = { credentials: [], defaultCredentialId: '', subLoggedIn: true, ccAvailable: true };   // 凭据拿不到就当订阅能用, 别把唯一一项也藏掉
   let chatgpt = { usable: false };   // ChatGPT 订阅登录了没有(没登录就不在下拉里给, 正用着它的除外)
   let pop = null, closeTimer = 0, opening = false;
-  let enabled = false;   // 设置里「快速切换模型」开了才显示, 默认关(作者 11-07)
+  let enabled = true;   // 设置里「快捷切换」开着才显示(12-25 起默认开, 同时管授权、代理两个按钮, 见 theme-ipc.js)
 
   const credOf = (p) => p.credentialId || auth.defaultCredentialId || '';
   const credName = (id) => { const c = auth.credentials.find((x) => x.id === id); return c ? c.name : 'API Key'; };
   const accessLabel = (access, cred) => (access === 'api' ? credName(cred) : access === 'chatgpt' ? t('mgr_access_chatgpt') : t('ms_sub'));
   const modelLabel = (m) => m || t('mgr_model_default');
+
+  // 保存的是目标型号, 请求用量才是运行中的型号。轮末切换期间不提前显示目标已生效。
+  const pending = new Map();
+  function paintModel(p) {
+    const wait = pending.get(p.homeDir);
+    const name = wait && wait.to === p.model ? `${wait.from} → ${wait.to}` : modelLabel(p.model);
+    chip.textContent = `${accessLabel(MP.accessOf(p), credOf(p))} · ${name} ▾`;
+    chip.title = wait && wait.to === p.model ? t('mgr_model_after_turn', { model: wait.to }) : name;
+  }
+  window.butler.onUsage((sid, u) => {
+    const wait = pending.get(sid);
+    if (wait && u && u.model === wait.to) {
+      pending.delete(sid);
+      if (persona && persona.homeDir === sid) paintModel(persona);
+    }
+  });
 
   async function refresh() {
     const [r, a, cg] = await Promise.all([window.butler.listPersonas(), window.butler.listCredentials().catch(() => null), window.butler.chatgptStatus().catch(() => null)]);
@@ -51,7 +67,7 @@
     persona = ((r && r.personas) || []).find((p) => p.homeDir === homeDir) || null;
     if (!persona || !enabled) { chip.classList.add('hidden'); think.classList.add('hidden'); close(); return; }
     const access = MP.accessOf(persona);
-    chip.textContent = `${accessLabel(access, credOf(persona))} · ${modelLabel(persona.model)} ▾`;
+    paintModel(persona);
     chip.classList.remove('hidden');
     refreshThink(persona, access);
   }
@@ -150,6 +166,8 @@
         const r = await window.butler.updatePersona(p.id, { model });
         if (!r || !r.ok) { note.textContent = t('mgr_save_failed') + ((r && r.error) || ''); return; }
         const ms = r.modelSwitch;
+        if (ms?.reason === 'deferred_busy') pending.set(p.homeDir, { from: pending.get(p.homeDir)?.from || modelLabel(p.model), to: model });
+        else pending.delete(p.homeDir);
         const key = ms && ms.applied ? 'mgr_model_hot' : (ms && ms.reason === 'deferred_busy' ? 'mgr_model_after_turn' : 'mgr_model_next_session');
         note.textContent = t(key, { model: modelLabel(model) }).replace(/^\s*·\s*/, '');
         refresh();

@@ -71,6 +71,15 @@ export class Query implements AsyncIterableIterator<any> {
     if (done) await done;
   }
 
+  // 宿主在收到 result 后调用。不可在一个工具循环中途改掉模型。
+  async switchModel(opts: any): Promise<void> {
+    await this.ready;
+    const turn = this.turnDone;
+    if (turn) await turn;
+    if (this.outer.signal.aborted || (this.turnDone && this.turnDone !== turn)) throw new Error('stream changed');
+    this.s.switchModel(opts);
+  }
+
   // 换思考开关(人格设置 / 顶栏勾选): 不打断, 下一次请求模型起生效; 传 null 回到服务端默认
   async setThinking(t: any): Promise<void> {
     await this.ready;

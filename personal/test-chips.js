@@ -154,33 +154,36 @@ ok(rm3.chips.length === 3 && !rm3.chips.some((c) => c.id === 'newone'), 'remove 
 ok(registry.resolveChips('tester').some((c) => c.id === 'howto'),
    '🔴 merge 传空数组【不是】清屏 —— 出厂那批还在');
 
-// ---- E3. 便签档(lifetime:once + group): 点一个, 整组消失 ----
-console.log('\n== 便签 chip: 点了就作废, 同组一起撤 ==');
+// ---- E3. 便签档已拿掉(作者 2026-12-16): 老数据里的 once 便签读出来就没了, 新写的 once 当 permanent; 右键删除 ----
+console.log('\n== 便签档拿掉 · 右键删除 ==');
 const HOME_N = path.join(TMP, 'persona-note');
 fs.mkdirSync(HOME_N, { recursive: true });
 registry.upsert({ id: 'tester-n', name: '测试人格N', homeDir: HOME_N });
 const ROOM_N = Math.max(0, N + 2 - 12);
 makeRoom('tester-n', ROOM_N);
+// 模拟升级前落盘的老便签: 直接写登记簿
+const regRaw = JSON.parse(fs.readFileSync(TMP_REG, 'utf8'));
+const pn = regRaw.personas.find((p) => p.id === 'tester-n');
+pn.chips = { ...(pn.chips || {}), custom: [
+  { id: 'cloze29', icon: '💡', label: '背单词·改29条', prompt: '背单词填空题改 29 条', lifetime: 'once', group: 'cloze' },
+  { id: 'cloze19', icon: '💡', label: '背单词·只改19条', prompt: '背单词填空题只改 19 条', lifetime: 'once', group: 'cloze' },
+  { id: 'keep', icon: '💡', label: '永久按钮', prompt: '这个不该被撤', lifetime: 'permanent' },
+] };
+fs.writeFileSync(TMP_REG, JSON.stringify(regRaw));
+const nIds = registry.resolveChips('tester-n').map((c) => c.id);
+ok(!nIds.includes('cloze29') && !nIds.includes('cloze19'), '🔴 老数据里的 once 便签读出来就拿掉了');
+ok(nIds.includes('keep'), '老数据里的永久按钮还在');
 const rn = registry.setCustomChips('tester-n', [
-  { id: 'cloze29', label: '背单词·改29条', prompt: '背单词填空题改 29 条', lifetime: 'once', group: 'cloze' },
-  { id: 'cloze19', label: '背单词·只改19条', prompt: '背单词填空题只改 19 条', lifetime: 'once', group: 'cloze' },
-  { id: 'clozelist', label: '背单词·先看清单', prompt: '先给我看清单', lifetime: 'once', group: 'cloze' },
-  { id: 'other', label: '别组的便签', prompt: '这是另一个问题', lifetime: 'once', group: 'logdir' },
-  { id: 'keep', label: '永久按钮', prompt: '这个不该被撤' },
-  { id: 'bogus', label: '档位拼错的', prompt: '应该退回 permanent', lifetime: 'ONCE!!' },
-]);
-ok(rn.chips.find((c) => c.id === 'cloze29').group === 'cloze', 'group 落库了');
-ok(rn.chips.find((c) => c.id === 'bogus').lifetime === 'permanent',
-   '🔴 认不出的档位退回 permanent —— 拼错字不能让按钮自己消失');
-registry.bumpChip('tester-n', 'cloze29');
-const nAfter = registry.resolveChips('tester-n').map((c) => c.id);
-ok(!nAfter.includes('cloze29'), '点过的便签自己撤走了');
-ok(!nAfter.includes('cloze19') && !nAfter.includes('clozelist'), '🔴 同 group 的另外两个一起撤走(整组消失)');
-ok(nAfter.includes('other'), '🔴 别的 group 不受影响');
-ok(nAfter.includes('keep'), '永久档的没被撤');
-ok(nAfter.includes('bogus'), '退回 permanent 的那个也没被撤');
-ok(registry.chipUsage('tester-n').rows.every((x) => x.id !== 'cloze29'), '撤走后不再出现在用量表里');
-ok(nAfter.length === N - ROOM_N + 3, `撤掉一组 3 个后剩 出厂${N - ROOM_N}+自定义3(实际 ${nAfter.length})`);
+  { id: 'newonce', label: '新写的便签', prompt: '还按老写法传 once', lifetime: 'once', group: 'g' },
+], { mode: 'merge' });
+const nw = rn.chips.find((c) => c.id === 'newonce');
+ok(nw && nw.lifetime === 'permanent' && !('group' in nw), '新传 once/group: 当普通永久按钮存, 不落 group');
+registry.bumpChip('tester-n', 'newonce');
+ok(registry.resolveChips('tester-n').some((c) => c.id === 'newonce'), '点过不消失');
+ok(registry.deleteChip('tester-n', 'newonce') && !registry.resolveChips('tester-n').some((c) => c.id === 'newonce'), '右键删除自定义按钮: 拿掉');
+const fDel = factory[factory.length - 1].id;
+ok(registry.deleteChip('tester-n', fDel) && !registry.resolveChips('tester-n').some((c) => c.id === fDel), '右键删除出厂按钮: 退休, 不再显示');
+ok(registry.resolveChips('tester-n').some((c) => c.id === 'keep'), '删一颗不连带别的');
 
 // 换新人格互不影响
 const HOME_B = path.join(TMP, 'persona-b');
@@ -203,8 +206,8 @@ const room = 12 - (N - 1);
 ok(room < 1 || registry.setCustomChips('tester-k', fill(room)).ok, `补到 12 颗正好放得下`);
 const over = registry.setCustomChips('tester-k', fill(room + 1));
 ok(!over.ok && /max 12/.test(over.error || ''), '🔴 第 13 颗常驻被拒, 回执说清上限');
-ok(registry.setCustomChips('tester-k', [...fill(room), { id: 'n1', label: '便签', prompt: '我选这个', lifetime: 'once', group: 'q' }]).ok,
-   '便签不占常驻名额');
+ok(!registry.setCustomChips('tester-k', [...fill(room), { id: 'n1', label: '便签', prompt: '我选这个', lifetime: 'once', group: 'q' }]).ok,
+   '老写法 once 也占名额(便签档已拿掉)');
 const regK = JSON.parse(fs.readFileSync(TMP_REG, 'utf8'));
 regK.personas.find((p) => p.id === 'tester-k').chips.stats[f1].first_seen = new Date(Date.now() - 30 * 86400000).toISOString();
 fs.writeFileSync(TMP_REG, JSON.stringify(regK, null, 2));
@@ -212,6 +215,26 @@ ok(registry.chipUsage('tester-k').stale.some((x) => x.id === f1), '摆了 30 天
 registry.setCustomChips('tester-k', [], { mode: 'merge', keep: [f1] });
 ok(!registry.chipUsage('tester-k').stale.some((x) => x.id === f1), '🔴 keep 之后重新计 14 天, 不再是 stale');
 ok(registry.resolveChips('tester-k').some((c) => c.id === f1), 'keep 不动按钮本身');
+// 钉住(作者 2026-12-16): 右键或说一句; 钉住的不进 stale, AI 不换
+{
+  const regP = JSON.parse(fs.readFileSync(TMP_REG, 'utf8'));
+  regP.personas.find((p) => p.id === 'tester-k').chips.stats[f1].first_seen = new Date(Date.now() - 30 * 86400000).toISOString();
+  fs.writeFileSync(TMP_REG, JSON.stringify(regP, null, 2));
+  ok(registry.chipUsage('tester-k').stale.some((x) => x.id === f1), '钉之前: 30 天没点 → stale');
+  ok(registry.pinChip('tester-k', f1, true), 'pinChip 写得进去');
+  ok(registry.resolveChips('tester-k').find((c) => c.id === f1).pinned === true, '🔴 钉住后列表里带 pinned, 界面画 📌');
+  ok(!registry.chipUsage('tester-k').stale.some((x) => x.id === f1), '🔴 钉住的不进 stale(AI 不会换它)');
+  registry.setCustomChips('tester-k', [], { mode: 'merge', unpin: [f1] });
+  ok(registry.chipUsage('tester-k').stale.some((x) => x.id === f1), 'unpin(说一句「别钉了」)后又回到 stale');
+  registry.setCustomChips('tester-k', [], { mode: 'merge', pin: [f1] });
+  ok(registry.chipUsage('tester-k').rows.find((x) => x.id === f1).pinned, 'pin(说一句「把它钉住」)跟右键同一个记法');
+  const keepRoom = registry.setCustomChips('tester-k', [{ id: 'mine', label: '我要的', prompt: '我自己要的', pinned: true }, { id: 'ai1', label: 'AI 加的', prompt: 'AI 自己加的' }], { mode: 'merge', remove: [factory[2].id, factory[3].id] });
+  ok(keepRoom.ok, '加两颗自定义');
+  const rs = registry.resolveChips('tester-k');
+  ok(rs.find((c) => c.id === 'mine').pinned === true && rs.find((c) => c.id === 'ai1').pinned === false, '用户要来的建的时候就钉住, AI 自己加的不钉');
+  registry.pinChip('tester-k', 'mine', false);
+  ok(registry.resolveChips('tester-k').find((c) => c.id === 'mine').pinned === false, '🔴 右键取消压得过建的时候带的 pinned');
+}
 {
   const { staleChipFinding } = require('../core/checkup-gate');
   const ops = { chipUsage: (o) => registry.chipUsage('tester-k', o) };

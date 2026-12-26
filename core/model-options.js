@@ -51,7 +51,8 @@ function subscriptionToken() {
 // 端点认哪些模型 —— 官方和第三方网关都实现 GET /v1/models。
 // 🔴 bearerOnly 是订阅态**必须**给的: 官方端点两个头都在时只认 x-api-key, 拿 oauth token
 //    当 api key 校验直接 401(实测)。网关那边反过来多数只认 Bearer, 所以默认两个都带。
-async function modelsFromEndpoint(a, { bearerOnly = false } = {}) {
+// failed({ status, detail }): 端点回了非 2xx 时报给调用方, 拉不到时好告诉用户为什么(抛错 = 连不上, 由调用方 catch)
+async function modelsFromEndpoint(a, { bearerOnly = false, failed = null } = {}) {
   const key = a.key;   // 启动快照里那把; 换了新 key 也得重开人格才拉新清单
   if (!key) return null;
   const base = (a.base_url || 'https://api.anthropic.com').replace(/\/+$/, '');
@@ -61,7 +62,11 @@ async function modelsFromEndpoint(a, { bearerOnly = false } = {}) {
   // 再拼 /v1/models 就成了 /v1/v1/models, 千问这类一律 404, 下拉只剩手填(11-07 修)
   const compat = /\/v\d+[a-z]*(\/openai)?$/.test(base);
   const res = await fetch(compat ? `${base}/models` : `${base}/v1/models?limit=1000`, { headers, signal: AbortSignal.timeout(10000) });
-  if (!res.ok) { console.error(`[models] ${base}/v1/models → ${res.status}`); return null; }
+  if (!res.ok) {
+    console.error(`[models] ${base}/v1/models → ${res.status}`);
+    if (failed) failed({ status: res.status, detail: String(await Promise.resolve(res.text ? res.text() : '').catch(() => '')).slice(0, 200) });
+    return null;
+  }
   const j = await res.json();
   const rows = Array.isArray(j.data) ? j.data : (Array.isArray(j) ? j : []);
   return rows.map((m) => ({ id: m.id, label: m.display_name && m.display_name !== m.id ? `${m.display_name} (${m.id})` : m.id }))
@@ -110,12 +115,13 @@ async function listModelOptions({ builtin = [], access = null } = {}) {
   const foreign = !!(v && v.protocol && v.protocol !== 'anthropic');
   const listAccess = foreign && !access.base_url ? { ...access, base_url: v.list_base || v.base_url } : access;
   const from = (listAccess.base_url || 'https://api.anthropic.com').replace(/^https?:\/\//, '').replace(/\/+$/, '');
-  let live = null;
-  try { live = await modelsFromEndpoint(listAccess); }
-  catch (e) { console.error('[models] 现拉失败:', e && e.message); }
+  let live = null, error = null;
+  try { live = await modelsFromEndpoint(listAccess, { failed: (f) => { error = f; } }); }
+  catch (e) { console.error('[models] 现拉失败:', e && e.message); error = { status: 0, network: true, detail: String((e && e.message) || e).slice(0, 200) }; }
 
   // API/网关拉不到 → 只剩「跟随默认」和手输口子。拿官方名去充数, 在网关上一个都打不通, 是误导。
-  if (!live || !live.length) return { options: widget, source: 'fallback', from };
+  // error: 为什么没拉到(连不上 / 端点回了几号), 个人版 call-errors.js 翻成人话挂在 why 上; 空 = 端点回了空清单
+  if (!live || !live.length) return { options: widget, source: 'fallback', from, error };
   // 认得出的厂家按出厂表 exclude 剔掉不能聊天的(图像 · 视频 · 向量 · 语音 …), 跟按档挑型号同一份名单
   if (v && Array.isArray(v.exclude) && v.exclude.length) {
     const ex = v.exclude.map((r) => new RegExp(r, 'i'));

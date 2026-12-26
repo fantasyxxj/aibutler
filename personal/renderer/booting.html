@@ -11,7 +11,7 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
   body {
     display: flex; align-items: center; justify-content: center;
-    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-family: var(--font-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif);
     -webkit-user-select: none; user-select: none; -webkit-app-region: drag;
   }
   .card {
@@ -51,6 +51,7 @@
   const q = new URLSearchParams(location.search);
   if (q.get('title')) document.getElementById('title').textContent = q.get('title');
   if (q.has('sub')) document.getElementById('sub').textContent = q.get('sub');
+  if (q.get('font')) document.documentElement.style.setProperty('--font-ui', q.get('font'));   // user-selected UI font (theme-ipc.js fontCss)
 </script>
 </body>
 </html>

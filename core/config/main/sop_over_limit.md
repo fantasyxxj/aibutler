@@ -1,0 +1,1 @@
+⛔ Step {{n}} failed again and has used up its {{allowed}} tries. The run has stopped at this step. The owner now decides on the progress card: more tries · skip (with a reason) · edit the SOP · abort. Tell them in one line what keeps failing, then wait — do not retry and do not run the later steps' blocked actions.

@@ -12,7 +12,7 @@ const cfg = require('./config-loader');
 // 🔴 secrets 顶层就 `require('electron').safeStorage`, 没有兜底 —— 直接 require 会让不带
 // electron 的测试进程当场炸。所以这里递进去的是个惰性壳子: 真取凭据时才加载。
 // (调用方 agent/env.js 整段包在 try/catch 里, 拿不到就退回订阅继续能用。)
-// chatgpt-auth 登录后要落盘 token, 所以 set / available 也得递进去(只给 get 时登录在存 token 那步报错)。
+// chatgpt-auth needs to persist the token after sign-in, so set / available have to be passed through too (with only get, sign-in errored right at the token-save step).
 const secrets = {
   get: (k) => require('./secrets').get(k),
   set: (k, v) => require('./secrets').set(k, v),

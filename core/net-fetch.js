@@ -105,8 +105,9 @@ async function readCapped(res) {
 }
 
 /* 真正出网。decl = 登记过的命令声明(带 http 与 netList); args = 界面现填的;
-   getSecret(name) → 明文或 ''。返回 { ok, data: { status, ok, content_type, body } } */
-async function request(decl, args = {}, { getSecret, fetchImpl } = {}) {
+   getSecret(name) → 明文或 ''。approve(host) → 用户允不允许这个包连这台主机(个人版弹窗问, 不给就不问)。
+   返回 { ok, data: { status, ok, content_type, body } } */
+async function request(decl, args = {}, { getSecret, fetchImpl, approve } = {}) {
   const http = decl.http || {};
   const list = decl.netList || [];
   const why = badWebDecl(http, list);
@@ -138,6 +139,8 @@ async function request(decl, args = {}, { getSecret, fetchImpl } = {}) {
     let cur = u; let res;
     // 跳转自己跟: 每一跳都重新对名单, 否则一个 302 就把请求带出了名单
     for (let hop = 0; ; hop += 1) {
+      // 名单是作者写的, 连不连是用户定的: 每一跳(含跳转去的另一台)都先问过
+      if (approve && !(await approve(cur.host))) return { ok: false, code: 'not_allowed', message: `web: 用户没有允许连 ${cur.host}` };
       res = await doFetch(cur.toString(), { method, headers, body, redirect: 'manual', signal: ctl.signal });
       if (res.status < 300 || res.status >= 400 || !res.headers.get('location')) break;
       if (hop >= MAX_REDIRECTS) return { ok: false, code: 'too_many_redirects', message: 'web: 跳转太多次' };

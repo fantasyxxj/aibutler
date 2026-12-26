@@ -71,7 +71,7 @@ const cur = g.wholeBody('reference_target');
 let noHashErr = '';
 try { g.write({ node: 'reference_target', content: '不带凭据就想盖' }); }
 catch (e) { noHashErr = e.message; }
-ok(/memory_section/.test(noHashErr), '不带 base_hash 被拒, 并告诉你去哪读');
+ok(/memory_query\(open=/.test(noHashErr), '不带 base_hash 被拒, 并告诉你去哪读');
 
 let badHashErr = '';
 try { g.write({ node: 'reference_target', content: '凭据是错的', base_hash: 'deadbeef' }); }

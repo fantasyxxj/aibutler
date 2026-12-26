@@ -1,0 +1,31 @@
+/* log-win.css — shared look of the two record windows (mcp-log.html · chat-log.html, personal/log-windows.js) */
+body { margin: 0; font: 13.5px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; background: var(--bg); color: var(--text); }
+.lw-app { display: flex; flex-direction: column; height: 100vh; }
+.lw-head { padding: 12px 16px 10px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.lw-head h1 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+.lw-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lw-bar input, .lw-bar select, .lw-bar button, .lw-more { font: inherit; font-size: 12.5px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--text); }
+.lw-bar input[type=text] { flex: 1; min-width: 160px; }
+.lw-bar button, .lw-more { cursor: pointer; background: var(--panel-2); }
+.lw-list { flex: 1; overflow: auto; padding: 8px 16px 16px; }
+.lw-note { color: var(--muted); font-size: 12px; padding: 8px 0; text-align: center; }
+.lw-more { display: block; margin: 10px auto; }
+.lw-item { padding: 9px 0; border-bottom: 1px solid var(--line); white-space: pre-wrap; word-break: break-word; }
+.lw-meta { color: var(--muted); font-size: 12px; margin-bottom: 3px; white-space: normal; }
+.lw-meta .pend { color: var(--warn); }
+.lw-row + .lw-row { margin-top: 3px; }
+.lw-row b { color: var(--muted); font-weight: 600; margin-right: 6px; }
+.lw-day { color: var(--muted); font-size: 12px; text-align: center; margin: 12px 0 4px; }
+.lw-msg { padding: 6px 0; white-space: pre-wrap; word-break: break-word; }
+.lw-msg .who { font-weight: 600; margin-right: 6px; }
+.lw-msg.user .who { color: var(--brand); }
+.lw-msg.system, .lw-msg.tool { color: var(--muted); font-size: 12px; }
+.lw-msg time { color: var(--muted); font-size: 11px; margin-left: 6px; }
+.lw-ctx { color: var(--muted); font-size: 12px; }
+mark { background: var(--brand); color: var(--bg); border-radius: 2px; padding: 0 1px; }
+.lw-msg.assistant { white-space: normal; }
+.lw-msg .md { margin-top: 2px; }
+.lw-msg .md p { margin: 4px 0; } .lw-msg .md ul, .lw-msg .md ol { margin: 4px 0; padding-left: 1.4em; }
+.lw-msg .md code { background: var(--code-bg); padding: 0 4px; border-radius: 3px; font-size: 12.5px; }
+.lw-msg .md pre { background: var(--code-bg); padding: 8px; border-radius: 5px; overflow: auto; white-space: pre; }
+.lw-msg .md table { border-collapse: collapse; } .lw-msg .md td, .lw-msg .md th { border: 1px solid var(--line); padding: 3px 8px; }

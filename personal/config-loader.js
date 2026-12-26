@@ -19,8 +19,17 @@ const { createConfigLoader, FACTORY_CONFIG_DIR } = require("../core/config-loade
 let userRoot = null;
 try { userRoot = path.join(paths.controlDir(), 'config'); } catch (_) {}
 
+// 规矩热更新层(rules-update.js): 从 hub 拉来的提示语 / 门禁文案 / 出厂记忆, 算出厂的一层,
+// 排在用户覆盖后面 —— 用户手改的照样赢。只在装机版开(dev 读源码, 挡在前面会盖掉正在改的东西),
+// dev 要测就设 BUTLER_RULES_URL。
+let updateRoot = null;
+if (paths.isPackaged() || process.env.BUTLER_RULES_URL) {
+  try { updateRoot = require('../core/rules-update').prepare(path.join(paths.controlDir(), 'rules-update'), paths.appVersion()); }
+  catch (e) { console.error('[rules-update] 更新层不可用, 用出厂规矩:', e && e.message); }
+}
+
 // 出厂只有一份, 在 core/config —— **不存在"个人版独有的配置"**: 个人版就是公共全集,
-// 行业版才有独有层(industry/config 排在 core 前面覆盖)。所以这条链只有覆盖层 + 出厂。
+// 行业版才有独有层(industry/config 排在 core 前面覆盖)。所以这条链只有覆盖层 + (热更新层) + 出厂。
 module.exports = createConfigLoader({
-  sources: [userRoot, FACTORY_CONFIG_DIR],
+  sources: [userRoot, updateRoot, FACTORY_CONFIG_DIR],
 });

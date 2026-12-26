@@ -24,7 +24,7 @@ for (const n of ['mcp__butler__memory_upsert', 'mcp__butler__memory_write', 'mcp
 for (const n of ['mcp__butler__memory_query', 'mcp__butler__memory_section', 'Bash', 'mcp__butler__send_message', 'mcp__butler__task_x'])
   t(`${n.replace('mcp__butler__', '')} 不是记账工具(带回信息或对外动作, 照旧切段)`, !BOOKKEEPING_TOOLS.test(n));
 
-// 不算段落边界的 = 记账类 + plugin_open(面板就是回复, 它前面那句「表单开好了」也是回答)。两版工具名都认
+// Not a paragraph boundary = bookkeeping tools + plugin_open (the panel is itself the reply; the line before it, "the form is open", is also an answer). Both tool-name versions are recognized
 for (const n of ['mcp__butler__memory_upsert', 'mcp__butler__task', 'mcp__butler__plugin_open', 'plugin_open'])
   t(`${n} 不是段落边界`, NON_BOUNDARY_TOOLS.test(n));
 for (const n of ['mcp__butler__memory_query', 'mcp__butler__plugin_find', 'mcp__butler__plugin_call', 'Bash', 'mcp__butler__plugin_open_x', 'mcp__butler__task_x'])
@@ -34,7 +34,7 @@ t('consume.js 切段用 NON_BOUNDARY_TOOLS, onTool 带 boundary/keep, onResult �
   /NON_BOUNDARY_TOOLS\.test\(b\.name/.test(src) && /'onTool', \{[^}]*boundary, keep \}/.test(src) && /'onResult', \{ finalText, interrupted, withPrev \}/.test(src)
   && /isFormattedSeg\(this\._cur\.slice/.test(src) && /deliveredText\(this\._cur, this\._segStart, this\._prevSegStart, this\._keptSegs\)/.test(src));
 
-// 短收尾: 最后一段去掉控件后 ≤ SHORT_TAIL_CHARS 字、且前一段话比它多 —— 答案在前一段, 一起交(12-11 只交出 Done. 那次)
+// Short tail: the last segment, controls stripped, is ≤ SHORT_TAIL_CHARS chars and the previous segment is longer than it — the answer is in the previous segment, deliver both together (12-11: the time only "Done." was delivered)
 const ans = '现在 12:11, 下载文件夹里一共 44 个文件, 最大的是 setup.dmg。';
 const done = `${ans}\n\nDone.`;
 t('短收尾 Done.: 带上前一段的答案', deliveredText(done, ans.length, 0) === done, JSON.stringify(deliveredText(done, ans.length, 0)));
@@ -52,7 +52,7 @@ t('阈值按控件拿掉后的字数算: 正好 SHORT_TAIL_CHARS 字仍算短', 
 const summary = '三、明天考场提醒 ……今晚就到这里。{{btn:晚安，明天加油}}';
 t('回复后只调了记账工具: 整份回复照交', deliveredText(summary, 0, 0) === summary);
 
-// 带格式的段(表格/列表/图/控件)写在工具调用前也是结果, 照交、不退灰(作者 12-11: 逐项汇报的中间结果)
+// A formatted segment (table/list/chart/control) written before a tool call is also a result; deliver it, don't grey it out (the author 12-11: an item-by-item progress report's intermediate results)
 t('Markdown 列表算格式', isFormattedSeg('第一项查完:\n- 配置正常\n- 端口 8080'));
 t('有序列表算格式', isFormattedSeg('1. 配置正常\n2. 测试通过'));
 t('表格算格式', isFormattedSeg('| 项 | 结果 |\n|---|---|\n| 配置 | 正常 |'));

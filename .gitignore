@@ -103,3 +103,4 @@ examples/*/payload.json
 /industry/biz/backend/files/
 verify/backups/
 enterprise/.newapi/
+.work/

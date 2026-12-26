@@ -4,6 +4,8 @@
    插件沙箱(sandbox.js)注进 iframe 的是同一套名字, 两边要一起改。 */
 :root {
   color-scheme: dark;
+  /* Body font: this is what System Settings → Appearance → Font changes (theme-ipc.js assembles the full string, preload applies it to <html>). Same for light and dark. */
+  --font-ui:   -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
   --bg:        #1e1e28;
   --panel:     #262633;
   --panel-2:   #2c2c3c;
@@ -72,3 +74,6 @@
   --danger-text: #9b1c1c;
 }
 }
+
+/* Form controls don't inherit the font by default (browsers give them their own set) — without this rule, buttons and dropdowns would stay in the system font after changing the UI font */
+button, input, select, textarea { font-family: inherit; }

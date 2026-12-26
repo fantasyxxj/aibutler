@@ -48,7 +48,8 @@ console.log('\n=== T3: 不点名任何工具(9.1 之后能力目录是唯一真�
 // test-tool-catalog 只扫 config/**/*.md, 正好扫不到它, 工具一改名新生儿就学到一个不存在的工具。
 const named = md.match(/\bmemory_[a-z_]+|\bsend_[a-z_]+|\btalk_peer\b|\bcompact_context\b/g) || [];
 t('骨架里一个工具名都没有', named.length === 0, named.join(','));
-t('改成指向生成的工具目录', md.includes('tool registry'));
+// 系统提示里已没有生成的工具目录(工具来自 MCP 清单), 骨架指向「这一会话列给我的工具」
+t('指向这一会话列出的工具', md.includes('listed to me in this session'));
 
 console.log('\n=== T4: 骨架住在 config 里(才进得了工具名闸门) ===');
 t('config/main/persona_skeleton.md 在', fs.existsSync(path.join(__dirname, '../core/config/main/persona_skeleton.md')));

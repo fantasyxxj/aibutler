@@ -88,6 +88,22 @@ function wav1s() {
   }
   ok(fs.readdirSync(path.join(root, 'ielts')).length === bridge.KEEP, `每包只留最近 ${bridge.KEEP} 段`);
 
+  console.log('\n[transcribe] 本包录的一段转文字(本机识别)');
+  commands.registerPackageCommands('ielts', { stt: decl('transcribe'), rec: decl('start'), stop: decl('stop') });
+  await commands.run('ielts.rec', {}, ctx);
+  const sx = await commands.run('ielts.stop', {}, ctx);
+  let got = null;
+  const sctx = { ...ctx, recordFile: (pkg, id) => bridge.readRecording(root, pkg, id), transcribe: async (wav, lang) => { got = { n: wav.length, lang }; return { ok: true, text: ' こんにちは ' }; } };
+  const t1 = await commands.run('ielts.stt', { id: sx.data.id, lang: 'ja-JP' }, sctx);
+  ok(t1.ok && t1.data.text === 'こんにちは' && got.n > 0 && got.lang === 'ja', 'transcribe 读本包那段 wav, ja-JP 交给识别是 ja, 回 data.text');
+  const t2 = await commands.run('ielts.stt', { id: 'nope-123' }, sctx);
+  ok(!t2.ok && t2.code === 'recording_not_found', '没有的 id 说找不到');
+  const t3 = await commands.run('ielts.stt', { id: sx.data.id }, { ...sctx, transcribe: async () => ({ ok: false, error: 'no model' }) });
+  ok(!t3.ok && t3.code === 'stt_failed' && /no model/.test(t3.message), '识别没装好如实说');
+  const t4 = await commands.run('ielts.stt', { id: sx.data.id }, ctx);
+  ok(!t4.ok && t4.code === 'no_stt', '宿主没接识别时说清楚');
+  ok(commands.catalog()['ielts.stt'].ai === false, 'transcribe 也只给人按');
+
   fs.rmSync(root, { recursive: true, force: true });
   console.log(`\n${fail ? '❌' : '✅'} test-record-primitive: ${pass} pass / ${fail} fail`);
   process.exit(fail ? 1 : 0);

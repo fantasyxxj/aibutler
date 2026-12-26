@@ -28,3 +28,33 @@ export function thinkingOptions(family: Family, t: ThinkingOpt | null | undefine
   if ((family === 'openai' || family === 'chatgpt') && t.style === 'effort') return { openai: { reasoningEffort: on ? 'high' : 'low' } };
   return undefined;
 }
+
+// 尽量不思考。官网窗口表给了 efforts（从低到高）就用表里的第 at 档；表没有才用下面这份兜底。
+// 思考开关盖不住。字段：Chat Completions / compat 是 reasoning_effort，Responses 是 reasoning.effort。
+const LOW = ['low', 'medium', 'high', 'xhigh'];
+const MINIMAL = ['minimal', ...LOW];
+const NONE = ['none', ...MINIMAL];
+
+export function builtinEfforts(modelId: string | undefined): string[] | undefined {
+  if (!modelId) return undefined;
+  const id = modelId.toLowerCase();
+  if (/grok-4\.3/.test(id)) return ['none', 'low', 'medium'];
+  if (/grok/.test(id)) return LOW;
+  if (!/gpt/.test(id)) return undefined;
+  if (/gpt-6\.1-sol/.test(id) || /gpt-6\.3-astra/.test(id)) return LOW;
+  if (/gpt-6\.2-(sol|astra)/.test(id) || /gpt-6-astra/.test(id)) return MINIMAL;
+  return NONE;
+}
+
+export function reasoningRejected(message: string | undefined): boolean {
+  return /reasoning[._ ]effort/i.test(message || '');
+}
+
+export function lockedReasoning(modelId: string | undefined, family?: string, efforts?: string[] | null, at = 0): { compat?: { reasoningEffort: string }; openai?: { reasoningEffort: string } } | undefined {
+  const list = efforts && efforts.length ? efforts : builtinEfforts(modelId);
+  const effort = list && list[Math.max(0, at)];
+  if (!effort) return undefined;
+  const id = String(modelId || '').toLowerCase();
+  const chat = family === 'compat' || id.startsWith('compat/');
+  return chat ? { compat: { reasoningEffort: effort } } : { openai: { reasoningEffort: effort } };
+}

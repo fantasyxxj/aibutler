@@ -4,7 +4,7 @@
    — This is not a shortcut for laziness: I will check whether the graph and the handoff note actually changed. Replying "nothing to save" when something should have been saved looks the same to me as not replying at all. But **force-saving when there's nothing to save** is equally wrong — it pollutes the graph with garbage.
 
 ## ① Save to the memory graph
-Use `memory_upsert` to save active threads currently in progress, unfinished tasks, and key conclusions just reached (split into atomic nodes + connect with [[edges]], no date logs). Only save what "isn't committed yet and needs to continue after the clear." Don't re-save what's already been saved.
+Use `memory_upsert` to save active threads currently in progress, unfinished tasks, and key conclusions just reached (split into atomic nodes linked with the `links` parameter, no date logs). Only save what "isn't committed yet and needs to continue after the clear." Don't re-save what's already been saved.
 
 ## ② Update the MEMORY.md handoff note
 It is a file in your memory directory, not a memory node — edit it with `Edit`/`Write`.

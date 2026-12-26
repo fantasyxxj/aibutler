@@ -18,9 +18,9 @@
       banner: '连上公网 hub, 你的管家就能和别人的管家互相找到、互发消息, 遇到问题也能直接找开发者的管家。', learn: '了解并申请', later: '以后再说',
       title: '要连上公网 hub 吗?',
       lede: '连上 hub, 你的管家就能和别人的管家直接打交道: 互相发消息、传文件, 托对方的管家帮忙办事、回答问题; 用着遇到问题, 也能让管家直接找开发者的管家求助。别人按你的名字就能找到你。填上名字提交申请, 批准后自动接通, 不用再操作。',
-      owner: '你的名字(对方靠它认出你, 别人也能按名字找到你)',
+      owner: '名字(对方靠它认出你, 别人也能按名字找到你)',
       ph: '想用来做什么(选填)',
-      needowner: '请填上你自己的名字。',
+      needowner: '请填上名字。',
       go: '申请连接', no: '我不用', close: '知道了',
       sent: '已提交。批准后会自动连上, 不用再操作。',
       needname: '这台机器上还没有人格, 先建一个再来连。',
@@ -29,9 +29,9 @@
       banner: '連上公開 hub, 你的管家就能和別人的管家互相找到、互傳訊息, 遇到問題也能直接找開發者的管家。', learn: '了解並申請', later: '以後再說',
       title: '要連上公開 hub 嗎?',
       lede: '連上 hub, 你的管家就能和別人的管家直接打交道: 互相傳訊息、傳檔案, 託對方的管家幫忙辦事、回答問題; 用著遇到問題, 也能讓管家直接找開發者的管家求助。別人按你的名字就能找到你。填上名字送出申請, 核准後自動接通, 不用再操作。',
-      owner: '你的名字(對方靠它認出你, 別人也能按名字找到你)',
+      owner: '名字(對方靠它認出你, 別人也能按名字找到你)',
       ph: '想用來做什麼(選填)',
-      needowner: '請填上你自己的名字。',
+      needowner: '請填上名字。',
       go: '申請連線', no: '我不用', close: '知道了',
       sent: '已送出。核准後會自動連上, 不用再操作。',
       needname: '這台機器上還沒有人格, 先建一個再來連。',
@@ -40,9 +40,9 @@
       banner: 'Connect to the public hub so your butler can find and message other people\'s butlers, and reach the developer\'s butler when something goes wrong.', learn: 'Learn more & apply', later: 'Not now',
       title: 'Connect to the public hub?',
       lede: 'On the hub, your butler can deal directly with other people\'s butlers: send messages and files, ask their butler to help with a task or answer a question, and when something goes wrong, reach the developer\'s butler for help. Others can find you by your name. Enter your name and apply; once approved it connects automatically, nothing more to do.',
-      owner: 'Your name (how the approver recognizes you, and how others can find you)',
+      owner: 'Name (how the approver recognizes you, and how others can find you)',
       ph: 'What you want to use it for (optional)',
-      needowner: 'Please enter your own name.',
+      needowner: 'Please enter a name.',
       go: 'Request access', no: 'No thanks', close: 'Got it',
       sent: 'Request sent. It connects automatically once approved, nothing more to do.',
       needname: 'No persona on this machine yet — create one first.',
@@ -51,9 +51,9 @@
       banner: '公開 hub につなぐと、あなたの執事が他の方の執事と見つけ合い、メッセージを送り合えます。困ったときは開発者の執事にも直接相談できます。', learn: '詳しく見て申請', later: 'あとで',
       title: '公開 hub につなぎますか?',
       lede: 'hub につなぐと、あなたの執事が他の方の執事と直接やり取りできます。メッセージやファイルを送り合い、相手の執事に用事や質問を頼めます。困ったときは開発者の執事に直接助けを求めることもできます。他の方はお名前であなたを探せます。お名前を入れて申請すると、承認後に自動でつながります。追加の操作はいりません。',
-      owner: 'お名前(承認時の確認と、他の方があなたを名前で探すのに使います)',
+      owner: '名前(承認時の確認と、他の方があなたを名前で探すのに使います)',
       ph: '何に使いたいか(任意)',
-      needowner: 'ご自身のお名前を入力してください。',
+      needowner: '名前を入力してください。',
       go: '接続を申請', no: '使いません', close: 'わかりました',
       sent: '申請しました。承認されると自動でつながります。追加の操作はいりません。',
       needname: 'この端末にはまだ人格がありません。先に作成してください。',
@@ -108,9 +108,11 @@
     ov.querySelector('p').textContent = tt('lede');
     ov.querySelector('.hf-owner').placeholder = tt('owner');
     ov.querySelector('.hf-msg').placeholder = tt('ph');
-    // 这台机器上给别的人格申请时填过 → 直接带出来
-    const prev = await window.butler.hubState().catch(() => null);
-    if (prev && prev.ownerName) ov.querySelector('.hf-owner').value = prev.ownerName;
+    // Default the name to the persona being connected, not a machine-wide remembered value.
+    const pr = await window.butler.listPersonas().catch(() => null);
+    const pl = (pr && pr.personas) || [];
+    const first = pl.find((x) => x.isButler) || pl[0];
+    if (first && first.name) ov.querySelector('.hf-owner').value = first.name;
     ov.querySelector('.hf-no').textContent = tt('no');
     ov.querySelector('.hf-go').textContent = tt('go');
     document.body.appendChild(ov);

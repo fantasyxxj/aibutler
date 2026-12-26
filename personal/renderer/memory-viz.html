@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8" />
+  <title data-i18n="mv_title">记忆可视化</title>
+  <link rel="stylesheet" href="theme.css" />
+  <link rel="stylesheet" href="memory-viz.css" />
+</head>
+<!-- 只读浏览窗口: 左栏搜/列表 · 中间局部关联图(SVG, 径向布局) · 右栏详情。
+     数据全部来自 memviz-* IPC(见 personal/memory-viz-ipc.js), 这里不直接碰记忆库。
+     界面文字走 data-i18n*, 字典在 personal/i18n-memviz.js(门禁 test-i18n.js 不扫这个窗口,
+     但约定仍按同一套来 —— applyStrings 由 memory-viz.js 自己实现)。 -->
+<body>
+<div class="mv-app">
+  <header>
+    <h1 data-i18n="mv_title">记忆可视化</h1>
+    <select id="mvPersona"></select>
+    <span class="mv-stat" id="mvStat"></span>
+    <span class="mv-badge" id="mvLiveBadge" hidden></span>
+    <div class="mv-legend" id="mvLegend"></div>
+  </header>
+
+  <aside class="mv-left">
+    <div class="mv-search">
+      <input id="mvQ" type="text" data-i18n-ph="mv_search_ph" autocomplete="off" />
+      <div class="mv-hint" id="mvSearchHint"></div>
+    </div>
+    <div class="mv-tabs" id="mvTabs">
+      <button data-v="search" class="on" data-i18n="mv_tab_search">检索</button>
+      <button data-v="hot" data-i18n="mv_tab_hot">最常用</button>
+      <button data-v="recent" data-i18n="mv_tab_recent">最近改动</button>
+      <button data-v="superseded" data-i18n="mv_tab_superseded">作废的</button>
+      <button data-v="sop" data-i18n="sop_tab">SOP</button>
+    </div>
+    <div class="mv-list" id="mvList"></div>
+  </aside>
+
+  <main class="mv-center">
+    <svg id="mvGraph"></svg>
+    <div class="mv-ctl" id="mvHops">
+      <button data-h="1" class="on" data-i18n="mv_hops_1">一层关联</button>
+      <button data-h="2" data-i18n="mv_hops_2">两层关联</button>
+      <button data-h="e" data-i18n="mv_show_engine">显示自动边</button>
+    </div>
+    <div class="mv-crumbs" id="mvCrumbs"></div>
+    <div class="mv-tip" id="mvTip"></div>
+  </main>
+
+  <aside class="mv-right" id="mvDetail"></aside>
+</div>
+<script src="memory-viz.js"></script>
+<script src="memory-viz-edit.js"></script>
+<script src="memory-viz-sop.js"></script>
+</body>
+</html>

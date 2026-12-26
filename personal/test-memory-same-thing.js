@@ -26,7 +26,7 @@ function setup() {
   const q = tools.find((t) => t.name === 'memory_query');
   const up = tools.find((t) => t.name === 'memory_upsert');
   const save = async (links, extra = {}) => {
-    await q.handler({ query: '外婆 聚餐 徐汇 地铁' });
+    await q.handler({ reaction: 'neutral', query: '外婆 聚餐 徐汇 地铁' });
     return (await up.handler({ id: 'project_dinner_next_sat', type: 'project', keywords: '聚餐 下周六 餐厅 订位', exit_criteria: '订好',
       claim: '下周六家庭聚餐找餐厅; 外婆不吃辣, 点菜要避开辣菜', links, ...extra })).content[0].text;
   };
@@ -98,17 +98,17 @@ function setup() {
   // 11-30 e2e haiku 第 4 轮原句: 两条老要求各 0.34 / 0.31
   const haiku4 = '截至 2026-11-30 13:03: 主人要求订「下周六」家庭聚餐餐厅（人均≤150、家附近 3 公里内、包间）；我没有订餐工具，只能帮找店和拟订信息，实际预订要主人自己打电话或在平台下单。下一步: 确认日期与人数、找 2–3 家候选、列出包间/人均/距离，主人选定后提醒他去订并在家庭群发通知（时间和地址）。';
   let e = g5();
-  await e.q.handler({ query: '订餐 餐厅 包间 家庭群 通知' });
+  await e.q.handler({ reaction: 'neutral', query: '订餐 餐厅 包间 家庭群 通知' });
   t = (await e.up.handler({ id: 'project_family_dinner_booking_next_sat', type: 'project', keywords: '订餐 下周六 餐厅', exit_criteria: '订好',
     claim: haiku4, links: 'user_family_dinner_venue_constraints' })).content[0].text;
   ok(/Not saved yet/.test(t) && t.includes('user_family_dinner_venue_constraints') && t.includes('user_family_dinner_notify_group_rule'), 'haiku 第 4 轮那句 → 退回, 两条都列出');
   e = g5();
-  await e.q.handler({ query: '徐汇 餐厅 候选' });
+  await e.q.handler({ reaction: 'neutral', query: '徐汇 餐厅 候选' });
   t = (await e.up.handler({ id: 'reference_shanghai_renjia_xuhui', type: 'reference', keywords: '餐厅 徐汇 候选', links: 'user_home_xuhui',
     claim: '上海人家家常菜(徐汇店)在徐汇区柳州路531号, 人均约 81, 有独立包间, 订座要提前' })).content[0].text;
   ok(/saved to memory/.test(t), `只撞上一条短命题(住徐汇) → 不问 (${t.slice(0, 40)})`);
   e = g5();
-  await e.q.handler({ query: '家庭聚餐 选店 通知' });
+  await e.q.handler({ reaction: 'neutral', query: '家庭聚餐 选店 通知' });
   t = (await e.up.handler({ id: 'cheatsheet_family_dinner', type: 'cheatsheet', title: '家庭聚餐', keywords: '家庭聚餐 聚餐 订餐厅 选店 通知 包间',
     claim: '做家庭聚餐要顾到这几面: 预算(人均不超过 150) · 距离(家附近 3 公里内, 住徐汇) · 包间(人多要订包间) · 通知(订好后家庭群发通知, 写清时间和地址)',
     links: 'user_family_dinner_venue_constraints' })).content[0].text;
@@ -117,7 +117,7 @@ function setup() {
   console.log('\n[3f] 带 corrected 被「同一件事」退回 → 改存老要求时程序补回 corrected, 账上一笔; 之后同回合只挂钩子不再多记');
   e = g5();
   const ledger = () => require('../core/rule-ledger').read(e.g.dir).filter((x) => x.source !== 'gate');
-  await e.q.handler({ query: '家庭群 通知' });
+  await e.q.handler({ reaction: 'neutral', query: '家庭群 通知' });
   t = (await e.up.handler({ id: 'feedback_family_dinner_notify_v2', type: 'feedback', keywords: '聚餐 订好 家庭群 通知 地址', links: 'user_family_dinner_notify_group_rule',
     claim: '家庭聚餐订好以后，要在家庭群里发一条通知，写清时间、地址和人数；以后订家庭聚餐都照这个来。', corrected: '通知漏了人数' })).content[0].text;
   ok(/Not saved yet/.test(t), '新建抄了老要求 → 退回');

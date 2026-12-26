@@ -4,6 +4,11 @@ module.exports = (UI) => {
   const add = (loc, s) => { if (UI[loc]) Object.assign(UI[loc], s); };
 
   add('zh-CN', {
+    sys_subtok_window_opened: '已打开命令行窗口 — 在浏览器里授权后, 把窗口里显示的 token 复制, 贴到下面',
+    sys_subtok_manual_hint: '没能自动拿到。也可以手动：在命令行里运行 claude setup-token，浏览器里授权后，把窗口里显示的那段 token 复制下来贴到这里，验过能用才会保存。',
+    sys_subtok_open_window: '打开命令行窗口',
+    sys_subtok_paste_ph: '把 sk-ant-oat01-… 整段贴在这里',
+    sys_subtok_paste_save: '验证并保存',
     sys_cc: 'Claude 订阅',
     sys_cc_hint: '有 Claude 订阅(Pro / Max)的话, 人格也可以用订阅来跑。开启后会从 npm 下载 Anthropic 的 Claude Agent SDK(约 110 MB)。',
     sys_cc_on: '开启',
@@ -30,6 +35,11 @@ module.exports = (UI) => {
   });
 
   add('zh-TW', {
+    sys_subtok_window_opened: '已開啟命令列視窗 — 在瀏覽器裡授權後, 把視窗裡顯示的 token 複製, 貼到下面',
+    sys_subtok_manual_hint: '沒能自動取得。也可以手動：在命令列裡執行 claude setup-token，瀏覽器裡授權後，把視窗裡顯示的那段 token 複製下來貼到這裡，驗過能用才會儲存。',
+    sys_subtok_open_window: '開啟命令列視窗',
+    sys_subtok_paste_ph: '把 sk-ant-oat01-… 整段貼在這裡',
+    sys_subtok_paste_save: '驗證並儲存',
     sys_cc: 'Claude 訂閱',
     sys_cc_hint: '有 Claude 訂閱(Pro / Max)的話, 人格也可以用訂閱來跑。開啟後會從 npm 下載 Anthropic 的 Claude Agent SDK(約 110 MB)。',
     sys_cc_on: '開啟',
@@ -56,6 +66,11 @@ module.exports = (UI) => {
   });
 
   add('en', {
+    sys_subtok_window_opened: 'A command window is open — approve in the browser, then copy the token it shows and paste it below',
+    sys_subtok_manual_hint: 'Could not fetch it automatically. You can do it by hand: run claude setup-token in a command window, approve in the browser, then copy the token it shows and paste it here. It is saved only after it is verified to work.',
+    sys_subtok_open_window: 'Open command window',
+    sys_subtok_paste_ph: 'Paste the whole sk-ant-oat01-… token here',
+    sys_subtok_paste_save: 'Verify and save',
     sys_cc: 'Claude subscription',
     sys_cc_hint: 'If you have a Claude subscription (Pro / Max), personas can run on it. Turning this on downloads Anthropic\'s Claude Agent SDK from npm (about 110 MB).',
     sys_cc_on: 'Turn on',
@@ -82,6 +97,11 @@ module.exports = (UI) => {
   });
 
   add('ja', {
+    sys_subtok_window_opened: 'コマンドウィンドウを開きました — ブラウザで承認したあと, 表示されたトークンをコピーして下に貼ってください',
+    sys_subtok_manual_hint: '自動では取得できませんでした。手動でもできます: コマンドウィンドウで claude setup-token を実行し、ブラウザで承認したあと、表示されたトークンをコピーしてここに貼ってください。使えることを確認してから保存します。',
+    sys_subtok_open_window: 'コマンドウィンドウを開く',
+    sys_subtok_paste_ph: 'sk-ant-oat01-… をまるごと貼り付け',
+    sys_subtok_paste_save: '確認して保存',
     sys_cc: 'Claude サブスクリプション',
     sys_cc_hint: 'Claude のサブスクリプション(Pro / Max)があれば、人格をサブスクリプションで動かせます。オンにすると Anthropic の Claude Agent SDK を npm からダウンロードします(約 110 MB)。',
     sys_cc_on: 'オンにする',

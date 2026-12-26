@@ -36,13 +36,13 @@ const M = {
     + 'project that shows "in progress" forever.',
 
   upsert_body_needs_hash: 'Node "{ref}" already has a {chars}-character body; passing body replaces it wholesale.\n'
-    + 'Read it first: memory_section(node="{ref}") to get base_hash, then pass that back.\n'
+    + 'Read it first: memory_query(open="{ref}") to get base_hash, then pass that back.\n'
     + '🔴 If you only want to change the claim/keywords, DO NOT pass body — omitted fields are left '
     + 'untouched, so there is no need to rewrite the body.\n'
     + 'To overwrite unconditionally, pass force_overwrite=true.',
 
   hash_mismatch: 'The body\'s current hash differs from the one you supplied (yours {given} ≠ current {current}).\n'
-    + 'It changed after you read it — read it again with memory_section, merge, then write. '
+    + 'It changed after you read it — read it again with memory_query(open=…), merge, then write. '
     + 'Overwriting directly would eat that edit.',
 
   write_needs_node: 'write requires node',
@@ -53,7 +53,7 @@ const M = {
     + 'To write a body for the first time use memory_upsert(id="{ref}", body="…").',
 
   write_needs_hash: 'Node "{ref}" already has a {chars}-character body; write replaces it wholesale.\n'
-    + 'Read it first: memory_section(node="{ref}") to get base_hash, then pass that back.\n'
+    + 'Read it first: memory_query(open="{ref}") to get base_hash, then pass that back.\n'
     + 'This gate guards against "thought I was appending, actually wiped it" — it happened once, '
     + 'two nodes lost their content instantly.\n'
     + 'To overwrite unconditionally, pass force=true.',
@@ -63,7 +63,7 @@ const M = {
     + 'faces the {limit}-token size gate head-on.\n'
     + '⚠️ If you only meant to reword something and it grew, you added new content along the way — think '
     + 'separately about whether that part belongs in this memory. Usually it is a different claim and '
-    + 'should be a new node linked with [[edges]].',
+    + 'should be a new node linked with the `links` parameter.',
 
   append_needs_parent: 'append requires parent_id',
 

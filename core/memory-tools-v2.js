@@ -27,7 +27,7 @@ const DEFAULT_DESC = {
   //    条目发在出厂知识里, 用到的那一刻按工具名 memory_query 现查。
   //    (作者 2026-09-07:「所有说明要都精炼, 不管代码给的还是哪里给的。唯一可以详细说的,
   //     只有在记忆里面」)
-  memory_query: 'Reach for this first — prior knowledge, past mistakes, an established position. Each hit carries its claim, so you know what a node asserts without opening it.',
+  memory_query: 'Reach for this first — prior knowledge, past mistakes, an established position. Each hit carries its claim, so you know what a node asserts without opening it. open = read a node in full · used = the ones you actually relied on · no query = what has been active lately.',
   memory_upsert: 'Learned something you did not already know → store it now as one falsifiable claim. Shape, dedupe gate and id naming: memory_query "memory_upsert".',
   memory_section: 'Read a node\'s full body, and the base_hash you need before editing it: memory_query "memory_section".',
   memory_write: 'Edit the body of a memory node in place (not a file: MEMORY.md / persona.md are files, use Edit). It may only shrink, never grow: memory_query "memory_write".',
@@ -39,7 +39,7 @@ const DEFAULT_DESC = {
   //    想起"还有这回事"(memory_doctor → 体检, checkup-gate.js 整套戳人机制的前提正是这句);
   //    并进 op 之后名字消失, 概括词替代不了。op 名本身就是触发条件, 不是参数细则, 所以列在
   //    这里合规且必要; 每个 op 的用法另有 reference_tool_memory_admin_<op> 出厂条目。
-  memory_admin: 'Eighteen ops on the memory store itself; pass op alone to get its params. doctor = health checkup on the store · ack_problem = stop doctor reporting one kind of problem for now · conflict_scan · conflict_settle · arbitrate = record which claim wins · split · link · neighbors · timeline · revisions · pinned · set_pinned · set_importance · redlines · set_redline · semantic · chores · chore_done.',
+  memory_admin: 'Nineteen ops on the memory store itself; pass op alone to get its params. doctor = health checkup on the store · ack_problem = stop doctor reporting one kind of problem for now · conflict_scan · conflict_settle · arbitrate = record which claim wins · superseded = look up old, replaced claims (history only) · split · link · neighbors · timeline · revisions · rules · set_rule · set_importance · redlines · set_redline · semantic · chores · chore_done.',
 };
 
 // 保留这个导出名给既有调用方/测试; 真值来自 memory-tuning.json, 这里只是启动时的快照。
@@ -67,7 +67,7 @@ function sourceOf(g, id) {
 
 function renderHit(r, src = '') {
   const mark = r.status === 'superseded' ? ' ⛔superseded' : '';
-  const pin = r.pinned ? ' 📌' : '';
+  const pin = r.pinned ? ' [rule]' : '';
   // 🔴 中档必须当面写出"不确定"三个字, 不能只给个 0.31 让我自己悟。
   // 分档如果只体现为一个小数, 我读的时候仍然会把所有返回项一视同仁地当依据 ——
   // 那三分档就退化成了一列没人看的元数据。
@@ -90,7 +90,7 @@ function renderHit(r, src = '') {
 // 占的篇幅必须明显小于正经命中, 否则读起来会和够格的条目一样重。
 function renderWeak(r) {
   const mark = r.status === 'superseded' ? ' ⛔superseded' : '';
-  const pin = r.pinned ? ' 📌' : '';
+  const pin = r.pinned ? ' [rule]' : '';
   return `  ○ [${r.via} ${r.confidence}]${mark}${provMark(r)}${pin} #${r.id} ${r.slug || ''} — ${r.claim || '(no claim)'}`;
 }
 
@@ -133,6 +133,12 @@ const T = () => currentTuning();
 const isFactory = (g, ref) => { const id = g.resolve(ref); const m = id && g.store.node(id); return !!(m && m.is_factory); };
 const coachingOn = () => { try { return cfg.json('main/memory_coaching').enabled !== false; } catch (_) { return true; } };
 // 新建的现状类条目连着更早的同类 → 回执问是不是新值、是就 arbitrate(core/memory-v2/correct-check.js afterCreateState)
+// This newly created entry collides with one the user deleted by hand in memory editing (Q10): warn only, don't block — it's also possible the user said it again this time
+const deletedNote = (g, a, r) => { try {
+  if (!r.is_new) return '';
+  const hit = require('./store-v2/purge').deletedMatch(g.store.dir, { slug: r.slug, claim: a.claim });
+  return hit ? `\n\n${cfg.render('main/memory_deleted_hint', { slug: hit.slug, at: String(hit.at || '').slice(0, 10), mine: r.slug })}` : '';
+} catch (_) { return ''; } };
 const supersedeNote = (g, a, r, skip) => { try {
   return require('./memory-v2/correct-check').afterCreateState({ g, a, r, cfg, skip, linked: String(a.links || '').split(/[\s,、]+/).filter(Boolean).map((l) => g.resolve(l)) });
 } catch (e) { console.error('[supersede-note] 失败(不影响沉淀):', e && e.message); return ''; } };
@@ -178,6 +184,7 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
     if (w) a.corrected = w; };
   const G = () => (typeof graph === 'function' ? graph() : graph);
   const txt = (s) => ({ content: [{ type: 'text', text: s }] });
+  const textOf = (r) => ((r && r.content) || []).map((c) => c.text || '').join('');
   // 回复写完才存的: 回执里说一句「说完了就收」。不说, 模型收到回执常再补一句收尾、把按钮重放一遍
   // (12-05 老师写完考前总结存一笔「已发」, 又补「总结发完了…」+ 同一按钮)。只看本段(上次非记账工具之后)说了没说话。
   const afterReply = () => { if (!agent) return ''; try {
@@ -199,10 +206,30 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
   };
 
   const memQuery = tool('memory_query', D.memory_query,
-    { query: z.string().describe('keywords, space-separated'),
+    { query: z.string().optional().describe('keywords, space-separated; leave it out to see what has been active lately'),
+      open: z.string().optional().describe("node slug(s) to read in full, with the base_hash you need to edit it; space-separated"),
+      used: z.string().optional().describe('node slug(s) you actually relied on to decide or answer (skimming does not count); space-separated. Add it to your next query instead of calling just for this'),
+      force: z.boolean().optional().describe('with open: resend a body already opened this session'),
       k: z.number().optional().describe('number of results (default 8)'),
-      hops: z.number().optional().describe('graph diffusion hops (default 2; 0 = flat only)') },
-    async ({ query, k, hops }) => {
+      hops: z.number().optional().describe('graph diffusion hops (default 2; 0 = flat only)'),
+      // 用户反应(core/memory-v2/reaction-gate.js): 真人回合首查必填, 每回合最多打回一次
+      reaction: z.string().optional().describe('required on your first memory_query after the person writes: how they took your previous reply. '
+        + 'ok = they accept it · neutral = a new question, instruction or information, no verdict on your reply · '
+        + 'corrected = they say you got something wrong or missed it · unhappy = they are displeased with how you did '
+        + '(unclear, going in circles, brushing them off, swearing at you) · none = you have not replied to them yet') },
+    async ({ query, k, hops, reaction, open, used, force }) => {
+      { const held = require('./memory-v2/reaction-gate').check(agent, reaction, cfg); if (held) return txt(held); }
+      // 读正文 / 标用过 / 看最近活跃 并进这里(作者 12-23 定 5 并 3): 各段按 用过 → 正文 → 检索 的顺序拼在一起
+      const parts = [];
+      if (used) parts.push(textOf(await touchRun({ ids: used })));
+      if (open) parts.push(textOf(await sectionRun({ node: open, force })));
+      if (query && String(query).trim()) parts.push(textOf(await search({ query, k, hops })));
+      else if (!open && !used) parts.push(textOf(await hotRun({ k })));
+      return txt(parts.join('\n\n'));
+    },
+    { alwaysLoad: true, searchHint: 'search memory graph' });
+
+  async function search({ query, k, hops }) {
       const g = G();
       const flat = hops === 0;
       // 语义层: 查询向量先算好(跨进程跑 wasm), 同步主路才吃得到。算不出就静默降级成纯关键词 ——
@@ -225,13 +252,16 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
         try { all = g.query(query, { k: K + FALLBACK_MAX, hops: hops == null ? 2 : hops, flat, minTier: 'low' }); }
         finally { release(); }
       }
+      // 出厂用户大类种子已有足够同类记忆时不再摆出来(core/memory-v2/user-seeds.js), 新事实去连那几条真实记忆
+      { const { isRetiredSeed } = require('./memory-v2/user-seeds'); const keep = (r) => !isRetiredSeed(g, r);
+        all = all.filter(keep); if (asp) asp = { ...asp, solid: asp.solid.filter(keep), weak: asp.weak.filter(keep) }; }
       // 名额在这里重分配, 不能让引擎按分数一路切到 K —— 把握度序和绝对分序不是同一个序,
       // 低档条目会挤掉够格的。够格的先占满 K, 兜底另开预算。
       // 记下这一轮查出过哪些节点 —— 新建记忆的 links 要从这里挑(见 memory_upsert 的「先查再挂」)。
       if (agent) {
-        if (!agent._turnQueried || agent._turnQueried.seq !== agent._turnSeq) agent._turnQueried = { seq: agent._turnSeq, ids: new Set(), solid: [] };
+        if (!agent._turnQueried || agent._turnQueried.seq !== agent._turnSeq) agent._turnQueried = { seq: agent._turnSeq, ids: new Set(), solid: [], strong: [] };
         for (const r of all) agent._turnQueried.ids.add(r.id);
-        for (const r of all) if (r.tier !== 'low' && r.slug && !agent._turnQueried.solid.includes(r.slug)) agent._turnQueried.solid.push(r.slug);
+        for (const r of all) if (r.tier !== 'low' && r.slug && !agent._turnQueried.solid.includes(r.slug)) { agent._turnQueried.solid.push(r.slug); if (r.tier === 'high') (agent._turnQueried.strong = agent._turnQueried.strong || []).push(r.slug); }
       }
       const solid = asp ? asp.solid : all.filter((r) => r.tier !== 'low').slice(0, K);
       const weak = (asp ? asp.weak : all.filter((r) => r.tier === 'low')).slice(0, FALLBACK_MAX);
@@ -263,15 +293,10 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
         : cfg.fill(QO.no_solid, { query });
       const ownerLine = srcs && srcs.has('owner') && srcs.has('factory') && QO.owner_first ? QO.owner_first : '';
       return txt(`${require('./memory-v2/cheatsheet-offer').offer({ g, rows, cfg, sourceKind: agent && agent._turnSourceKind })}${card}${head}${ownerLine}${suspectLine}${weakLine}`);
-    },
-    // SDK 0.3.201 起 MCP 工具默认全 deferred(schema 要先 ToolSearch 才拿得到)。
-    // 只有这四件常驻: query/hot/upsert/touch —— 判据是"多一跳就会导致我少做"。
-    // 它们是铁律"动手前先查记忆""发现新东西就先存"的入口, 加一跳人格就会少查少沉,
-    // 而这种退化不报错、没人看得见。compact_context 低频, 刻意不占名额。
-    { alwaysLoad: true, searchHint: 'search memory graph' });
+  }
 
   const memUpsert = tool('memory_upsert', D.memory_upsert,
-    { id: z.string().describe('node slug (lowercase_underscore), starting with the type as prefix: user_ / feedback_ / reference_ / project_. Updates if it exists, creates if not.'),
+    { id: z.string().describe('node slug (lowercase_underscore), starting with the type as prefix: user_ / feedback_ / reference_ / project_. Updates if it exists, creates if not. A corrected value (a date, time or amount) is an update: keep the existing id even when the id contains the old value.'),
       title: z.string().optional(),
       // string 不用 enum: enum 填错只回一句"不在列表里", 24 次 type='task' 都没看到「待办去 task」那句(10-14 dev)
       // 12-05 老师 188 条 user 里 151 条是成绩·弱点·某天的事: 旧写法「user = who this person is (… habits)」把弱点读成了 user,
@@ -287,7 +312,7 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
           + 'their current weak point or level, progress, a goal or plan with a date (needs exit_criteria; close it when done). '
           + 'Before choosing user or reference, ask: will this certainly still be true next week? If not, it is project — a score or weak point is about the person but it changes. '
           + 'A to-do is not a type here — put it on the `task` tool.'),
-      importance: z.enum(['high', 'med', 'low']).optional().describe('pinned is not here — pinning (resident in every session) is memory_admin(op=set_pinned)'),
+      importance: z.enum(['high', 'med', 'low']).optional().describe('rules are not here — a rule (resident in every session) is memory_admin(op=set_rule)'),
       // 🔴 claim 保持**必填**, 而且是刻意的: 改正文时被迫把命题复述一遍, 正好逼出"这次改动之后
       // 这句还准吗"那一问 —— #1433 那次(正文已被推翻而命题行仍以旧口径出现在每次检索里)就是
       // 没人问这一句造成的。自定义 error 是为了让漏传时看见的是这一问, 而不是一句类型错误。
@@ -296,7 +321,9 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
         + 'and search results only surface the claim line. It must be one falsifiable assertion that still holds when the body is deleted. '
         + 'If you only want to edit the body and leave the claim unchanged, pass the current claim back as-is.' })
         .describe('🔴 claim: one falsifiable assertion that still holds when the body is deleted — resolve every reference, '
-          + 'spell out every enumeration, then cut only what that test does not need. Full criteria: memory_query "命题 判据"'),
+          + 'spell out every enumeration, then cut only what that test does not need. Write only what they said or what you checked: '
+          + 'a "fine / ok" approves your last reply, it is not a new rule. Refer to the person by name or "the user", never a guessed he/she (他/她). '
+          + 'Full criteria: memory_query "命题 判据"'),
       // 🔴 2026-10-11 行业版调教实测: 只写「会被什么词查到」时, 人格把教它那一次的例子词原样铺进去
       // (値段 田中さん 再来週の金曜), 换个说法重启后四条规则一条都查不回来。所以要点明「例子只是其中一种」。
       keywords: z.string().optional().describe('space-separated, required when creating. The words someone will say the NEXT time this applies, '
@@ -310,11 +337,13 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
       // 🔴 describe 每轮全价注入(#2450), 所以只留一句定义。为什么是多值、空值什么意思,
       // 这些写在 schema 注释和记忆里, 不占每轮的钱。
       projects: z.string().optional().describe('which projects this was verified in, space-separated. Multi-value; omit if unsure.'),
-      body: z.string().optional().describe('body markdown. ⚠️ passing it replaces the whole body; omit it to leave the body untouched.'),
-      base_hash: z.string().optional().describe('required only to overwrite an existing body: the hash from memory_section.'),
+      body: z.string().optional().describe('body markdown, at most about 950 tokens. ⚠️ passing it replaces the whole body; omit it to leave the body untouched.'),
+      base_hash: z.string().optional().describe('required only to overwrite an existing body: the hash from memory_query(open=…).'),
       // 字符串而非数组: 带 z.array 的参数会让模型的 tool 入参整个丢成 {}(记忆 #1305, 88k 次普查)
       // 1.2.0 新建还是改老条的判据放在这: 填 links 那一刻老条就在眼前(11-30 老师副本: 查到老要求只当「相关」连上, 照样另建)
-      links: z.string().optional().describe('slugs of related nodes to connect, space-separated; required when creating. '
+      links: z.string().optional().describe('slugs of related nodes to connect, space-separated; required when creating, '
+        + 'and taken from the results of a memory_query you ran earlier in this same turn. "none" is accepted only when every result '
+        + 'of that query is marked ⚠️uncertain or ·weak; if any unmarked result came back, link the closest of those. '
         + 'First check whether one of them already is this thing — the same requirement said again, added to, changed or corrected: '
         + 'then do not create, update that one (id=its slug; corrected=… if they corrected you). Create only for a different requirement.'),
       exit_criteria: z.string().optional().describe('project_* only, and required there: what counts as done.'),
@@ -327,9 +356,7 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
       corrected: z.string().optional().describe('they just corrected you on this → one line: what you did wrong'),
       hook: z.string().optional().describe("only when a save receipt asks for it: '<tool>:<regex>', or 'none'") },
     trackUnsaved(async (a) => {
-      if (a.type === 'sop') {
-        return txt("⚠️ Not saved: 'sop' entries ship with the app version and cannot be written here. A fixed way of doing something you were taught is a 'cheatsheet'.");
-      }
+      { const sg = require('./sop/library').upsertGate(G(), a, (agent && agent.memoryDir) || G().dir); if (sg) return txt(sg); if (a.type === 'sop') delete a.type; }   // 1.3 SOP: a new one goes to the owner for review first (draft + confirmation card); once the owner has approved it, edits go through as usual (core/sop/library.js)
       if (a.type && !['feedback', 'reference', 'project', 'user', 'cheatsheet'].includes(a.type)) {
         return txt(`⚠️ Not saved: type '${a.type}' does not exist — it is feedback / reference / project / user / cheatsheet.`
           + (/task|todo|remind/i.test(a.type) ? ' A to-do goes on the `task` tool; something due at a time goes on `reminder`.' : ''));
@@ -356,16 +383,6 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
       if (!exists && (speaksNonAscii || (!said && ui && !/^en/i.test(ui))) && !/[^\x00-\x7F]/.test(a.keywords)) {
         return txt(cfg.render('main/memory_keywords_lang', { slug: a.id, lang: speaksNonAscii ? scriptName(said) : langName(ui) }));
       }
-      // 作法(feedback)の命題が「態度」だけ(kind / 丁寧に…)なら差し戻して問わせる。数字・引用が入っていれば説明済みとみなす。
-      if (!exists && a.type === 'feedback' && a.claim) {
-        try {
-          const V = cfg.json('main/memory_vague_claim');
-          const heard = agent && typeof agent._turnUserText === 'string' ? agent._turnUserText.toLowerCase() : '';
-          const word = (V.words || []).find((w) => (/^[a-z]/i.test(w) ? new RegExp(`\\b${w}\\b`, 'i') : new RegExp(w)).test(a.claim))
-            || (V.said || []).find((w) => heard.includes(w.toLowerCase()));
-          if (word && !new RegExp(V.concrete).test(a.claim)) return txt(cfg.render('main/memory_vague_claim_reject', { word }));
-        } catch (_) { /* 設定が壊れても保存は止めない */ }
-      }
       // 新建必须表态连到哪: 讲「怎么做」的规则跟被问的事很少同词, 只能靠连线被扩散带出来(10-11 称呼加様实测)。
       const noLinks = /^\s*none\s*$/i.test(a.links || '');
       if (!exists && !noLinks && !(a.links || '').trim()) return txt(cfg.render('main/memory_links_required', { slug: a.id }));
@@ -382,8 +399,8 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
         if (!seen || (!noLinks && !(splitIds(a.links) || []).some((l) => seen.has(g.resolve(l))))) {
           return txt(cfg.render('main/memory_links_from_query', { slug: a.id }));
         }
-        // none = 「查了, 真没有可挂的」。查出了够格的结果还填 none, 就是拿它跳过挂接(10-14 dev 第 5 轮 7 条里 6 条这样存, 复考全没想起来)。
-        const solid = agent._turnQueried.solid || [];
+        // none = 「查了, 真没有可挂的」。只拿把握高(tier high)的结果打回: 10-14 dev 填 none 跳过挂接复考全忘; 12-23 带 ⚠️uncertain 的也算时, 存新事被逼去连毫不相干的测试残留。
+        const solid = agent._turnQueried.strong || [];
         if (noLinks && solid.length) {
           return txt(cfg.render('main/memory_links_none_but_found', { slug: a.id, found: solid.slice(0, 6).join(' ') }));
         }
@@ -407,14 +424,26 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
         const q = `${a.title || ''} ${a.claim || ''} ${a.keywords || ''}`.trim();
         // 🔴 minTier:'low' = 查重这一路【不过分档】。它有自己的判据(PRE_QUERY_THRESHOLD 绝对分),
         // 两套闸叠加的话, 一条真重复的老节点会因为把握度不够而被悄悄滤掉, 挡门就静默失效了。
-        const hits = q ? g.query(q, { k: 3, flat: true, semantic: false, minTier: 'low', kind: 'dedupe' }) : [];
+        // superseded:true —— 查重照样看得见作废的(普通召回已经看不见了): 新写的正是一条被推翻过的旧说法时, 点名它已被谁取代,
+        // 别把推翻过的当成新的又写回去。这正是作废记忆留着不删的初衷(1.3 作废记忆改造 ④)。
+        // 出厂用户大类种子只是挂靠点, 新事实跟它词面重合是本意, 不算重复(12-23 dev: 存花生过敏被饮食种子挡下)
+        const { SEED_PREFIX } = require('./memory-v2/user-seeds');
+        const hits = q ? g.query(q, { k: 3, flat: true, semantic: false, minTier: 'low', kind: 'dedupe', superseded: true })
+          .filter((h) => !String(h.slug || '').startsWith(SEED_PREFIX)) : [];
         const top = hits.length ? hits[0].score : 0;
         const gate = T().pre_query_threshold;
+        if (top > gate && hits[0].status === 'superseded') {
+          return txt(cfg.render('main/memory_dedupe_superseded', {
+            top, gate, slug: hits[0].slug, id: hits[0].id, claim: hits[0].claim,
+            by: (hits[0].overturned_by || []).map((o) => `#${o.id} ${o.slug}: ${o.claim}`).join('\n') || '(retired, no successor)',
+            winner: ((hits[0].overturned_by || [])[0] || {}).id || '<winner>',
+          }));
+        }
         if (top > gate) {
           repeatNote(g, [hits[0].id], a);
           return txt(cfg.render('main/memory_dedupe_gate', {
             top, gate, slug: hits[0].slug,
-            candidates: hits.map((h, i) => `${i + 1}. [${h.score}] ${h.slug}\n   ${h.claim}`).join('\n\n'),
+            candidates: hits.map((h, i) => `${i + 1}. [${h.score}] ${h.slug}${h.status === 'superseded' ? ` ⛔superseded by ${(h.overturned_by || []).map((o) => o.slug).join(', ') || '(retired)'}` : ''}\n   ${h.claim}`).join('\n\n'),
           }));
         }
       }
@@ -444,13 +473,10 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
       // 新しい作法(feedback)を書いた直後に「来月これを見て使えるか・推測で埋めた所は無いか」を自問させる。
       // 常駐に書くだけでは haiku は一度も問わず、自分で補った規則を保存した(10-14 dev: 雨の日 →「割引か一品」)。
       // 判定はしない(曖昧さは機械に測れない) —— 道具の返事は読んで従うので、ここに置く。
-      // 数字・引用入りの命題は店主が言い切った規則 —— 自問を付けると「念のため確認させてください」を誘う(10-15 dev v6)。
-      let concrete = false;
-      try { concrete = new RegExp(cfg.json('main/memory_vague_claim').concrete).test(a.claim || ''); } catch (_) {}
       // 宿主が足す自問(行業版: 店規の回に既存エントリを書き換えた時の「名指しした物は在るか」)。既定は無し。
       const extra = agent && typeof agent._extraUpsertReceipt === 'function'
         ? agent._extraUpsertReceipt({ isNew: !!r.is_new, slug: r.slug, said }) : '';
-      const check = r.is_new && a.type === 'feedback' && said.trim() && !concrete
+      const check = r.is_new && a.type === 'feedback' && said.trim()
         ? `\n\n${cfg.render('main/memory_check_claim_usable', { slug: r.slug })}` : (extra ? `\n\n${extra}` : '');
       // 查重挡门只比词面, 换个说法写同一件事照样放行(10-27 我的库: 人工判过的 12 对重复全过了门)。
       // 新建后再拿向量跟全库比一次, 像就点名 —— 只提示不拦, 这一带兄弟条目与真重复混在一起, 判断归人格。
@@ -466,9 +492,9 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
         } catch (_) { /* 提示坏了不该挡沉淀 */ }
       }
       return txt(`✅ saved to memory: #${r.id} ${r.slug}${r.is_new ? ' (new)' : ' (updated)'}\n` +
-        `   ${a.claim}\ngraph: ${st.nodes} nodes/${st.edges} edges/${st.pinned} pinned/${st.redlines} hard rules` +
+        `   ${a.claim}\ngraph: ${st.nodes} nodes/${st.edges} edges/${st.pinned} rules/${st.redlines} redlines` +
         (coachingOn() && (r.notes || []).length
-          ? `\n\n${msg('notes_head')}` + r.notes.map((n) => `\n\n${n}`).join('') : '') + check + dup + supersedeNote(g, a, r, dupIds) + ledgerNote(g, a, r, (agent && agent.model) || '') + afterReply());
+          ? `\n\n${msg('notes_head')}` + r.notes.map((n) => `\n\n${n}`).join('') : '') + check + dup + deletedNote(g, a, r) + supersedeNote(g, a, r, dupIds) + ledgerNote(g, a, r, (agent && agent.model) || '') + afterReply());
     }),
     { alwaysLoad: true, searchHint: 'save to memory graph' });
 
@@ -476,12 +502,13 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
   // 撤的理由不是"段没用", 而是段正是让一条记忆装得下多个命题的凭借 —— 有 ## 在, 正文就能
   // 合法地长出第 2、第 3 个子命题。需要小标题就说明该拆成原子节点了, 不是该加个标题。
   // memory_section: session 级判重 —— agent 通过闭包传入(this 在 SDK async handler 里不绑 agent, 赌不来)。
+  const sectionRun = async ({ node, id, ids, force }) => sectionWithGuard(agent, (n) => G().wholeBody(n), [node, id, ids].filter(Boolean).join(' '), force);
   const memSection = tool('memory_section', D.memory_section,
     // node 可选 + ids/id 别名: upsert 收 id、touch 收 ids, 模型照哪个形状调都得读得到(10-14 dev: 27 次 id/ids 整轮校验失败)
     { node: z.string().optional().describe('node slug or numeric id; space-separated for several'),
       id: z.string().optional().describe('same as node'), ids: z.string().optional().describe('same as node'),
       force: z.boolean().optional().describe('force full body even if already opened this session') },
-    async ({ node, id, ids, force }) => sectionWithGuard(agent, (n) => G().wholeBody(n), [node, id, ids].filter(Boolean).join(' '), force),
+    async (a) => sectionRun(a),
     // 常驻: 正式版 12-03 统计它是三个大人格被 ToolSearch 现搜最多的工具, 读正文本就是记忆主线的一环
     { alwaysLoad: true, searchHint: 'read memory node body' });
 
@@ -490,7 +517,7 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
     { node: z.string().optional().describe('node slug or numeric id'), id: z.string().optional().describe('same as node'),
       content: z.string().optional().describe('**complete new body content** (replace semantics, not append). Pass empty string to clear.'),
       body: z.string().optional().describe('same as content'),
-      base_hash: z.string().optional().describe('required (unless force): the hash from memory_section'),
+      base_hash: z.string().optional().describe('required (unless force): the hash from memory_query(open=…)'),
       claim: z.string().optional().describe('update the claim in the same call — editing a body does not update it, and search only shows the claim.'),
       reason: z.string().optional().describe('one-sentence reason for this edit'),
       force: z.boolean().optional().describe('skip the pre-read check only; the size and no-grow gates still apply.'),
@@ -500,7 +527,7 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
       if (!node && (p || fp)) return txt('⚠️ Not written: memory_write rewrites the body of a memory node (node=<slug>, content). It does not write files — '
         + 'MEMORY.md and other files go through Write / Edit.');
       if (!node || content === undefined) return txt(`⚠️ Not written: missing ${!node ? 'node (the memory\'s slug)' : 'content (the complete new body)'}. `
-        + 'Shape: memory_write(node, content, base_hash) — get base_hash from memory_section first.');
+        + 'Shape: memory_write(node, content, base_hash) — get base_hash from memory_query(open=…) first.');
       const g = G();
       if (g.resolve(node) && isFactory(g, node)) return txt(cfg.render('main/memory_factory_readonly', { slug: node }));
       const r = g.write({ node, content, base_hash, claim, force, actor: g.actor || '', reason: reason || 'no reason given' });
@@ -514,7 +541,9 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
   const memTouch = tool('memory_touch', D.memory_touch,
     // 字符串而非数组: 带 z.array 的参数会让模型的 tool 入参整个丢成 {}(记忆 #1305, 88k 次普查)
     { ids: z.string().optional().describe('node slug or numeric id; space-separated for multiple'), id: z.string().optional().describe('same as ids') },
-    async ({ ids, id }) => {
+    async (a) => touchRun(a),
+    { alwaysLoad: true, searchHint: 'reinforce used memory' });
+  async function touchRun({ ids, id }) {
       const done = G().touch(splitIds([ids, id].filter(Boolean).join(' ')) || []);
       if (!done.length) return txt('(no nodes matched)');
       // 只有脏的那几条才追一句 —— 干净的照旧一行, 不然 touch 每次都吐一堆字, 两天就没人看了。
@@ -523,17 +552,16 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
         + '   You just relied on this — the context is right here. Fixing it now is cheaper than coming back later:\n'
         + `   memory_upsert(id="${d.slug}", claim="claim: …")  passing only claim leaves the body untouched.`).join('');
       return txt(done.map((d) => `✔ ${d.slug} used=${d.use_count}`).join('\n') + nudge);
-    },
-    { alwaysLoad: true, searchHint: 'reinforce used memory' });
+  }
 
-  const memHot = tool('memory_hot', D.memory_hot, { k: z.number().optional() },
-    async ({ k }) => {
+  const memHot = tool('memory_hot', D.memory_hot, { k: z.number().optional() }, async (a) => hotRun(a),
+    { alwaysLoad: true, searchHint: 'what has been active lately' });
+  async function hotRun({ k }) {
       const rows = G().hot(k || 20);
       if (!rows.length) return txt('(memory graph is empty)');
       return txt(rows.map((m) =>
-        `[${m.hot} ${m.importance}${m.pinned ? ' 📌' : ''} used=${m.use_count}] ${m.slug}\n    ${m.claim}`).join('\n'));
-    },
-    { alwaysLoad: true, searchHint: 'what has been active lately' });
+        `[${m.hot} ${m.importance}${m.pinned ? ' [rule]' : ''} used=${m.use_count}] ${m.slug}\n    ${m.claim}`).join('\n'));
+  }
 
   // —— memory_admin: 冷门那十七件的合流口 ————————————————————————
   //
@@ -548,7 +576,7 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
       const d = G().doctor();
       const ps = d.problems || [];
       return txt([
-        `nodes ${d.nodes} · edges ${d.edges} · pinned ${d.pinned}/${d.quota} · isolated ${d.isolated}${d.lone_surrogates_fixed ? ` · removed ${d.lone_surrogates_fixed} broken half-emoji character(s) that would make some model APIs reject requests` : ''}`,
+        `nodes ${d.nodes} · edges ${d.edges} · rules ${d.pinned}/${d.quota} · isolated ${d.isolated}${d.lone_surrogates_fixed ? ` · removed ${d.lone_surrogates_fixed} broken half-emoji character(s) that would make some model APIs reject requests` : ''}`,
         d.review_due.length ? `overdue review ${d.review_due.length}: ${d.review_due.slice(0, 8).join(', ')}` : 'overdue review: none',
         ...ps.map((p) => `⚠️ ${p.kind} ×${p.count}${p.hint ? ` — ${p.hint}` : ''}${p.sample ? ` — e.g.: ${p.sample.join(', ')}` : ''}`),
         // 🔴 每条告警都要有「知道了, 这次不修」的出口, 否则只剩"永远被念叨"和"去乱改"两条路
@@ -595,26 +623,27 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
         return txt(`✅ edge linked: #${r.from} ←${r.rel}→ #${r.to}`);
       } },
 
-    pinned: { run: () => {
+    rules: { run: () => {
       const g = G();
       const rows = g.pinnedAll();
       const audit = g.pinnedAudit();
-      const head = `pinned ${audit.used}/${audit.quota}${audit.over ? ` ⚠️ over by ${audit.over}` : ''}`;
+      const head = `rules ${audit.used}/${audit.quota}${audit.over ? ` ⚠️ over by ${audit.over}` : ''}`;
       const cand = audit.candidates.length ? `\n\nCandidates to take out (mechanical filter, your call): ${audit.candidates.join(', ')}` : '';
-      return txt(`${head}\n${rows.map((m) => `📌 ${m.slug}\n    ${m.claim}`).join('\n')}${cand}`);
+      return txt(`${head}\n${rows.map((m) => `- ${m.slug}\n    ${m.claim}`).join('\n')}${cand}`);
     } },
 
-    set_pinned: { req: ['id'], opt: ['on', 'reason', 'demote'],
-      hint: 'Pinned = resident: its claim rides along at the top of every session. on=false removes it. demote=<slug> takes one out in the same call when the set is full.',
+    // 规矩 = 常驻(取消 pinned 这个叫法, 作者 12-23 22:08); 库里的表和函数名不动, 模型看不到
+    set_rule: { req: ['id'], opt: ['on', 'reason', 'demote'],
+      hint: 'A rule is resident: its claim rides along at the top of every session — for what applies to every reply. on=false removes it. demote=<slug> takes one out in the same call when the set is full.',
       run: (a) => {
         const g = G();
         // 平铺参数不过 zod, on 可能是 "false" / 0 —— 只认 === false 会把「取消」反做成置顶
-        if ([false, 0, 'false', '0', 'off', 'no'].includes(a.on)) { const r = g.unpin(a.id); return txt(`✔ removed from pinned set: #${r.id}`); }
+        if ([false, 0, 'false', '0', 'off', 'no'].includes(a.on)) { const r = g.unpin(a.id); return txt(`✔ no longer a rule: #${r.id}`); }
         const r = g.setPinned(a.id, a.reason || '', { demote: a.demote });
-        return txt(`📌 pinned: #${r.id} · pinned ${r.used}/${r.quota}${a.demote ? ` (${a.demote} displaced)` : ''}`);
+        return txt(`✅ rule set: #${r.id} · rules ${r.used}/${r.quota}${a.demote ? ` (${a.demote} displaced)` : ''}`);
       } },
 
-    set_importance: { req: ['id', 'importance'], hint: 'importance: high/med/low. Pinning is a separate axis: op=set_pinned.',
+    set_importance: { req: ['id', 'importance'], hint: 'importance: high/med/low. Rules are a separate axis: op=set_rule.',
       run: (a) => {
         const r = G().setImportance(a.id, a.importance);
         return txt(`✔ #${r.id} importance → ${r.importance}`);
@@ -622,15 +651,19 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
 
     set_redline: { req: ['id'], opt: ['trigger_pattern', 'correct_action', 'level', 'off'],
       hint: 'trigger_pattern is a regex, not prose: `toolName[,toolName…]:regex` matched against toolName + params JSON. '
-        + 'correct_action must say what to do instead — "do not do X" alone leaves nothing to act on. level: block (default)/warn. off=true removes the mark.',
+        + 'correct_action must say what to do instead — "do not do X" alone leaves nothing to act on. level: block (default)/warn. off=true removes the mark. '
+        + 'Cannot be written as a regex → it is not a redline: op=set_rule if it applies to every reply, otherwise keep it as a normal memory.',
       run: (a) => {
         const g = G();
         const nid = g.resolve(a.id);
         if (!nid) return txt(`❌ node not found: ${a.id}`);
-        if (a.off) { g.store.unsetRedline(nid); return txt(`✔ hard rule removed: #${nid}`); }
+        if (a.off) { g.store.unsetRedline(nid); return txt(`✔ redline removed: #${nid}`); }
+        // 拦不住的不叫红线(作者 12-23 22:07): 不给触发条件直接打回, 指去规矩
+        if (a.level && !['block', 'warn'].includes(a.level)) return txt(`❌ not set: level is block (refuse the call, default) or warn (let it through with a reminder), not "${a.level}".`);
+        if (!String(a.trigger_pattern || '').trim()) return txt(`❌ not set: a redline needs trigger_pattern \`toolName[,toolName…]:regex\` so the system can intercept it. If this cannot be written as a regex, it is not a redline — make it a rule with memory_admin(op='set_rule', id='${a.id}') if it applies to every reply, otherwise leave it as a normal memory.`);
         const r = g.setRedline(nid, { trigger_pattern: a.trigger_pattern, correct_action: a.correct_action, level: a.level || 'block' });
         return txt([
-          `🔴 hard rule set: #${nid}`,
+          `🔴 redline set: #${nid}`,
           `   trigger: ${a.trigger_pattern || '(not set)'}`,
           `   correct action: ${a.correct_action || '(not set)'}`,
           r.enforced ? '   ✅ the system will intercept at the moment you act' : `   ⚠️ ${r.note}`,
@@ -639,12 +672,12 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
 
     redlines: { run: () => {
       const rows = G().redlines();
-      if (!rows.length) return txt('(no hard rules)');
+      if (!rows.length) return txt('(no redlines)');
       return txt(rows.map((r) =>
         // warn 档命中是放行了的提醒, 不是违规 —— 写成 violated, 助手会据此编造自己犯了什么错(10-14 行业版 dev 实撞)。
         `${r.level === 'block' ? '🔴' : '⚠️'} ${r.slug}${r.violations ? (r.level === 'block'
           ? ` (violated ${r.violations} times)` : ` (warning shown ${r.violations} times · the action went through)`) : ''}`
-        + `\n    ${r.claim}\n    correct action: ${r.correct_action || '(not set)'}`).join('\n'));
+        + `\n    ${r.claim}\n    trigger: ${r.trigger_pattern || '(none — not intercepted)'}\n    correct action: ${r.correct_action || '(not set)'}`).join('\n'));
     } },
 
     semantic: { opt: ['on'], hint: 'omit on to just check status',
@@ -655,17 +688,30 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
         return txt(`semantic fusion: ${g.semanticFusionOn() ? 'on' : 'off'} · model ${s.model || '(not installed)'} · done ${s.done} pending ${s.pending}`);
       } },
 
-    // 老结论不删只挂牌: 直接标失效会让它悄悄消失, 下次同样的错没有任何拦路杆。
+    // 老结论不删只挂牌: 直接删会让它悄悄消失, 下次把同一句旧说法写回来时没有任何拦路杆(查重靠它点名)。
+    // 1.3 起挂牌的同时退出普通召回, 它的边转给胜者(store-v2/edge-journal.js); 查历史走 op=superseded。
     arbitrate: { req: ['winner', 'loser'], opt: ['undo', 'reason'],
       hint: 'winner = the new conclusion that prevails, loser = the old one being superseded.',
       run: (a) => {
         const g = G();
-        if ([true, 1, 'true', '1', 'yes', 'on'].includes(a.undo)) { const r = g.unsupersede({ winner: a.winner, loser: a.loser }); return txt(`✔ supersede undone: #${r.loser} restored to active`); }
-        const r = g.supersede({ winner: a.winner, loser: a.loser, actor: g.actor || '' }), why = a.reason || (typeof a.undo === 'string' && !['false', '0', 'no', 'off', ''].includes(a.undo) ? a.undo : '');  // undo 填了说明文字 = 理由
+        if ([true, 1, 'true', '1', 'yes', 'on'].includes(a.undo)) {
+          const r = g.unsupersede({ winner: a.winner, loser: a.loser });
+          return txt(r.still_superseded ? `✔ #${r.winner} no longer supersedes #${r.loser}; it is still superseded by another memory, its links follow that one`
+            : `✔ supersede undone: #${r.loser} restored to active, ${r.edges_restored} of its links handed back`);
+        }
+        const why = a.reason || (typeof a.undo === 'string' && !['false', '0', 'no', 'off', ''].includes(a.undo) ? a.undo : '');  // undo 填了说明文字 = 理由
+        const r = g.supersede({ winner: a.winner, loser: a.loser, actor: g.actor || '', reason: why });
         let fix = ''; try { const b = turnBag(); fix = require('./memory-v2/correct-check').afterArbitrate({ g, winner: a.winner, loser: a.loser, agent, cfg, fixed: b && b.fixed }); } catch (e) { console.error('[correct-check]', e && e.message); }
         return txt(`⚖️ #${r.winner} supersedes #${r.loser}${why ? `\n   reason: ${why}` : ''}\n` +
-          '   The old conclusion can still be recalled (useful when retracing past reasoning), but every recall from now on will carry "superseded".' + fix);
+          `   From now on normal recall returns #${r.winner} in place of #${r.loser}; #${r.loser}'s links moved to #${r.winner} (${r.moved} moved, ${r.merged} already there).\n` +
+          `   #${r.loser} is kept as history only: memory_admin(op='superseded', q=…) finds it. Wrong call? arbitrate again with undo=true and everything comes back.` + fix);
       } },
+
+    // 查历史: 「你以前怎么说的、为什么改」。查到的只是旧说法, 不能当现行结论用 —— 回执头一行就这么写。
+    superseded: { opt: ['q', 'k'],
+      hint: 'History only: lists superseded (replaced or retired) memories matching q, each with what replaced it, when and why. Never answer from these as current fact — use the "now" line.',
+      run: (a) => txt(require('./memory-v2/supersede-recall').renderSuperseded(
+        G().supersededList(a.q || '', { k: Math.min(30, Number(a.k) || 10) }), a.q)) },
 
     // 分片版: 全库两两配对要几秒, 同步跑会把主进程占死(界面一个字都打不进)。
     conflict_scan: { opt: ['max'], run: async (a) => {
@@ -693,11 +739,11 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
         const parts = a.parts;
         if (!Array.isArray(parts) || parts.length < 2) return txt('❌ at least 2 parts required — 1 part is not a split; use memory_upsert to change a claim.');
         const old = g.store.node(nid);
-        // 老节点的边不知道该跟哪一片走, 所以每一片都继承一份。宁多勿少: 边多了顺藤摸瓜时一眼扫掉,
-        // 边丢了是"我以为连着其实早断了", 而且永远不会有人发现。co_used 不继承 —— 那是引擎按
-        // 实际共现长出来的, 复制过去等于伪造了一段没发生过的使用史。
-        const inherit = g.store.edgesOf(nid).filter((e) => e.made_by !== 'engine');
+        // 老节点的边不知道该跟哪一片走, 所以每一片都接一份。宁多勿少: 边多了顺藤摸瓜时一眼扫掉,
+        // 边丢了是"我以为连着其实早断了", 而且永远不会有人发现。1.3 起由作废转边统一做(拆分 = 一条被几条同时取代,
+        // store-v2/edge-journal.js), 逐笔记账, 撤掉某一片的取代时能原样还回。
         const created = [];
+        let t;
         try {
           g.store.transaction(() => {
             for (const p of parts) {
@@ -705,22 +751,18 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
                 body: p.body, type: p.type, importance: p.importance, keywords: p.keywords,
                 exit_criteria: p.exit_criteria, actor: g.actor || '' });
               created.push(r);
-              for (const e of inherit) {
-                const other = e.src === nid ? e.dst : e.src;
-                if (other !== r.id) g.store.addEdge(r.id, other, e.rel, e.made_by || 'human');
-              }
               g.store.addEdge(r.id, nid, 'supersedes', 'human');
             }
             // 同源的几片互连: 拆开之后它们各自成立, 但"本来是一件事"这个事实只能靠边留住。
             for (const x of created) for (const y of created) if (x.id !== y.id) g.store.addEdge(x.id, y.id, 'relates', 'human');
-            // 老节点留着不删: 拆错了要能回头看原文。status=superseded 让它退出常规召回,
-            // 而召回到它时引擎会强制附带"已被 X 推翻"(supersedes 边的既有行为)。
-            g.store.upsertNode({ id: nid, status: 'superseded' }, { actor: g.actor || '', op: 'split', note: a.note || '' });
+            // 老节点留着不删: 拆错了要能回头看原文。status=superseded 让它退出普通召回(命中它时换成这几片)。
+            g.store.upsertNode({ id: nid, status: 'superseded' }, { actor: g.actor || '', op: 'split', note: a.note || '', noReconcile: true });
+            t = g.store.reconcileEdges(nid, { actor: g.actor || '' });
           });
         } catch (e) { return txt(`❌ split failed (rolled back entirely, graph has no half-split state): ${e && e.message}`); }
         return txt(`✂️ #${nid} ${(old && old.slug) || ''} split into ${created.length} nodes, original marked superseded (body preserved):\n`
           + created.map((c) => `  → #${c.id} ${c.slug}`).join('\n')
-          + `\n${inherit.length} edges inherited × each piece`);
+          + `\nits links handed to every piece: ${t.moved} added, ${t.merged} already there`);
       } },
 
     // 唤醒正文已经把待办全文端上来了, 所以"看"是补位用的; 真正必需的是标完成 ——
@@ -769,7 +811,9 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
       catch (e) { return txt(`❌ ${op} failed: ${(e && e.message) || e}\n   ${opSpec(op)}`); }
     });
 
-  return [memQuery, memUpsert, memSection, memWrite, memTouch, memHot, memAdmin];
+  // 读正文 / 标用过 / 看最近活跃 已并进 memory_query(12-23 定 5 并 3, 各版一起); 那三件的 tool() 只留给外部记忆 MCP 与测试解析参数表, 不注册
+  void memSection; void memTouch; void memHot;
+  return [memQuery, memUpsert, memWrite, memAdmin];
 }
 
 module.exports = { registerMemoryToolsV2, DEFAULT_DESC, renderHit, sourceOf, PRE_QUERY_THRESHOLD };

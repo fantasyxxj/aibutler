@@ -9,12 +9,15 @@
 // 🔴 不在后台定时续: 只在有请求要发、token 快到期时才续(文档要求后台使用先取得用户明示同意, 没有请求就没有理由续)。
 // 存的东西(一条记录, key = chatgpt_oauth): client_id(发下来的 oaiapp_…) · ext_agent_host_id · 邮箱 · sub · 三把 token · 到期 · 权限。
 // 退出只清三把 token, client_id / 邮箱 / 本机 host id 留着, 下次登录同一账号不会再注册一个新应用(文档 Sign out)。
+// 用过的每个账号的注册另存一份(key = chatgpt_oauth_accounts, 只有 client_id · 账号 · 邮箱, 没有 token):
+//   换账号时选老账号就用它原来的 client_id 再授权, 只有选「用新账号」才走首次注册 —— 否则每换一次, 用户 ChatGPT 设置里就多一条同名应用。
 'use strict';
 
 const http = require('http');
 const o = require('./chatgpt-oauth');
 
 const SECRET_KEY = 'chatgpt_oauth';
+const ACCOUNTS_KEY = 'chatgpt_oauth_accounts';
 const HOST_ID_SETTING = 'chatgptHostId';    // 本机 host id 不是凭据(文档: 不透明标识, 不是身份证明), 放明文设置
 const REFRESH_SKEW_MS = 5 * 60 * 1000;      // 离到期不到 5 分钟就续
 const FORCE_COOLDOWN_MS = 30 * 1000;        // 被 401 逼着强制续: 30 秒内刚续过就不再续(防一批并发请求把续期打成风暴)
@@ -52,6 +55,7 @@ function create(deps = {}) {
   let _rec;                 // 内存里那份(undefined = 还没读过盘); 写盘时一并换
   let _refreshing = null;   // 续期单飞
   let _login = null;        // 登录单飞
+  let _cancelLogin = null;  // 正在等浏览器时: 调它就停等(用户点了「取消」)
   let _lastRefreshAt = 0;     // 上次续成功的时刻(强制续的冷却用)
   let lastAuthorizeUrl = '';
 
@@ -66,6 +70,27 @@ function create(deps = {}) {
     if (r && r.ok === false) throw new Error(r.error === 'encryption_unavailable' ? 'keychain_unavailable' : (r.error || 'save_failed'));
     _rec = rec || null;
   }
+  // 用过的账号(注册): 按账号(sub)去重, 同一账号以最新的注册为准。当前这份记录没进过清单的(1.3 之前登的)读的时候补进来
+  function accountsRaw() {
+    let list = [];
+    try { const raw = deps.secrets.get(ACCOUNTS_KEY); list = raw ? JSON.parse(raw) : []; } catch (_) { list = []; }
+    if (!Array.isArray(list)) list = [];
+    const rec = read();
+    if (rec && rec.client_id && rec.subject && !list.some((a) => a.subject === rec.subject)) list.push(slim(rec));
+    return list;
+  }
+  const slim = (rec) => ({ client_id: rec.client_id, subject: rec.subject, email: rec.email || '' });
+  function remember(rec) {
+    if (!rec || !rec.client_id || !rec.subject) return;
+    const list = accountsRaw().filter((a) => a.subject !== rec.subject && a.client_id !== rec.client_id);
+    deps.secrets.set(ACCOUNTS_KEY, JSON.stringify([...list, slim(rec)]));
+  }
+  // 给界面: 邮箱 + 是不是当前这个(不给 client_id 之外的东西; client_id 不是凭据, 拿它当选择的键)
+  function accounts() {
+    const cur = read();
+    return accountsRaw().map((a) => ({ id: a.client_id, email: a.email, current: !!(cur && cur.client_id === a.client_id) }));
+  }
+
   const emit = (why) => { for (const f of listeners) { try { f(why); } catch (_) {} } };
 
   function hostId() {
@@ -88,6 +113,7 @@ function create(deps = {}) {
       needsLogin: !!(rec && !rec.refresh_token && rec.reason), reason: (rec && rec.reason) || '',
       loggingIn: !!_login, showWelcome: signedIn && rec.plan_enabled !== false && !rec.welcomed,
       keychain: deps.secrets.available ? deps.secrets.available() : true,
+      accounts: accounts(),
     };
   }
   const usable = () => { const s = status(); return s.signedIn && s.planEnabled; };
@@ -152,8 +178,9 @@ function create(deps = {}) {
     });
   }
 
-  // openExternal(url) 由宿主给(Electron shell.openExternal); texts = 回调页文案。返回 { ok, email?, planEnabled?, error? }
-  function login({ openExternal, texts = {}, timeoutMs = LOGIN_TIMEOUT_MS } = {}) {
+  // openExternal(url) 由宿主给(Electron shell.openExternal); texts = 回调页文案; explain(r) = 把失败结果翻成给人看的一句(回调页用, 宿主给)。
+  // 返回 { ok, email?, planEnabled?, error?, status?, detail? } —— 失败时 detail 是服务端原话 / 异常原文, 界面拿它说清原因
+  function login({ openExternal, texts = {}, timeoutMs = LOGIN_TIMEOUT_MS, explain = null } = {}) {
     // 已经在等浏览器了: 不另起一次(两个 state 只有一个能回来), 把同一个授权页再打开一遍, 免得用户关掉那页就卡十分钟
     if (_login) { if (openExternal && lastAuthorizeUrl) Promise.resolve(openExternal(lastAuthorizeUrl)).catch(() => {}); return _login; }
     _login = run().finally(() => { _login = null; emit('login-end'); });
@@ -167,6 +194,7 @@ function create(deps = {}) {
       const state = o.randomToken(24), nonce = o.randomToken(24);
       let server = null, timer = null, settle, answer = null;
       const done = new Promise((r) => { settle = r; });
+      _cancelLogin = () => settle({ cancelled: true });
       try {
         const handler = (req, res) => {
           const u = new URL(req.url, 'http://127.0.0.1');
@@ -186,10 +214,12 @@ function create(deps = {}) {
         await openExternal(url);
         const got = await done;
         if (got.timeout) { log('[chatgpt] 登录超时: 10 分钟内没等到浏览器回调'); return { ok: false, error: 'timeout' }; }
+        if (got.cancelled) { log('[chatgpt] 登录已取消(用户在管家里点了取消)'); return { ok: false, error: 'cancelled' }; }
         const { q, res } = got;
         log(`[chatgpt] 回调到了 · 参数=${Object.keys(q).sort().join(',')} · client_id=${q.client_id || '(没带)'}${q.error ? ` · error=${q.error} ${q.error_description || ''}` : ''}`);
         answer = (ok, detail) => { try { res.writeHead(ok ? 200 : 400, { 'content-type': 'text/html; charset=utf-8' }).end(page(ok, texts, detail)); } catch (_) {} };
-        if (q.error) { answer(false, q.error); return { ok: false, error: q.error }; }
+        const fail = (r) => { let why = ''; try { why = explain ? explain(r) : ''; } catch (_) {} answer(false, why || r.detail || r.error); return { ok: false, ...r }; };
+        if (q.error) return fail({ error: q.error, detail: q.error_description || '' });
         // 新注册: 回调必须带发下来的 client_id; 重新授权: 回调可以不带, 带了就必须是原来那个
         const issued = savedClient || q.client_id || '';
         if (!issued) { answer(false, 'registration incomplete'); return { ok: false, error: 'registration_incomplete' }; }
@@ -204,34 +234,48 @@ function create(deps = {}) {
           log(`[chatgpt] ID token 验过(签名 · iss · aud · exp · nonce) · ${o.maskEmail(claims.email)}`);
         } catch (e) {
           log(`[chatgpt] ${tok ? '验 ID token' : '换 token'}失败 · HTTP ${(e && e.status) || '-'} · ${e && e.message}`);
-          answer(false, e && e.code);
-          return { ok: false, error: (e && e.code) || String(e && e.message) };
+          return fail({ error: (e && e.code) || String(e && e.message), status: (e && e.status) || null, detail: String((e && e.message) || ''), transient: !!(e && e.transient) });
         }
-        // 同一个注册回来的却是另一个人: 不拿新 token 盖掉原账号的, 也不留这个注册(下次点登录就按新账号注册)
+        // 同一个注册回来的却是另一个人: 不拿新 token 盖掉原账号的, 也不留这个注册(下次点登录就按新账号注册; 原账号的注册在用过的清单里, 换账号还能选回去)
         if (savedClient && prev.subject && claims.sub !== prev.subject) {
+          remember(prev);
           write(null);
-          answer(false, 'account mismatch');
           log('[chatgpt] 登回来的账号与注册时不同 → 丢掉旧注册, 让用户重新登录');
-          return { ok: false, error: 'account_mismatch' };
+          return fail({ error: 'account_mismatch' });
         }
         const fields = o.tokenFields(tok, now());
         const planEnabled = fields.scopes.includes(o.PLAN_SCOPE);
         write({ ...fields, client_id: issued, ext_agent_host_id: prev.ext_agent_host_id || hostId(), issuer: o.ISSUER,
           subject: claims.sub, email: claims.email || prev.email || '', plan_enabled: planEnabled, welcomed: !!prev.welcomed });
+        try { remember(read()); } catch (e) { log(`[chatgpt] 用过的账号清单没存上: ${e && e.message}`); }
         answer(true);
         log(`[chatgpt] ✅ 已登录 ${o.maskEmail(claims.email) || '(无邮箱)'} · client_id=${issued} · 套餐额度权限(${o.PLAN_SCOPE})=${planEnabled}`);
         emit('signed-in');
         return { ok: true, email: claims.email || '', planEnabled };
       } catch (e) {
         log(`[chatgpt] 登录出错: ${e && e.message}`);
-        // 回跳已到却在后面出错: 也给浏览器回一页, 不然连接被 finally 掐断, 用户只看到「拒绝连接」
-        if (answer) answer(false, e && e.message);
-        return { ok: false, error: String((e && e.message) || e) };
+        // The callback arrived but something after it failed: still send a page back to the browser, otherwise finally closes the connection and the user just sees "connection refused"
+        const r = { error: String((e && e.message) || e), detail: String((e && e.cause && (e.cause.code || e.cause.message)) || '') };
+        if (answer) { let why = ''; try { why = explain ? explain(r) : ''; } catch (_) {} answer(false, why || r.error); }
+        return { ok: false, ...r };
       } finally {
+        _cancelLogin = null;
         clearTimeout(timer);
         if (server) { try { server.close(); server.closeAllConnections && server.closeAllConnections(); } catch (_) {} }
       }
     }
+  }
+
+  // 等浏览器期间: 用户关了那页 → 再打开同一个授权页; 不想登了 → 取消(停等、关回调口, 登录返回 error:'cancelled')
+  function reopenLogin(openExternal) {
+    if (!_login || !lastAuthorizeUrl) return { ok: false };
+    Promise.resolve(openExternal(lastAuthorizeUrl)).catch(() => {});
+    return { ok: true };
+  }
+  function cancelLogin() {
+    if (!_cancelLogin) return { ok: false };
+    _cancelLogin();
+    return { ok: true };
   }
 
   // ── 退出: 先吊销续期会话(断网 / 5xx 退避重试两次), 再清本地 token。吊销没确认也照样清, 返回 revoked:false 让界面说清 ──
@@ -253,6 +297,26 @@ function create(deps = {}) {
     return { ok: true, revoked };
   }
 
+  // ── 换账号: 退出(吊销) → 换上要用的那个注册 → 登录。
+  // opts.account = 用过的账号的 id(client_id): 用它原来的注册再授权(带它的 login_hint), 不新增应用;
+  // 没给 = 用新账号: 只留本机 host id, 按第一次登录打开授权页(不带 login_hint / id_token_hint)。
+  // 注册是绑在账号上的(文档: client stays bound to its registered workspace), 新账号必须重新注册; 只退出再登会被 hint 引回原账号。
+  async function switchAccount(opts = {}) {
+    if (_login) return login(opts);
+    const pick = opts.account ? accountsRaw().find((a) => a.client_id === opts.account) : null;
+    if (opts.account && !pick) return { ok: false, error: 'unknown_account' };
+    const out = await logout();
+    const rec = read() || {};
+    remember(rec);
+    const base = { ext_agent_host_id: rec.ext_agent_host_id || hostId(), issuer: rec.issuer || o.ISSUER, welcomed: !!rec.welcomed };
+    write(pick ? { ...base, ...slim(pick) } : base);
+    log(pick ? `[chatgpt] 换账号: 已退出, 换回用过的账号 ${o.maskEmail(pick.email)} · client_id=${pick.client_id}` : '[chatgpt] 换账号: 已退出, 用新账号 → 按第一次登录打开授权页');
+    const r = await login(opts);
+    // 中途取消: 换回原来那个账号的注册(token 已在 logout 时吊销, 点「使用 ChatGPT 继续」按原账号再授权, 不新增应用)
+    if (r.error === 'cancelled' && rec.client_id) { write(mappingOnly(rec)); log('[chatgpt] 换账号已取消: 换回原账号的注册'); }
+    return { ...r, revoked: out.revoked };
+  }
+
   function ackWelcome() { const rec = read(); if (rec && !rec.welcomed) write({ ...rec, welcomed: true }); return { ok: true }; }
 
   // 型号下拉: 现拉这个账号的清单(只留 visibility=list), 拉不到才用出厂兜底
@@ -269,7 +333,7 @@ function create(deps = {}) {
   }
 
   return {
-    status, usable, getAccessToken, login, logout, ackWelcome, listModelOptions,
+    status, usable, accounts, getAccessToken, login, reopenLogin, cancelLogin, logout, switchAccount, ackWelcome, listModelOptions,
     tokenSource: () => (opts) => getAccessToken(opts || {}),
     onChange: (f) => { listeners.add(f); return () => listeners.delete(f); },
     lastAuthorizeUrl: () => lastAuthorizeUrl,
@@ -287,4 +351,4 @@ function instance() {
   return _inst;
 }
 
-module.exports = { create, instance, needsRefresh, page, SECRET_KEY, HOST_ID_SETTING, REFRESH_SKEW_MS };
+module.exports = { create, instance, needsRefresh, page, SECRET_KEY, ACCOUNTS_KEY, HOST_ID_SETTING, REFRESH_SKEW_MS };

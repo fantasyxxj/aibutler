@@ -29,7 +29,8 @@ class RetrievalMixin {
 
   // 与 v1 _flatScores 同构, 只换 haystack 的取材。分数公式、IDF 下限、兜底封顶 0.5、
   // superseded 降权全部原样保留 —— 这些都是实测调出来的, 不该在搬家时顺手改。
-  _flatScores(idx, terms) {
+  // keepSup: 作废的不降权(查重要按原分看它是不是同一句话, 见 query 的 superseded)。
+  _flatScores(idx, terms, keepSup = false) {
     const out = new Map();
     const aliases = loadAliases();
     const nodes = Object.values(idx.nodes);
@@ -171,9 +172,9 @@ class RetrievalMixin {
       if (terms.length && rel === 0) continue;
       const h = this._hot(m);
       let combined = rel * 3 + h * 0.6;
-      // 走 tune 不走常量: 被推翻的记忆压多狠是**松紧** —— 压太狠等于删掉(推翻的初衷是留着防再踩),
-      // 压太轻它又会顶掉现行结论。两处必须同时改, 只改一处等于两条路各压各的。
-      if (m.status === 'superseded') combined *= tune('superseded_penalty');
+      // 走 tune 不走常量: 被推翻的记忆压多狠是**松紧**。1.3 起普通召回会把它换成接替者, 压的就是接替者凭旧说法
+      // 接手的名次 —— 压太狠用旧词查不到新结论, 压太轻旧词顶掉直接命中的。两处必须同时改, 只改一处等于两条路各压各的。
+      if (m.status === 'superseded' && !keepSup) combined *= tune('superseded_penalty');
       // cov 只由 rel 决定, 【不含热度】。热度是"这条最近常用", 不是"这条跟你问的有关" ——
       // 掺进把握度里, 一条天天查的记忆在任何查询下都会显得很有把握, 那正是闭嘴要挡的东西。
       const cov = maxRel > 0 ? Math.min(1, rel / maxRel) : 0;
@@ -265,7 +266,7 @@ class RetrievalMixin {
     const cand = new Map();
     for (const [id] of ranked.slice(0, 3)) {
       for (const nb of (adj.get(id) || [])) {
-        if (have.has(nb) || !idx.nodes[nb] || !act.has(nb)) continue;
+        if (have.has(nb) || !idx.nodes[nb] || !act.has(nb) || this._isSup(idx, nb)) continue;
         if (!cand.has(nb)) cand.set(nb, id);
       }
     }
@@ -316,10 +317,11 @@ class RetrievalMixin {
   }
 
   // familySat: 覆盖同族饱和抑制的让位条数(方面查询传 0 关掉, 见 aspect-recall.js); 不传走调参。
-  query(q, { k = 8, hops = 2, flat = false, semantic = true, minTier = 'med', budget = 0, kind = 'query', familySat } = {}) {
+  // superseded: 作废的照原样给(带 overturned_by、不降权)。只有查重和记忆窗口的人工搜索传; 其余一律换成接替者(supersede-recall.js)。
+  query(q, { k = 8, hops = 2, flat = false, semantic = true, minTier = 'med', budget = 0, kind = 'query', familySat, superseded = false } = {}) {
     const idx = this._activeIdx();
     const terms = tokenize(q);
-    const all = this._flatScores(idx, terms);
+    const all = this._flatScores(idx, terms, superseded);
     const flatM = new Map([...all].filter(([, v]) => v.exact));
     const fuzzyM = new Map([...all].filter(([, v]) => !v.exact));
     const act = new Map(), via = new Map(), lifted = new Set();
@@ -335,6 +337,7 @@ class RetrievalMixin {
       for (let hop = 1; hop <= hops; hop++) {
         const nxt = new Map();
         for (const [id, f] of frontier) {
+          if (!superseded && this._isSup(idx, id)) continue;   // 走到作废的就停: 它的关系已转给接替者
           for (const nb of (adj.get(id) || [])) {
             const add = f.energy * HOP_DECAY * hubDamp(deg.get(nb));
             if (add < 0.3) continue;
@@ -366,9 +369,8 @@ class RetrievalMixin {
         if (!m) continue;
         const h = this._hot(m);
         let combined = 0.5 * 3 + h * 0.6;
-        // 走 tune 不走常量: 被推翻的记忆压多狠是**松紧** —— 压太狠等于删掉(推翻的初衷是留着防再踩),
-      // 压太轻它又会顶掉现行结论。两处必须同时改, 只改一处等于两条路各压各的。
-      if (m.status === 'superseded') combined *= tune('superseded_penalty');
+        // 走 tune 不走常量, 与 _flatScores 那处同时改。普通召回里它随后会被换成接替者, 降权决定的是接替者接手的名次
+        if (m.status === 'superseded' && !superseded) combined *= tune('superseded_penalty');
         pool.set(id, { combined, hot: h, rel: 0.5, exact: false, body: true });
       }
       const extra = [...pool.entries()].filter(([id]) => !act.has(id))
@@ -409,6 +411,7 @@ class RetrievalMixin {
         return [id, h.score];
       });
     }
+    if (!superseded) ranked = this._substituteSuperseded(ranked, idx, conf, via, semScore);
     // 分数不够就闭嘴。默认切在中档: 低档 = 图上远得没影了 / 兜底 LIKE 撞上一次 / 余弦刚过地板,
     // 这些塞进上下文不是"多点线索", 是让我拿着不相干的东西当依据答话。
     const floorConf = minTier === 'high' ? tune('tier_hi') : (minTier === 'low' ? 0 : tune('tier_mid'));
@@ -437,10 +440,10 @@ class RetrievalMixin {
     const out = ranked.map(([id, score]) => {
       const m = idx.nodes[id] || {};
       const shown = semScore.has(id) ? Math.round(semScore.get(id) * 1000) / 1000 : Math.round(score * 10) / 10;
-      // 🔴 supersedes 边在这里兑现它的执行力: 召回一条已被推翻的记忆时, 强制把推翻者的命题一并带出。
-      // v1 的 superseded_by 只是 nodes 上一个字段, 没人在召回时看 —— 这就是
-      // feedback_cross_persona_relay_via_butler_not_direct 骗过我 4 次的机制。
-      const sup = this.store.supersededBy(id);
+      // 🔴 supersedes 边的执行力: 普通召回里作废的已在上面换成接替者, 走到这儿的只有 superseded:true(查重 / 人工搜索),
+      // 那时强制把推翻者的命题一并带出。v1 的 superseded_by 只是 nodes 上一个字段, 没人在召回时看 ——
+      // 这就是 feedback_cross_persona_relay_via_butler_not_direct 骗过我 4 次的机制。
+      const sup = m.status === 'superseded' ? this.store.supersededBy(id) : [];
       const c = Math.round((conf.get(id) || 0) * 1000) / 1000;
       return {
         id, slug: m.slug || '', score: shown, via: via.get(id) || '图',

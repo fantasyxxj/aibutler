@@ -1,0 +1,82 @@
+/* memory-viz.css — 记忆可视化窗口。颜色/圆角一律走 theme.css 的变量, 不自己定深浅两套 ——
+   深浅切换由主进程改 nativeTheme, 这里只需要跟它用同一批变量名(与 settings.html/manager.html 同规矩)。 */
+:root {
+  /* 类型配色: 复用已有四色, 不另起一套深浅 token —— 这几个本来就跟着 theme.css 的媒体查询变 */
+  --mv-feedback: var(--warn);
+  --mv-reference: var(--brand-hi);
+  --mv-project: var(--ok);
+  --mv-user: var(--danger);
+  --mv-other: var(--muted);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.55 -apple-system, "PingFang SC", "Helvetica Neue", sans-serif; }
+.mv-app { display: grid; grid-template-columns: 320px 1fr 380px; grid-template-rows: auto 1fr; height: 100vh; }
+
+header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { font-size: 15px; margin: 0; font-weight: 600; white-space: nowrap; }
+header select { background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 5px 8px; font: inherit; max-width: 220px; }
+.mv-stat { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.mv-badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--tint); color: var(--text-2); white-space: nowrap; }
+.mv-legend { margin-left: auto; display: flex; gap: 10px; font-size: 11.5px; color: var(--text-2); flex-wrap: wrap; }
+.mv-legend span { display: flex; align-items: center; gap: 4px; }
+.mv-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+
+/* left */
+.mv-left { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+.mv-search { padding: 10px; border-bottom: 1px solid var(--line); }
+.mv-search input { width: 100%; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--field); color: var(--text); font: inherit; outline: none; }
+.mv-search input:focus { border-color: var(--brand-hi); }
+.mv-hint { font-size: 11px; color: var(--muted); margin-top: 5px; min-height: 2.6em; }
+.mv-tabs { display: flex; gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.mv-tabs button { flex: 1; padding: 5px 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; }
+.mv-tabs button.on { background: var(--tint); color: var(--text); font-weight: 600; }
+.mv-list { overflow: auto; flex: 1; padding: 5px; }
+.mv-item { padding: 8px 9px; border-radius: var(--radius-sm); cursor: pointer; border: 1px solid transparent; }
+.mv-item:hover { background: var(--hover); }
+.mv-item.on { background: var(--tint); border-color: var(--line); }
+.mv-item .t { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12.5px; }
+.mv-item .t .tt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mv-item .t .n { white-space: nowrap; flex: none; margin-left: auto; font-weight: 400; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.mv-item .c { color: var(--text-2); font-size: 12px; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mv-badge-sm { white-space: nowrap; flex: none; font-size: 10px; padding: 0 5px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-weight: 400; }
+.mv-empty { color: var(--muted); padding: 18px; text-align: center; font-size: 12.5px; }
+
+/* center */
+.mv-center { position: relative; min-height: 0; overflow: hidden; }
+.mv-center svg { width: 100%; height: 100%; display: block; }
+.mv-ctl { position: absolute; top: 10px; left: 10px; display: flex; gap: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 3px; }
+.mv-ctl button { border: 0; background: transparent; color: var(--text-2); padding: 4px 9px; border-radius: 6px; font: inherit; font-size: 12px; cursor: pointer; }
+.mv-ctl button.on { background: var(--tint); color: var(--text); font-weight: 600; }
+.mv-crumbs { position: absolute; bottom: 10px; left: 10px; right: 10px; display: flex; gap: 6px; flex-wrap: wrap; font-size: 11.5px; }
+.mv-crumbs span { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; color: var(--text-2); cursor: pointer; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mv-crumbs span:last-child { color: var(--text); border-color: var(--brand); }
+.mv-tip { position: absolute; pointer-events: none; max-width: 320px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 7px 9px; font-size: 12px; color: var(--text-2); box-shadow: 0 6px 24px var(--shadow); display: none; }
+.mv-tip b { color: var(--text); display: block; margin-bottom: 3px; }
+.mv-edge { fill: none; }
+.mv-lbl { font-size: 11px; fill: var(--text-2); pointer-events: none; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }   /* 描一圈底色, 压在连线上也读得清 */
+.mv-lbl.f { font-size: 12.5px; font-weight: 600; fill: var(--text); }
+.mv-nd { cursor: pointer; }
+.mv-nd:hover circle { stroke: var(--text); stroke-width: 2; }
+
+/* right */
+.mv-right { border-left: 1px solid var(--line); overflow: auto; background: var(--panel); padding: 16px; }
+.mv-right h2 { font-size: 15px; margin: 0 0 4px; }
+.mv-slug { font: 11.5px ui-monospace, Menlo, monospace; color: var(--muted); word-break: break-all; }
+.mv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0; }
+.mv-chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--tint); color: var(--text-2); }
+.mv-chip.k { background: transparent; border: 1px solid var(--line); }
+.mv-sec { margin-top: 16px; }
+.mv-sec h3 { font-size: 11.5px; color: var(--muted); font-weight: 600; margin: 0 0 6px; letter-spacing: .04em; }
+.mv-claim { background: var(--panel-2); border-left: 3px solid var(--brand); border-radius: 6px; padding: 9px 11px; font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
+.mv-claim.prov { border-left-color: var(--warn); }
+.mv-body { font-size: 12px; color: var(--text-2); white-space: pre-wrap; line-height: 1.6; max-height: 240px; overflow: auto; background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 9px; }
+.mv-kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 12px; }
+.mv-kv dt { color: var(--muted); } .mv-kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+.mv-nb { display: flex; align-items: center; gap: 6px; padding: 5px 5px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+.mv-nb:hover { background: var(--hover); }
+.mv-nb .r { font-size: 10.5px; color: var(--muted); margin-left: auto; flex: none; }
+.mv-nb .x { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mv-hist { font-size: 11.5px; border-left: 2px solid var(--line); padding: 0 0 9px 9px; margin-left: 4px; }
+.mv-hist .a { color: var(--muted); }
+.mv-hist .d { color: var(--text-2); margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.mv-warnbox { font-size: 11.5px; color: var(--warn); border: 1px dashed var(--warn); border-radius: 6px; padding: 6px 8px; margin-top: 7px; }

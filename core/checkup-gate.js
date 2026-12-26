@@ -75,7 +75,7 @@ function checkupFindings(report, cfg = {}) {
   const over = Math.max(0, (report.pinned || 0) - (report.quota || 0));
   if (over > 0) out.push({ key: 'pinned_over_quota', label: `pinned (resident) set is over quota by ${over}` });
   // 超长常驻: 超 0 就报 —— 撤下之后按 120 字上限钉不回, 出厂条目又改不了, 只能趁还钉着先换成短版
-  if (report.pinned_too_long > 0) out.push({ key: 'pinned_too_long', label: `${report.pinned_too_long} pinned claims are over the length cap` });
+  if (report.pinned_too_long > 0) out.push({ key: 'pinned_too_long', label: `${report.pinned_too_long} rules are over the length cap` });
 
   // ── 老记忆欠账: 肥大 + 缺命题 + 孤儿 + 缺归类 合并成一项 ──
   // 作者:「本身没处理的老记忆, 主要就是肥大的记忆, 不符合我们命题的规范的」。

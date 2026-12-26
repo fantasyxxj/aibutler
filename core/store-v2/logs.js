@@ -94,8 +94,10 @@ class LogsMixin {
     this.db.run('INSERT INTO history(node_id,at,op,field,before,after,actor) VALUES(?,?,?,?,?,?,?)',
       [node_id, at || nowLocalISO(), op, field, before, after, actor]);
   }
+  // 转边的逐笔账(op=edge_move*, edge-journal.js)是撤销用的凭据, 一次判决几十行, 不进人看的修订历史 ——
+  // 否则一条判决就把真正的改动挤出前 20 行。人看的那一行是同一次判决记的 arbitrate/edges 汇总。
   historyOf(id, limit = 20) {
-    return this.db.all('SELECT at,op,field,before,after,actor FROM history WHERE node_id = ? ORDER BY at DESC LIMIT ?',
+    return this.db.all("SELECT at,op,field,before,after,actor FROM history WHERE node_id = ? AND op NOT LIKE 'edge_move%' ORDER BY at DESC, id DESC LIMIT ?",
       [id, limit]);
   }
 

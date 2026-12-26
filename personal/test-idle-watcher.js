@@ -11,12 +11,13 @@ const { classifyTier, detectAssistantQuestion } = require('../core/idle-watcher'
 // 老做法是把 main.js 的常量和判定逐字复制到这里, 改一次要同步两处, 梯度这种多档逻辑抄必漂。
 const {
   compactGate,
-  COMPACT_HARDCAP_SOFT_TOK,
   COMPACT_HARDCAP_IDLE_MIN,
   COMPACT_HARDCAP_MIN_INTERVAL_MS,
-  COMPACT_TIER_TIGHT_TOK,
-  COMPACT_TIER_URGENT_TOK,
 } = require('../core/compact-gate');
+const { computeTiers, tiersFor, idleClearMinFor } = require('../core/compact-templates');
+// claude(或任何没有厂家价格线的型号) 在 1M 窗口上纯按比例算: 15/30/45/80% = 150k/300k/450k/800k —— 跟旧模板
+// window_1m 的数字巧合一致(这是设计使然, 不是凑的: 旧模板当年就是照这个比例写死的), 用来验证现算接上老档位。
+const TIERS_1M = computeTiers('claude-opus-5', 1_000_000);
 const KEEPALIVE_MIN_TOK = 20_000;
 const KEEPALIVE_MAX_TIMES = 10;
 const BG_HOLD_MIN = 30;
@@ -27,14 +28,15 @@ const PARK_IDLE_MIN = 30;
 // 老做法是把 main.js 的 decideActions 逐字复制到这里, 改一次要同步两处, 必漂。
 const _core = require('../core/idle-watcher');
 let _registryStub = null;
-const decideActions = (s) => _core.decideActions(s, { personaCfg: _registryStub || {} });
+// 老用例测的是「空保活还开着」那条轨道。缺省现在按模板闲置清空，所以没配人格时显式关掉，免得整表漂掉。
+const decideActions = (s) => _core.decideActions(s, { personaCfg: _registryStub || { idleClearMin: 0 } });
 
 // —— test harness ——
 const now = Date.now();
 const MIN = 60_000;
 const HOUR = 3_600_000;
 
-function mock({ idle_min, ctx_tok, ctx_pct, running = false, dirty = true, kaCount = 0, lastCompactAgoMin = null, lastSaveNudgeAgoMin = null, homeDir = '/tmp/persona-x', wakeCtxBase = null, bgLaunchAgoMin = null, hasStream = true, authBlocked = false }) {
+function mock({ idle_min, ctx_tok, ctx_pct, running = false, dirty = true, kaCount = 0, lastCompactAgoMin = null, lastSaveNudgeAgoMin = null, homeDir = '/tmp/persona-x', wakeCtxBase = null, bgLaunchAgoMin = null, hasStream = true, authBlocked = false, window = 1_000_000 }) {
   return {
     last_activity_ts: now - idle_min * MIN,
     lastCompactTs: lastCompactAgoMin == null ? 0 : now - lastCompactAgoMin * MIN,
@@ -46,7 +48,7 @@ function mock({ idle_min, ctx_tok, ctx_pct, running = false, dirty = true, kaCou
       lastBgLaunchTs: bgLaunchAgoMin == null ? 0 : now - bgLaunchAgoMin * MIN,
       wakeCtxBase,   // v7: null = 首次苏醒未写入 (走 keepaliveMinTok 兜底门)
       _authBlocked: authBlocked,
-      usage: () => ({ inTok: ctx_tok, pct: ctx_pct != null ? ctx_pct : (ctx_tok / 1_000_000) * 100, window: 1_000_000 }),
+      usage: () => ({ inTok: ctx_tok, pct: ctx_pct != null ? ctx_pct : (ctx_tok / window) * 100, window }),
       isRunning: () => running,
       hasStream: () => hasStream,
     },
@@ -60,7 +62,9 @@ function assert(actions, expected, label) {
   if (ok) { console.log('  ✓', label); pass++; }
   else { console.log('  ✗', label, '\n     got:', JSON.stringify(actions.map(a => ({ type: a.type, reason: a.reason }))), '\n     want:', JSON.stringify(expected)); fail++; }
 }
-function setCfg(cfg) { _registryStub = cfg; }
+function setCfg(cfg) {
+  _registryStub = cfg && cfg.idleClearMin == null ? { idleClearMin: 0, ...cfg } : cfg;
+}
 function resetCfg() { _registryStub = null; }
 
 console.log('\n[classifyTier 边界]');
@@ -70,11 +74,15 @@ assert([{ type: classifyTier(now - 8 * 24 * HOUR) }], [{ type: 'T3' }], 'idle 8d
 
 console.log('\n[硬红线 · 无视一切]');
 assert(decideActions(mock({ idle_min: 1, ctx_tok: 850_000, ctx_pct: 85 })),
-       [{ type: 'COMPACT', reason: 'red_line' }], 'pct 85% 无视 idle 立压');
+       [{ type: 'COMPACT', reason: 'clear_tok' }], '1M 窗口(无价格线型号) 80% 比例线 80 万到线就清, 不看百分比');
+setCfg({ model: 'compat/grok-4.7' });
+assert(decideActions(mock({ idle_min: 0, ctx_tok: 190_000, ctx_pct: 38, running: true, window: 1_000_000 })),
+       [{ type: 'COMPACT', reason: 'clear_tok' }], 'grok 价格线 19 万到线就清(即便 1M 窗口的比例线还远没到)');
+resetCfg();
 assert(decideActions(mock({ idle_min: 1, ctx_tok: 850_000, ctx_pct: 85, running: true })),
-       [{ type: 'COMPACT', reason: 'red_line' }], 'red_line 回合进行中也压(救命例外)');
+       [{ type: 'COMPACT', reason: 'clear_tok' }], 'clear 回合进行中也压');
 assert(decideActions(mock({ idle_min: 1, ctx_tok: 850_000, ctx_pct: 85, dirty: false })),
-       [{ type: 'COMPACT', reason: 'red_line' }], 'red_line 无视 dirty 门(容量事故不管空闲期)');
+       [{ type: 'COMPACT', reason: 'clear_tok' }], 'clear 无视 dirty 门');
 
 console.log('\n[dirty 门 · 空闲期零花费]');
 assert(decideActions(mock({ idle_min: 5, ctx_tok: 8_000, dirty: false })),
@@ -109,7 +117,7 @@ assert(decideActions(mock({ idle_min: 60, ctx_tok: 40_000, dirty: false, bgLaunc
 // 这一轮还有别的活要干就让路, 下一轮再回收
 setCfg({ checkupIdleMin: 999999 });
 assert(decideActions(mock({ idle_min: 60, ctx_tok: 850_000, ctx_pct: 85, dirty: false })),
-       [{ type: 'COMPACT', reason: 'red_line' }], '救命红线在场时不插队回收 (下一轮再说)');
+       [{ type: 'COMPACT', reason: 'clear_tok' }], 'clear 在场时不插队回收 (下一轮再说)');
 resetCfg();
 setCfg({ parkIdleMin: 0 });
 assert(decideActions(mock({ idle_min: 60, ctx_tok: 40_000, dirty: false })),
@@ -130,7 +138,7 @@ assert(decideActions(mock({ idle_min: 2, ctx_tok: 200_000, bgLaunchAgoMin: 31 })
 assert(decideActions(mock({ idle_min: 5, ctx_tok: 50_000, kaCount: 10, bgLaunchAgoMin: 2 })),
        [], 'keepalive_maxed 也要让路');
 assert(decideActions(mock({ idle_min: 1, ctx_tok: 850_000, ctx_pct: 85, bgLaunchAgoMin: 2 })),
-       [{ type: 'COMPACT', reason: 'red_line' }], 'red_line 不受后台任务门约束 (容量事故优先于构建)');
+       [{ type: 'COMPACT', reason: 'clear_tok' }], 'clear 不受后台任务门约束');
 setCfg({ bgHoldMin: 0 });
 assert(decideActions(mock({ idle_min: 2, ctx_tok: 200_000, bgLaunchAgoMin: 2 })),
        [{ type: 'SAVE_NUDGE', reason: 'ctx_tier' }], 'persona_tune bgHoldMin=0 → 关掉这道门');
@@ -271,66 +279,74 @@ assert(decideActions(mock({ idle_min: 0, ctx_tok: 500_000, lastSaveNudgeAgoMin: 
 assert(decideActions(mock({ idle_min: 0, ctx_tok: 500_000, lastSaveNudgeAgoMin: 6 })),
        [{ type: 'SAVE_NUDGE', reason: 'ctx_tier' }], 'ctx 500k · 6min 前催过 → 过了 5min 间隔, 再催一次');
 
-console.log('\n[胖度梯度 · 纯函数边界]');
-function gateCase(tok, want, label) {
-  const g = compactGate(tok);
+console.log('\n[档位表 · 按窗口比例现算 + 厂家价格线]');
+function gateCase(tok, tiers, want, label) {
+  const g = compactGate(tok, tiers);
   const got = g ? g.tier : null;
   if (got === want) { console.log('  ✓', label); pass++; }
   else { console.log('  ✗', label, ' got:', got, ' want:', want); fail++; }
 }
-gateCase(149_999, null, '149,999 → 不压');
-gateCase(COMPACT_HARDCAP_SOFT_TOK, 'soft', '150k 整 → soft (边界含等号)');
-gateCase(299_999, 'soft', '299,999 → soft');
-gateCase(COMPACT_TIER_TIGHT_TOK, 'tight', '300k 整 → tight');
-gateCase(449_999, 'tight', '449,999 → tight');
-gateCase(COMPACT_TIER_URGENT_TOK, 'urgent', '450k 整 → urgent');
-gateCase(800_000, 'urgent', '800k → urgent');
-// persona_tune 把 idle 调得比梯度还紧的人格, 不该被梯度反向放松
-const tuned = compactGate(350_000, COMPACT_HARDCAP_SOFT_TOK, 0.1);
-if (tuned.idleMin === 0.1) { console.log('  ✓ tune idleMin=0.1 的人格进 tight 档仍是 0.1 (梯度只收紧不放松)'); pass++; }
-else { console.log('  ✗ tune idleMin=0.1 被梯度放松成', tuned.idleMin); fail++; }
-// 起压地板可被 persona_tune 抬高/压低
-if (compactGate(120_000, 100_000) && compactGate(120_000, 100_000).tier === 'soft') { console.log('  ✓ 地板可 tune: softFloor=100k 时 120k 就进 soft 档'); pass++; }
-else { console.log('  ✗ softFloor 覆盖失效'); fail++; }
+function okCheck(cond, label) {
+  if (cond) { console.log('  ✓', label); pass++; }
+  else { console.log('  ✗', label); fail++; }
+}
 
-// 🔴 按 window 比例分档 —— 老版三档写死 150k/300k/450k 在 200k 窗口的模型上后两档永远够不着,
-// 分档整个瘸掉。现在传 windowTok 就按 15%/30%/45% 现算, 200k 模型上门在 30k/60k/90k 触发。
-function gateByWin(tok, win, want, label) {
-  const g = compactGate(tok, null, undefined, win);
-  const got = g ? g.tier : null;
-  if (got === want) { console.log('  ✓', label); pass++; }
-  else { console.log('  ✗', label, ' got:', got, ' want:', want); fail++; }
-}
-console.log('\n[压缩梯度 · 按 window 比例分档]');
-gateByWin( 29_999, 200_000, null,     '200k 窗口 · ctx 29,999 → 不压 (地板 30k=15%)');
-gateByWin( 30_000, 200_000, 'soft',   '200k 窗口 · ctx 30k 整 → soft');
-gateByWin( 60_000, 200_000, 'tight',  '200k 窗口 · ctx 60k → tight (30%)');
-gateByWin( 90_000, 200_000, 'urgent', '200k 窗口 · ctx 90k → urgent (45%) — 老版此处只有 soft, 后两档永远够不着');
-gateByWin(150_000, 1_000_000, 'soft',   '1M 窗口 · ctx 150k → soft (与老死值同)');
-gateByWin(300_000, 1_000_000, 'tight',  '1M 窗口 · ctx 300k → tight');
-gateByWin(450_000, 1_000_000, 'urgent', '1M 窗口 · ctx 450k → urgent');
-gateByWin(149_999, 1_000_000, null,     '1M 窗口 · ctx 149,999 → 不压 (地板 150k=15%)');
+// opus(或任何没有厂家价格线的型号) · 1M 窗口 → 纯比例: 清空在 80% = 800k, 提醒 15/30/45% = 150k/300k/450k
+gateCase(149_999, TIERS_1M, null, 'opus 1M 窗口 149,999 → 未到档');
+gateCase(150_000, TIERS_1M, 'soft', 'opus 1M 窗口 150k(15%) → soft 提醒');
+gateCase(300_000, TIERS_1M, 'tight', 'opus 1M 窗口 300k(30%) → tight 提醒');
+gateCase(450_000, TIERS_1M, 'urgent', 'opus 1M 窗口 450k(45%) → urgent 提醒');
+gateCase(799_999, TIERS_1M, 'urgent', 'opus 1M 窗口 799,999 → 还是 urgent');
+gateCase(800_000, TIERS_1M, 'clear', 'opus 1M 窗口 800k(80%) → clear 在这里, 不在别处');
 
-// 🔴 起压地板还得跟起床成本挂钩 —— 2026-09-04 实测: 200k 窗口的人格 wakeCtxBase 17k~66k,
-// 而纯比例地板只有 30k, 于是压完立刻又够条件, 半小时自动压 6 次, 每轮白烧一次起床。
-console.log('\n[起压地板 · 不得低于起床成本 × 3]');
-function gateByWake(tok, win, wake, want, label) {
-  const g = compactGate(tok, null, undefined, win, wake);
-  const got = g ? g.tier : null;
-  if (got === want) { console.log('  ✓', label); pass++; }
-  else { console.log('  ✗', label, ' got:', got, ' want:', want); fail++; }
-}
-gateByWake( 50_000, 200_000, 60_000, null,     '200k 窗口 · 起床 60k · ctx 50k → 不压 (地板抬到 180k, 老版此处已压 → 死循环)');
-gateByWake(180_000, 200_000, 60_000, 'urgent', '200k 窗口 · 起床 60k · ctx 180k → 压 (地板到了, 且早过 45% 档)');
-gateByWake( 51_000, 200_000, 17_000, 'soft',   '200k 窗口 · 起床 17k · ctx 51k → 压 (地板 51k, 起床便宜就该早压)');
-gateByWake(150_000, 1_000_000, 50_000, 'soft', '1M 窗口 · 起床 50k · ctx 150k → soft (两项算出来一样, 老行为不变)');
-gateByWake(100_000, 1_000_000, 17_000, null,   '1M 窗口 · 起床 17k · ctx 100k → 不压 (比例项 150k 兜住, 不因起床便宜就狂压)');
-gateByWake(149_999, 1_000_000, null,   null,   '1M 窗口 · 首次苏醒未测出基数 → 退回纯比例, 与老行为一致');
+// grok · 2M 窗口 → 比例线 80%×2M=1.6M, 价格线 190000, 取更小的价格线; 提醒档按占 clear 的同一比例缩
+// (15/30/45 ÷ 80 × 190000 = 35625/71250/106875), 不然三档全高过 190000, 到点一声不吭直接清。
 {
-  // 小窗口 + 贵起床 = 地板高过红线, 这条轨道自然失效只剩红线兜底(算出来该如此, 不是特例)
-  const g = compactGate(100_000, null, undefined, 128_000, 40_000);
-  if (g === null) { console.log('  ✓ 128k 窗口 · 起床 40k · ctx 100k → 省钱轨道不触发, 交给 80% 红线(102.4k)'); pass++; }
-  else { console.log('  ✗ 小窗口本该只剩红线, 却进了', g.tier); fail++; }
+  const grok2m = computeTiers('compat/grok-4.7', 2_000_000);
+  okCheck(JSON.stringify(grok2m.map((r) => r.tok)) === JSON.stringify([35_625, 71_250, 106_875, 190_000]),
+          'grok 2M 窗口: 提醒档跟着价格线缩成 35625/71250/106875, clear=190000');
+  gateCase(35_624, grok2m, null, 'grok 2M 窗口 35,624 → 未到档');
+  gateCase(189_999, grok2m, 'urgent', 'grok 2M 窗口 189,999 → urgent(清空前提醒过)');
+  gateCase(190_000, grok2m, 'clear', 'grok 2M 窗口 19 万到价格线就清');
+}
+
+// gpt · 400k 窗口 → 比例线 80%×400k=320k, 价格线 260000, 取更小的价格线; 提醒档同样按占 clear 的比例
+// 缩成 48750/97500/146250。
+{
+  const gpt400k = computeTiers('gpt-6.2', 400_000);
+  okCheck(JSON.stringify(gpt400k.map((r) => r.tok)) === JSON.stringify([48_750, 97_500, 146_250, 260_000]),
+          'gpt 400k 窗口: 提醒档缩成 48750/97500/146250, clear=260000');
+  gateCase(146_249, gpt400k, 'tight', 'gpt 400k 窗口 146,249 → tight');
+  gateCase(259_999, gpt400k, 'urgent', 'gpt 400k 窗口 259,999 → urgent(还没到价格线)');
+  gateCase(260_000, gpt400k, 'clear', 'gpt 400k 窗口 26 万到价格线就清');
+}
+
+const tuned = compactGate(350_000, TIERS_1M, 0.1);
+if (tuned.idleMin === 0.1) { console.log('  ✓ tune idleMin=0.1 的人格进 tight 档仍是 0.1'); pass++; }
+else { console.log('  ✗ tune idleMin=0.1 被放松成', tuned.idleMin); fail++; }
+
+console.log('\n[tiersFor · 人格覆盖 vs 旧抄本]');
+{
+  const custom = [{ tok: 10_000, level: 'soft' }, { tok: 20_000, level: 'clear' }];
+  const viaOverride = tiersFor({ model: 'claude-opus-5', compactTiers: custom }, 1_000_000);
+  okCheck(viaOverride.length === 2 && viaOverride[1].tok === 20_000 && viaOverride[1].level === 'clear',
+          '用户自定义 compactTiers(没有 compactTemplate 标记) → 原样生效, 不被现算覆盖');
+
+  const staleCopy = tiersFor({ model: 'claude-opus-5', compactTiers: custom, compactTemplate: 'claude' }, 1_000_000);
+  const freshCalc = computeTiers('claude-opus-5', 1_000_000);
+  okCheck(JSON.stringify(staleCopy) === JSON.stringify(freshCalc),
+          'compactTemplate 还在场(旧版自动抄的模板) → 忽略那份 compactTiers 旧抄本, 改走现算');
+}
+
+console.log('\n[idleClearMin · 只对 grok/gpt 默认生效, 其它型号默认关]');
+{
+  okCheck(idleClearMinFor({ model: 'claude-opus-5' }, 1_000_000) === 0, 'opus 默认 idleClearMin=0(关, 走保活续 cache)');
+  okCheck(idleClearMinFor({ model: 'compat/grok-4.7' }, 2_000_000) === 25, 'grok 默认 idleClearMin=25');
+  okCheck(idleClearMinFor({ model: 'gpt-6.2' }, 400_000) === 25, 'gpt 默认 idleClearMin=25');
+  okCheck(idleClearMinFor({ model: 'claude-opus-5', idleClearMin: 10 }, 1_000_000) === 10,
+          '人格显式写了 idleClearMin → 尊重, 即使型号是 claude');
+  okCheck(idleClearMinFor({ model: 'compat/grok-4.7', idleClearMin: 0 }, 2_000_000) === 0,
+          '人格显式写 0 → 真的关, 即使型号是 grok');
 }
 
 // —— 记时间戳那一侧 ——
@@ -385,7 +401,7 @@ console.log('\n[闲了就清空 idleClearMin (行业版店铺助手)]');
   assert(decideActions(mock({ idle_min: 6, ctx_tok: 40_000, bgLaunchAgoMin: 1 })),
          [], '后台任务刚开跑 → 不清');
   assert(decideActions(mock({ idle_min: 1, ctx_tok: 850_000, ctx_pct: 85 })),
-         [{ type: 'COMPACT', reason: 'red_line' }], '红线照旧优先走沉淀式压缩');
+         [{ type: 'COMPACT', reason: 'clear_tok' }], 'clear 优先于闲时清空');
   assert(decideActions(mock({ idle_min: 0, ctx_tok: 500_000 })),
          [{ type: 'IDLE_CLEAR', reason: 'ctx_urgent' }], '最高档 → 直接沉淀清空, 不催一轮(催完它也是自己清, 店主干等)');
   assert(decideActions(mock({ idle_min: 0, ctx_tok: 500_000, running: true })),
@@ -394,9 +410,28 @@ console.log('\n[闲了就清空 idleClearMin (行业版店铺助手)]');
          [], '最高档但刚清过 → 不重复清');
   resetCfg();
   assert(decideActions(mock({ idle_min: 0, ctx_tok: 500_000 })).filter((a) => a.type === 'IDLE_CLEAR'),
-         [], '没开 idleClearMin → 最高档照旧只催(个人版行为不变)');
+         [], '显式关掉闲置清空 → 最高档照旧只催');
   assert(decideActions(mock({ idle_min: 6, ctx_tok: 40_000 })).filter((a) => a.type === 'IDLE_CLEAR'),
-         [], '没开 idleClearMin → 不会闲时清空(个人版行为不变)');
+         [], '显式关掉闲置清空 → 不会闲时清空');
+}
+
+console.log('\n[闲置清空 · 只对 grok/gpt 默认生效(25 分钟), 其它型号(claude 等)默认关]');
+{
+  const byModel = (model, idle_min, extra = {}) => _core.decideActions(
+    mock({ idle_min, ctx_tok: 20_000, ...extra }),   // 低于 grok 最低提醒档 35625, 只看闲置这条
+    { personaCfg: { model } });
+  assert(byModel('compat/grok-4.7', 24), [], 'grok 闲 24 分钟 → 不发空保活, 也不清');
+  assert(byModel('compat/grok-4.7', 25),
+         [{ type: 'IDLE_CLEAR', reason: 'idle_clear' }], 'grok 闲 25 分钟 → 清空');
+  assert(byModel('gpt-6.2', 25),
+         [{ type: 'IDLE_CLEAR', reason: 'idle_clear' }], 'gpt 同样 25 分钟清空');
+  assert(byModel('claude-opus-5', 25),
+         [{ type: 'KEEPALIVE' }], 'claude 没有厂家价格线 → idleClearMin 默认 0(关), 闲 25 分钟不清, 走保活续 cache');
+  assert(byModel('compat/grok-4.7', 25, { running: true }), [], '到点但回合进行中 → 不清');
+  const tuned = _core.decideActions(mock({ idle_min: 10, ctx_tok: 40_000 }), {
+    personaCfg: { model: 'compat/grok-4.7', compactTemplate: 'grok', idleClearMin: 8 },
+  });
+  assert(tuned, [{ type: 'IDLE_CLEAR', reason: 'idle_clear' }], '人格显式写了分钟数 → 覆盖 grok 默认的 25');
 }
 
 // 存档提醒静不静由宿主定, 可按档位给函数(12-02: 个人版前两档静音, 最高档要问人所以照旧可见)

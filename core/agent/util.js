@@ -22,10 +22,10 @@ const MEMORY_WRITE_TOOLS = /^mcp__butler__memory_(upsert|write)$/;
 // 它前面说的话照样是回答, 不退成过程(12-05 老师写完整份总结后存一笔「已发总结」, 再补一句收尾,
 // 整份总结被当过程话降级, 交出去的只剩那句收尾)。
 const BOOKKEEPING_TOOLS = /^mcp__butler__(memory_(upsert|write|touch)|task|reminder)$/;
-// 摆界面的工具: plugin_open 把面板画到对方眼前, 面板本身就是回复的一部分, 它前面那句(「表单开好了」)也是回答, 不是过程。
-// 两版都认: 不管前缀是 mcp__butler__ 还是没前缀(industry/app/main.js 同样按 /plugin_open$/ 认)。
+// A UI-presenting tool: plugin_open draws the panel in front of the user, and the panel itself is part of the reply, so the sentence before it (e.g. "the form is open now") is also an answer, not process talk.
+// Both versions recognize it: regardless of whether the prefix is mcp__butler__ or none at all (industry/app/main.js likewise matches by /plugin_open$/).
 const PRESENTATION_TOOLS = /(?:^|__)plugin_open$/;
-// 不算段落边界的工具 = 记账类 + 摆界面类。内核切段(consume.js)和两版屏幕退灰(onTool 的 boundary 字段)只认这一个。
+// Tools that don't count as paragraph boundaries = bookkeeping tools + UI-presenting tools. Only this one regex is consulted by the kernel's segmentation (consume.js) and by both screens' un-greying (onTool's boundary field).
 const NON_BOUNDARY_TOOLS = new RegExp(`${BOOKKEEPING_TOOLS.source}|${PRESENTATION_TOOLS.source}`);
 
 // 工具入参会整个丢成 {}。这时 MCP SDK 的 zod 逐字段报「expected string, received undefined」,
@@ -305,6 +305,35 @@ function windowFor(model, credName) {
   return { value: DEFAULT_WINDOW, tier: W_TIER.default, why: 'defaultWindow' };
 }
 
+// 推理档和窗口同一条优先序: 凭据本地表 → 全局本地表 → 官网表。没有就 null，引擎用内置兜底。
+// 本地写法不碰原来的数字: `"凭据名": { "efforts": { "型号": ["low","medium"] } }`，或 `"型号": { "efforts": [...] }`。
+function effortsOf(v) {
+  if (Array.isArray(v) && v.length && v.every((x) => typeof x === 'string' && x)) return v;
+  if (v && typeof v === 'object' && Array.isArray(v.efforts) && v.efforts.length && v.efforts.every((x) => typeof x === 'string' && x)) return v.efforts;
+  return null;
+}
+function reasoningFor(model, credName) {
+  if (!model) return null;
+  const { cfg } = require('../host');
+  const known = cfg.jsonOptional('models/windows', {}) || {};
+  const names = [model, String(model).replace(/^(deepseek|openai|compat|anthropic|chatgpt)\//, '')].filter((n, i, a) => a.indexOf(n) === i);
+  const bags = [];
+  if (credName && known[credName] && typeof known[credName] === 'object') bags.push(known[credName]);
+  bags.push(known);
+  for (const bag of bags) {
+    for (const n of names) {
+      const hit = effortsOf(bag[n]) || effortsOf(bag.efforts && bag.efforts[n]);
+      if (hit) return hit;
+    }
+  }
+  const remote = require('../model-windows-remote');
+  for (const n of names) {
+    const v = remote.reasoning(n);
+    if (v) return v;
+  }
+  return null;
+}
+
 function sumInput(u) {
   if (!u) return 0;
   return (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
@@ -336,12 +365,12 @@ function mixin(target, ...fragments) {
   return target;
 }
 
-// 交出去的回复只取最后一步的话, 跟 Claude Code CLI 的 result 一样: 中间几步是边做边说的过程, 屏幕上照画(灰),
-// 但不进回复、聊天记录和发给别的人格的答话。cur 是整轮累加的正文, segStart 是最后一次工具调用时 cur 的长度
-// (NON_BOUNDARY_TOOLS 不算), prevStart 是再前一次。两种情况把前一段一起带上:
-//  ① 最后一段去掉控件后没有一句话(只放了个按钮), 那句说明在前一段(11-08 统计 273 轮里仅 1 轮如此);
-//  ② 最后一段只是一句短收尾(≤ SHORT_TAIL_CHARS 个字, 如「Done.」「已记下」), 而前一段话比它多 —— 答案在前一段(12-11 只交出 Done. 那次)。
-// 判据只在 replyPlan 一处, 屏幕收尾时按 onResult 带的 withPrev 把前一段的灰去掉, 不各自再判一遍。
+// The reply handed out takes only the words from the last step, same as the Claude Code CLI's result: the process talk from earlier steps is drawn on screen as-is (greyed out),
+// but never goes into the reply, the chat log, or what's said to other personas. cur is the whole turn's accumulated text, segStart is cur's length at the last tool call
+// (not counting NON_BOUNDARY_TOOLS), prevStart is the one before that. Two cases carry the previous segment along with it:
+//  ① the last segment, with controls stripped, has no sentence left (just a button was placed) — the explaining sentence is in the previous segment (11-08 count: only 1 of 273 turns was like this);
+//  ② the last segment is just a short sign-off (≤ SHORT_TAIL_CHARS characters, e.g. "Done." or "Noted"), while the previous segment has more to it — the answer is in the previous segment (12-11: the one time only "Done." was handed out).
+// The judgment lives in exactly one place, replyPlan; when the screen settles, it strips the grey off the previous segment using the withPrev that comes with onResult, and doesn't re-judge separately each time.
 const SHORT_TAIL_CHARS = 30;
 const proseOf = (t) => String(t || '').replace(/\{\{[^}]*\}\}/g, '').replace(/\s+/g, ' ').trim();
 function replyPlan(cur, segStart = 0, prevStart = 0) {
@@ -351,25 +380,25 @@ function replyPlan(cur, segStart = 0, prevStart = 0) {
   const withPrev = at > 0 && (!last || (last <= SHORT_TAIL_CHARS && prev > last));
   return { at, from, withPrev };
 }
-// 带格式的段 —— Markdown 表格 / 列表、图(svg · mermaid)、控件 —— 是摆给人看的结果, 写在工具调用前也照交、屏上不退灰
-// (作者 12-11: 逐项汇报时每项结果写在两次工具调用之间, 纯文字认不出是结果还是过程, 带格式的能认)。
-// consume.js 切段时用它判刚结束的那段, 记进 kept 交给 deliveredText, 同时随 onTool 的 keep 告诉两版屏幕。
+// A formatted segment — a Markdown table / list, a diagram (svg · mermaid), or a control — is a result meant to be seen; even written before a tool call it is still handed out as-is, and the screen doesn't grey it out
+// (the author, 12-11: when reporting item by item, each result written between two tool calls can't be told apart from process talk if it's plain text, but formatted text can be).
+// consume.js uses this when segmenting to judge the segment that just ended, records it in kept for deliveredText, and also tells both screens via onTool's keep.
 const FENCE_RE = /^```[^\n]*\n[\s\S]*?^```[ \t]*$/gm;
 function isFormattedSeg(text) {
   const s = String(text || '');
   if (/^```[ \t]*(?:svg|mermaid)\b/im.test(s) || /<svg\b/i.test(s) || /\{\{(?:btn|cmd|in|sel|pick|picks):/.test(s)) return true;
-  const body = s.replace(FENCE_RE, '');   // 代码块里碰巧以「- 」「|」开头的行不算
+  const body = s.replace(FENCE_RE, '');   // lines inside a code block that happen to start with "- " or "|" don't count
   if (/^[ \t]*\|.*\|[ \t]*$/m.test(body) && /^[ \t]*\|?[ \t]*:?-{3,}/m.test(body)) return true;
   return /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\S/m.test(body);
 }
-// kept: 本轮工具调用前那些带格式的段 [起, 止), 排在最终回复前面一起交
+// kept: this turn's formatted segments from before the tool calls [start, end), handed out together, ahead of the final reply
 function deliveredText(cur, segStart = 0, prevStart = 0, kept = []) {
   const s = String(cur || '');
   const { at, from, withPrev } = replyPlan(s, segStart, prevStart);
   const upTo = withPrev ? from : at;
   const early = (kept || []).filter(([, b]) => b <= upTo).map(([a, b]) => s.slice(a, b).trim());
   const tail = withPrev ? [s.slice(from, at).trim(), s.slice(at).trim()] : [s.slice(at).trim()];
-  return [...early, ...tail].filter(Boolean).join('\n\n') || s.trim();   // 都取不到(重试撤回了半截)宁可整段交, 空回复更糟
+  return [...early, ...tail].filter(Boolean).join('\n\n') || s.trim();   // if none of this yields anything (a retry pulled back half of it), hand out the whole segment rather than nothing — an empty reply is worse
 }
 
-module.exports = { deliveredText, replyPlan, isFormattedSeg, SHORT_TAIL_CHARS, memSplitIds, CLAUDE_BIN, FORCE_SEDIMENT_TOOLS, MEMORY_WRITE_TOOLS, BOOKKEEPING_TOOLS, PRESENTATION_TOOLS, NON_BOUNDARY_TOOLS, guardEmptyArgs, HAS_EXTERNAL_TEXT, WEEK_EN, nowStamp, renderConflictPairs, loadSdk, ccAvailable, resolveSdkKind, isSdkKind, SDK_CLAUDE_CODE, SDK_BUTLER, stripSsmlForPlainText, makeMsgQueue, windowFor, W_TIER, tierName, sumInput, withTimeout, WAKE_MEMORY_INDEX_MAX_BYTES, mixin };
+module.exports = { deliveredText, replyPlan, isFormattedSeg, SHORT_TAIL_CHARS, memSplitIds, CLAUDE_BIN, FORCE_SEDIMENT_TOOLS, MEMORY_WRITE_TOOLS, BOOKKEEPING_TOOLS, PRESENTATION_TOOLS, NON_BOUNDARY_TOOLS, guardEmptyArgs, HAS_EXTERNAL_TEXT, WEEK_EN, nowStamp, renderConflictPairs, loadSdk, ccAvailable, resolveSdkKind, isSdkKind, SDK_CLAUDE_CODE, SDK_BUTLER, stripSsmlForPlainText, makeMsgQueue, windowFor, reasoningFor, W_TIER, tierName, sumInput, withTimeout, WAKE_MEMORY_INDEX_MAX_BYTES, mixin };

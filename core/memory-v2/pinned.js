@@ -90,7 +90,7 @@ class PinnedMixin {
       }
     }
     catch (e) { console.error('[pinned] too-long copy failed, falling back:', e && e.message); }
-    return `Not pinned: a pinned claim rides along with every session, so it is at most ${vars.max} characters (this one is ${vars.len}). Rewrite the claim shorter, then pin again.`;
+    return `Not made a rule: a rule rides along with every session, so it is at most ${vars.max} characters (this one is ${vars.len}). Rewrite the claim shorter, then make it a rule again.`;
   }
 
   setPinned(ref, reason = '', { demote } = {}) {

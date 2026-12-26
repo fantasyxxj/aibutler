@@ -12,6 +12,8 @@ const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] :
 const ROOT = path.resolve(__dirname, '..', arg('--root', 'personal'));
 const TIMEOUT = Number(arg('--timeout', 60)) * 1000;
 const ONLY = arg('--only', '');
+const LOG_DIR = path.resolve(__dirname, '..', '.work', 'gate-logs');   // 不写 /tmp: 系统会按年龄清扫
+fs.mkdirSync(LOG_DIR, { recursive: true });
 
 const files = fs.readdirSync(ROOT)
   .filter((f) => /^test-.*\.js$/.test(f))
@@ -29,7 +31,7 @@ const run = (f) => new Promise((resolve) => {
     clearTimeout(timer);
     const ms = Date.now() - t0;
     const status = sig === 'SIGKILL' ? 'TIMEOUT' : (code === 0 ? 'PASS' : 'FAIL');
-    fs.writeFileSync(path.join('/tmp', `gate-${f}.log`), out);
+    fs.writeFileSync(path.join(LOG_DIR, `gate-${f}.log`), out);
     resolve({ f, status, ms });
   });
 });

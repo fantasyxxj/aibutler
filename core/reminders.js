@@ -346,5 +346,14 @@ function act(memoryDir, id, action, { minutes = 10, until = null } = {}, now = n
   return { ok: true, item: r };
 }
 
-module.exports = { OPS, reminderOp, popDueOnce, cronEntries, pausedSchedules, buildPrompt, parseAt, nextCron, FILE, scanDue, act,
+// 醒来正文里的那段: 登记簿整本列出来。不列, 上次对话一提到提醒, 醒来的人格就会去加载 reminder 工具核对 ——
+// 一加载就整场会话每次调用都多带它的说明(12-23 实测醒来那轮连带加载了 5 个工具、1394 token)。
+function wakeBlock(memoryDir) {
+  const items = load(memoryDir).items;
+  if (!items.length) return '';
+  return `## Reminders on the book (this is the complete list — no need to call \`reminder\` to check; each one fires on its own when due)\n\n`
+    + items.map((r) => `- ${line(r)}`).join('\n');
+}
+
+module.exports = { OPS, wakeBlock, reminderOp, popDueOnce, cronEntries, pausedSchedules, buildPrompt, parseAt, nextCron, FILE, scanDue, act,
                    setDelivery, delivery: () => DELIVERY };

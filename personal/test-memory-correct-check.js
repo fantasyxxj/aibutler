@@ -56,7 +56,7 @@ const changed = { id: 'feedback_remind_before_booking', claim: '以后帮主人�
   s = setup();
   await s.save(changed); await s.save({ ...changed, corrected: '提前两天太早' });   // 旧名上 1 笔
   s.agent._turnSeq = 2;
-  await s.q.handler({ query: '订餐 提醒' });
+  await s.q.handler({ reaction: 'neutral', query: '订餐 提醒' });
   const morning = { id: 'feedback_remind_same_day_morning', type: 'feedback', keywords: '订餐 提醒 当天上午', confirm_new: true,
     links: 'feedback_remind_before_booking', claim: '以后帮主人订任何餐厅, 在订餐当天上午提醒他' };
   t = await s.save(morning);
@@ -71,14 +71,14 @@ const changed = { id: 'feedback_remind_before_booking', claim: '以后帮主人�
   ok(!L.top(s.dir).some((x) => x.count === 0) && L.top(s.dir).reduce((n, x) => n + x.count, 0) === 2, '体检的次数不把换名算成一次纠正');
   s = setup();
   await s.save(changed); await s.save({ ...changed, corrected: '提前两天太早' });
-  await s.q.handler({ query: '订餐 提醒' });
+  await s.q.handler({ reaction: 'neutral', query: '订餐 提醒' });
   await s.save({ id: 'feedback_remind_one_day', type: 'feedback', keywords: '订餐 提醒 提前一天', confirm_new: true, links: 'feedback_remind_before_booking', claim: '订餐厅提前一天提醒' });
   t = (await s.admin.handler({ op: 'arbitrate', winner: 'feedback_remind_one_day', loser: 'feedback_remind_before_booking' })).content[0].text;
   ok(!t.includes('📕'), '本回合已因纠正改过旧条 → 不再问');
 
   console.log('\n[5] 新建连到本回合之前就有的主人教的要求、没带 corrected → 退回一次, 列出老要求; 选「是纠正」去改老条记账');
   s = setup();
-  await s.q.handler({ query: '订餐 提醒' });
+  await s.q.handler({ reaction: 'neutral', query: '订餐 提醒' });
   const dup = { id: 'feedback_remind_two_days_again', type: 'feedback', keywords: '订餐 提醒 第二次', links: 'feedback_remind_before_booking',
     claim: '主人第二次纠正: 订位之前 48 小时就得通知到他, 别拖' };   // 改写过、不抄老要求(抄了归同一件事那道)
   t = await s.save(dup);
@@ -86,24 +86,24 @@ const changed = { id: 'feedback_remind_before_booking', claim: '以后帮主人�
   t = await s.save({ id: 'feedback_remind_before_booking', claim: '以后帮主人订任何餐厅, 都提前两天提醒他, 不许当天才说', corrected: '订餐当天才提醒' });
   ok(/saved to memory/.test(t) && s.book().length === 1 && !s.g.resolve('feedback_remind_two_days_again'), '改老条带 corrected → 账上一笔, 没有重复条');
   s = setup();
-  await s.q.handler({ query: '订餐 提醒' });
+  await s.q.handler({ reaction: 'neutral', query: '订餐 提醒' });
   t = await s.save(dup); t = await s.save(dup);
   ok(/saved to memory/.test(t) && s.book().length === 0, '模型判「另一条要求」原样再存 → 存下, 不记账');
   console.log('  不问的: 带 corrected · project · 速查卡 · 连的是本回合刚建的 · 自动轮');
-  s = setup(); await s.q.handler({ query: '订餐 提醒' });
+  s = setup(); await s.q.handler({ reaction: 'neutral', query: '订餐 提醒' });
   ok(/saved to memory/.test(await s.save({ ...dup, corrected: '当天才提醒' })), '带了 corrected → 不问');
-  s = setup(); await s.q.handler({ query: '订餐 提醒' });
+  s = setup(); await s.q.handler({ reaction: 'neutral', query: '订餐 提醒' });
   ok(/saved to memory/.test(await s.save({ id: 'project_dinner2', type: 'project', keywords: '聚餐 订餐', links: 'feedback_remind_before_booking', claim: '12-20 公司聚餐, 照提前两天提醒', exit_criteria: '订好' })), 'project 连要求 → 不问');
-  s = setup(); await s.q.handler({ query: '订餐 提醒' });
+  s = setup(); await s.q.handler({ reaction: 'neutral', query: '订餐 提醒' });
   await s.save({ id: 'feedback_window_seat', type: 'feedback', keywords: '订餐 靠窗', links: 'feedback_remind_before_booking', confirm_new: true, claim: '订餐厅要靠窗的位子' });
   await s.save({ id: 'feedback_window_seat', type: 'feedback', keywords: '订餐 靠窗', links: 'feedback_remind_before_booking', confirm_new: true, claim: '订餐厅要靠窗的位子' });
-  await s.q.handler({ query: '靠窗' });
+  await s.q.handler({ reaction: 'neutral', query: '靠窗' });
   ok(/saved to memory/.test(await s.save({ id: 'feedback_no_smoking_area', type: 'feedback', keywords: '订餐 禁烟', links: 'feedback_window_seat', claim: '吸烟席一律不要' })), '连的是本回合刚建的 → 不问');
-  s = setup(); s.agent._turnSourceKind = 'auto'; await s.q.handler({ query: '订餐 提醒' });
+  s = setup(); s.agent._turnSourceKind = 'auto'; await s.q.handler({ reaction: 'neutral', query: '订餐 提醒' });
   ok(/saved to memory/.test(await s.save(dup)), '自动轮 → 不问');
 
   console.log('\n[5b] 新建 reference / project 连着已有的同类 → 回执问是不是新值、是就 arbitrate(不退回)');
-  s = setup(); await s.q.handler({ query: '聚餐 订餐' });
+  s = setup(); await s.q.handler({ reaction: 'neutral', query: '聚餐 订餐' });
   t = await s.save({ id: 'project_dinner_place', type: 'project', keywords: '聚餐 订餐 川菜', links: 'project_dinner', claim: '12-12 家庭聚餐定在川菜馆', exit_criteria: '吃完' });
   ok(/saved to memory/.test(t) && t.includes('🔁') && t.includes('- project_dinner: 12-12 家庭聚餐') && t.includes("winner='project_dinner_place'"), `存下, 回执列出旧条并给出 arbitrate (${t.slice(-200)})`);
   t = await s.save({ id: 'project_dinner', claim: '12-12 家庭聚餐, 定在川菜馆' });

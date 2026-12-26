@@ -41,7 +41,9 @@ const PKG_NAME = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 // 🔴 **白名单**。ここに無い欄は登記の時に落ちる —— 宣言に書いたのに効かない、という形で。
 //    `idempotency` / `termbase_fill` は宿主が読む欄なので、増やす時はこの表も一緒に。
 const PKG_DECL_FIELDS = ['summary', 'params', 'label_default', 'notify_ai', 'primitive', 'http', 'op',
-                        'idempotency', 'termbase_fill', 'ai', 'sql', 'max_sec', 'kinds'];
+                        'idempotency', 'termbase_fill', 'ai', 'sql', 'max_sec', 'kinds', 'target', 'full', 'tier'];
+const primitiveOpen = require('./primitive-open.js');
+const primitiveLlm = require('./primitive-llm.js');
 
 // 端点の笼: /bus/v1/ 以外は装填の時点で弾く。呼ぶ時ではなく**登記の時**に弾くのが肝 ——
 // 押されるまで気付かない不備は、実機で店主が押した時に初めて出る。
@@ -100,7 +102,9 @@ function registerPackageCommands(pkgId, decls, { dbSetup, net } = {}) {
                    + `(PKG_DECL_FIELDS に無い) —— 宿主がこの欄を読む筈なら、そちらに足す`);
     }
     const why = badBusDecl({ primitive: prim, http: decl.http })
-      || (prim === 'web' ? netFetch.badWebDecl(decl.http, netParsed.list) : null);
+      || (prim === 'web' ? netFetch.badWebDecl(decl.http, netParsed.list) : null)
+      || (prim === 'open' ? primitiveOpen.badOpenDecl(decl) : null)
+      || (prim === 'llm' ? primitiveLlm.badLlmDecl(decl) : null);
     if (why) { rejected.push({ name: rawName, why }); continue; }
     if (prim === 'web') decl.netList = netParsed.list;
     /* ai:true = 人格也能用 plugin_call 调这条(默认只给人按)。db 命令开放给人格时 SQL 必须写死在声明里,
@@ -113,6 +117,10 @@ function registerPackageCommands(pkgId, decls, { dbSetup, net } = {}) {
     // 录音的开停也不叫醒 AI(行业版的 notifyAi 只看 notify_ai, 不看原语默认值), 包显式写了才听它的。
     // 评测也只给人按: 每评一次花的是用户自己那把 key 的额度。
     if (prim === 'record' || prim === 'pron') { decl.ai = false; if (decl.notify_ai == null) decl.notify_ai = false; }
+    // 跳到另一个插件: 只给人按, 永远不叫醒 AI(作者 12-16: 跳转不通知, 要通知另调 message), 包写了也不算
+    if (prim === 'open') { decl.ai = false; decl.notify_ai = false; }
+    // 借模型补全: 只给人按, 结果是给界面接着用的(见 primitive-llm.js)
+    if (prim === 'llm') { decl.ai = false; if (decl.notify_ai == null) decl.notify_ai = false; }
     // 弹选择框只给人按: 让人格去挑用户的文件没有意义, 授权得是人亲手点的。
     if (prim === 'asset' && decl.op === 'pick') decl.ai = false;
     if (prim === 'db' && setup) decl.setup = setup;
@@ -127,12 +135,19 @@ function registerPackageCommands(pkgId, decls, { dbSetup, net } = {}) {
 /* 装上所有已落地的包带的命令。all = packages.loadAll() 的结果。 */
 function loadFromPackages(all) {
   const loaded = [], failed = [];
+  // 套件里的插件连哪个库, 跟命令一起在这儿定 —— 装包的唯一咽喉, 漏不掉
+  require('./db.js').assignSuites((all && all.accepted) || []);
   for (const p of (all && all.accepted) || []) {
     if (!p.commands) continue;
     const r = registerPackageCommands(p.id, p.commands, { dbSetup: p.db_setup, net: p.net });
     if (!r.ok) { failed.push({ id: p.id, code: r.code, message: r.message }); continue; }
     if (r.added.length) loaded.push({ id: p.id, added: r.added });
     for (const x of r.rejected || []) failed.push({ id: p.id, code: 'bad_command', message: `${x.name}: ${x.why}` });
+  }
+  // open 的目标没装: 只告警不拒收 —— 目标可能晚一点才装上, 点的时候板上会说找不到这个插件
+  const ids = new Set(((all && all.accepted) || []).map((p) => p.id));
+  for (const [full, d] of PKG_COMMANDS) {
+    if (d.primitive === 'open' && !ids.has(d.target)) console.warn(`[commands] ${full}: 要打开的插件 ${d.target} 还没装`);
   }
   return { loaded, failed };
 }
@@ -165,6 +180,8 @@ const PRIMITIVE_NOTIFY = {
   record: false,      // 交回的是录音编号和路径, 给界面接着用(回放、送去评分)
   pron: false,        // 分数是画给练的人看的
   asset: false,       // 交回的是给界面用的地址和文件清单
+  open: false,        // 跳到另一个插件; 登记时已钉死 notify_ai=false, 包改不了
+  llm: false,         // 生成的文字给界面接着用(念出来、画出来), 不是说给人格听的
 };
 
 function notifyAi(name) {
@@ -325,7 +342,7 @@ const PRIMITIVES = {
     // 声明里写死了 sql: 只用它, 参数按 params 声明的顺序从 args 取 —— 调用方改不了语句本身。
     if (decl && String(decl.sql || '').trim()) {
       const fixed = String(decl.sql).trim();
-      const fixedOp = decl.op === 'query' || decl.op === 'run' ? decl.op : (/^select\b/i.test(fixed) ? 'query' : 'run');
+      const fixedOp = decl.op === 'query' || decl.op === 'run' ? decl.op : sqlOpOf(fixed);
       const vals = Object.keys(decl.params || {}).map((k) => (args[k] === undefined ? null : args[k]));
       return ctx.db(decl.pkg, fixedOp, fixed, vals);
     }
@@ -379,7 +396,7 @@ const PRIMITIVES = {
      名单和跳转的检查都在 net-fetch.js, 登记时查一遍, 这里发之前再查一遍。 */
   async web(args, ctx, decl) {
     const getSecret = ctx.pkgSecrets ? (name) => ctx.pkgSecrets.get(decl.pkg, name) : null;
-    return netFetch.request(decl || {}, args || {}, { getSecret, fetchImpl: ctx.fetch });
+    return netFetch.request(decl || {}, args || {}, { getSecret, fetchImpl: ctx.fetch, approve: ctx.netApprove ? (host) => ctx.netApprove(decl.pkg, host) : null });
   },
 
   /* web 命令要带的密钥: 存 / 查有没有 / 清。**没有读出原文的 op**。包认 decl.pkg。 */
@@ -394,6 +411,10 @@ const PRIMITIVES = {
 
   // 录音 / 发音评测 / 读本地资源: 实现在 primitives-media.js
   ...require('./primitives-media.js'),
+  // 打开另一个插件: 实现在 primitive-open.js
+  ...primitiveOpen.primitives,
+  // 借人格的模型做一次单轮补全: 实现在 primitive-llm.js
+  ...primitiveLlm.primitives,
 
   /* 叩这条命令自己声明的端点, 把业务数据取回给界面。
      🔴 **端点只从声明里读(decl.http), 绝不从调用参数读** —— 参数是界面传的, 而界面里跑的
@@ -441,9 +462,9 @@ async function run(name, args, ctx = {}) {
 }
 
 /* 一个包开放给人格的命令(ai:true), 给 plugin_find 列、给 plugin_call 认。 */
-// 这个包里哪些命令跑完会把结果交给 AI —— plugin_open 的回执据此告诉人格: 面板自己的这些按钮已经会回来找你,
-// 旁边别再放做同一件事的按钮; 一条都没有就要补一个让人回来的(作者 12-11「助手不应该重复插件里按钮的事情」)。
-// notify 由宿主传(行业版按 op 判, 判法不同于这里的 notifyAi); 带 op 分支的命令任一分支通知就算。
+// Which commands in this package hand their result back to the AI once run — the plugin_open receipt uses this to tell the persona: these panel buttons will already come back to you,
+// so don't add another button beside it doing the same thing; if there are none, one needs to be added so something comes back (the author, 12-11, "the assistant shouldn't duplicate what a plugin's own buttons already do").
+// notify is passed in by the host (the industry edition judges by op, differently from notifyAi here); a command with op branches counts if any branch notifies.
 function notifyingCommands(pkgId, notify = notifyAi) {
   const out = [];
   for (const [full, d] of PKG_COMMANDS) {
@@ -464,6 +485,16 @@ function aiCommands(pkgId) {
   return out;
 }
 
-module.exports = { catalog, parseSpec, validate, run, notifyAi, aiCommands, notifyingCommands,
+// 声明没写 op 时按语句判读写: SELECT / VALUES 开头是查; WITH 开头要看 CTE 后面接的是查还是写
+// (WITH … INSERT/UPDATE/DELETE 是写)。先抹掉字符串和注释, 免得文字里的 update 被当成关键字。
+// 12-24 唐伯虎的今日台查询以 WITH 开头, 原先只认 ^select, 被当成写入返回了「write ok」。
+function sqlOpOf(sql) {
+  const s = String(sql).replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"/g, "''").replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, ' ').trim();
+  if (/^(select|values)\b/i.test(s)) return 'query';
+  if (/^with\b/i.test(s)) return /\b(insert|update|delete|replace)\b/i.test(s) ? 'run' : 'query';
+  return 'run';
+}
+
+module.exports = { sqlOpOf, catalog, parseSpec, validate, run, notifyAi, aiCommands, notifyingCommands,
                    registerPackageCommands, loadFromPackages, pkgCommandsReset,
                    PRIMITIVES, PKG_DECL_FIELDS, _PKG_COMMANDS: PKG_COMMANDS };

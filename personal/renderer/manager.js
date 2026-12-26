@@ -21,6 +21,8 @@ const t = (k, vars) => {
   return vars ? String(v).replace(/\{(\w+)\}/g, (m, n) => (vars[n] != null ? String(vars[n]) : m)) : v;
 };
 
+// 授权三档: [值, 名字, 那一档问什么] —— 每档的后果贴着那一档写
+const LEVELS = () => [['cautious', t('mgr_lv_cautious'), t('mgr_lv_cautious_hint')], ['default', t('mgr_lv_default'), t('mgr_lv_default_hint')], ['none', t('mgr_lv_none'), t('mgr_lv_none_hint')]];
 function toast(text) {
   toastEl.textContent = text; toastEl.classList.add('show');
   setTimeout(() => toastEl.classList.remove('show'), 1800);
@@ -47,7 +49,7 @@ function modelSrcNote() {
   const n = (_MODEL_OPTIONS || []).length;
   // 三种来源要说三种话: 现拉到了 / 订阅就用内置官方清单(这是正解不是回落) / 端点没给清单才回落
   const key = { live: 'mgr_model_src_live', builtin: 'mgr_model_src_builtin' }[_MODEL_SRC.source] || 'mgr_model_src_fallback';
-  return t(key, { n, from: _MODEL_SRC.from });
+  return t(key, { n, from: _MODEL_SRC.from }) + (_MODEL_SRC.why ? ` · ${_MODEL_SRC.why}` : '');   // why: 没拉到的原因 + 修法
 }
 
 // 模型下拉必须是 select, 不能是 input+datalist: datalist 会拿输入框现有值去过滤候选,
@@ -196,7 +198,7 @@ function makeEditPanel(p) {
         ${chatRadioHtml(`acc-${p.id}`, 'class="e-acc-chat"', p.accessMode === 'chatgpt')}
         <div class="e-dir-note">${esc(_creds.length ? t('mgr_access_hint') : t('mgr_cred_none'))}</div>
       </div>
-    </div>
+    </div>${window.ProxyRow ? window.ProxyRow.html(p, t) : ''}
 
     <div class="e-line"><label>${esc(t('mgr_model'))}</label>
       <div>
@@ -214,6 +216,13 @@ function makeEditPanel(p) {
       <div>
         <label style="font-weight:normal"><input type="checkbox" class="e-voice-en" ${p.voice && p.voice.enabled ? 'checked' : ''}> ${esc(t('mgr_voice_toggle'))}</label>
         <span class="e-dir-note">${esc(t('mgr_voice_hint'))}</span>
+      </div>
+    </div>
+    <div class="e-line"><label>${esc(t('mgr_lv'))}</label>
+      <div class="e-guard-level">
+        ${LEVELS().map(([lv, name, hint]) => `<label style="font-weight:normal;display:block"><input type="radio" name="e-lv-${esc(p.id)}" value="${lv}" ${(p.guardLevel || 'default') === lv ? 'checked' : ''}> ${esc(name)} <span class="e-dir-note">${esc(hint)}</span></label>`).join('')}
+        <span class="e-dir-note e-lv-untrusted" style="display:none"></span>
+        <span class="e-dir-note">${esc(t('mgr_lv_note'))}</span>
       </div>
     </div>
 
@@ -358,17 +367,8 @@ async function refresh() {
       const r2 = await window.butler.updatePersona(p.id, { isButler: true });
       if (r2.ok) toast(t(p.open ? 'mgr_butler_set_open' : 'mgr_butler_set', { name: p.name }));
     };
-    // 开着也能导: 后端先 persist + VACUUM INTO 出一致快照再打包
-    const doExport = async () => {
-      const r2 = await window.butler.exportPersona(p.id);
-      if (r2.canceled) return;
-      if (!r2.ok) { toast(t('mgr_export_failed') + (r2.error || '')); return; }
-      const mb = (r2.size / 1048576).toFixed(1);
-      // 摘掉了凭据就得说出来, 否则用户在新机器上会对着一个"看起来导成功了却连不上 TG"的人格发懵
-      toast(r2.stripped && r2.stripped.length
-        ? t('mgr_exported_stripped', { mb, list: r2.stripped.join(', ') })
-        : t('mgr_exported', { mb }));
-    };
+    // 选择窗: 记忆固定导出, 其他资料让用户勾; 打包在后台分卷写盘(export-picker.js)
+    const doExport = () => window.ExportPicker.open(p, { t, toast });
     const doDelete = async () => {
       if (!confirm(t('mgr_delete_confirm', { name: p.name }))) return;
       const r2 = await window.butler.deletePersona(p.id);
@@ -381,13 +381,18 @@ async function refresh() {
         // 置灰的按钮收不到鼠标事件, title 弹不出来, 用户只看到「不能点」不知道为什么 —— 所以不置灰:
         // 已是管家就不给这一项; 开着的人格点删除当场说要先关
         ...(p.isButler ? [] : [{ label: t('mgr_set_butler'), title: t('mgr_set_butler_hint'), onClick: setButler }]),
+        // 记忆可视化: 只读独立窗口(personal/memory-viz-ipc.js), 跟这个人格开没开无关
+        { label: t('mem_label'), title: t('mv_entry_hint'), onClick: () => window.butler.memvizOpen(p.homeDir) },
+        // MCP 记录 · 聊天记录: 各一个独立窗口, 能筛能翻页(personal/log-windows.js, 12-12 定)
+        { label: t('logwin_mcp'), title: t('logwin_mcp_hint'), onClick: () => window.butler.logwinOpen('mcp', p.homeDir) },
+        { label: t('logwin_chat'), title: t('logwin_chat_hint'), onClick: () => window.butler.logwinOpen('chat', p.homeDir) },
         { label: t('mgr_export'), title: t('mgr_export_hint'), onClick: doExport },
         { label: t('mgr_delete'), danger: true, title: p.open ? t('mgr_delete_open_hint') : t('mgr_delete_hint'), onClick: () => (p.open ? toast(t('mgr_delete_open_hint')) : doDelete()) },
       ] });
     listEl.appendChild(card);
 
     // 展开式编辑面板(隐藏或按上次状态)
-    const panel = makeEditPanel(p); window.ChannelCards.apply(panel, p, t); window.EditTabs.apply(panel, t);   // 通道页收成卡片, 再分 基本/AI/身份档案/通道/高级 几页
+    const panel = makeEditPanel(p); window.ChannelCards.apply(panel, p, t); window.McpPanel.mount(panel, p, t); window.McpExtPanel.mount(panel, p, t); window.EditTabs.apply(panel, t);   // The Channels page collects things into cards + the Memory MCP block (mcp-panel.js) + the Extensions block (mcp-ext-panel.js), then splits into the Basic/AI/Identity/Channels/Extensions/Advanced tabs
     panel.style.display = expanded.has(p.id) ? 'block' : 'none';
     listEl.appendChild(panel);
     // 展开时懒加载 persona.md 内容 (只加载一次, 避免每次刷新覆盖用户改的)
@@ -415,6 +420,22 @@ async function refresh() {
       else { toast(t('mgr_voice_save_failed') + r.error); ev.target.checked = !en; }
     });
 
+    // 授权三档(core/cautious-gate.js): 点了立即生效 + 落盘; 运行中的人格由 update-persona 同步并刷顶栏「授权」按钮。
+    // 型号不在模型清单 guard_trusted 里就在下面挂一句提示, 不拦也不自动改回(作者 12-25)
+    const lvBox = panel.querySelector('.e-guard-level');
+    const lvHint = lvBox.querySelector('.e-lv-untrusted');
+    window.butler.guardTrusted(p.model || '').then((ok) => {
+      if (ok) return;
+      lvHint.textContent = t('mgr_lv_untrusted', { model: p.model || t('mgr_model_default') });
+      lvHint.style.display = '';
+    }).catch(() => {});
+    lvBox.querySelectorAll('input[type=radio]').forEach((el) => el.addEventListener('change', async (ev) => {
+      const lv = ev.target.value; const was = p.guardLevel || 'default';
+      const r = await window.butler.updatePersona(p.id, { guardLevel: lv });
+      if (r.ok) { p.guardLevel = lv; toast(t('mgr_lv_saved', { lv: LEVELS().find((x) => x[0] === lv)[1] })); }
+      else { toast(t('mgr_voice_save_failed') + r.error); const back = lvBox.querySelector(`input[value="${was}"]`); if (back) back.checked = true; }
+    }));
+
     // 下拉一直在; 选了末尾「其它」才在下面露出手输框(网关的型号名千奇百怪, 清单里没有的靠它)
     const modelSel = panel.querySelector('.e-model-sel');
     const manual = panel.querySelector('.e-model-manual');
@@ -430,7 +451,7 @@ async function refresh() {
     const credSel = panel.querySelector('.e-cred');
     const accChat = panel.querySelector('.e-acc-chat');
     const accKind = () => (accChat.checked ? 'chatgpt' : accApi.checked ? 'api' : 'subscription');   // 三选一: Claude 订阅 / key / ChatGPT 订阅
-    const limits = window.ModelLimits.bind(panel, p, t, () => ({ accessMode: accKind(), credentialId: accApi.checked ? credSel.value : '', model: curModel() }));   // 思考开关 · 上下文上限(model-limits-ui.js)
+    if (window.ProxyRow) window.ProxyRow.bind(panel, p, t); const limits = window.ModelLimits.bind(panel, p, t, () => ({ accessMode: accKind(), credentialId: accApi.checked ? credSel.value : '', model: curModel() }));   // 思考开关 · 上下文上限(model-limits-ui.js)
     modelSel.addEventListener('change', () => limits.refresh());
     customIn.addEventListener('change', () => limits.refresh());
     // switched = 刚换了接入方式或 key: 旧 key 的型号名在新端点多半不认, 不留着 ——
@@ -497,7 +518,7 @@ async function refresh() {
       // 引擎跟着接入方式走(core/agent/util.js resolveSdkKind), 换了接入方式要重开 —— 一起走下面那条原子路
       const accessChanged = newAccess !== baseAccess || newCred !== (p.credentialId || '');
       if (newAccess !== baseAccess) patch.accessMode = newAccess;
-      if (newCred !== (p.credentialId || '')) patch.credentialId = newCred;
+      if (newCred !== (p.credentialId || '')) patch.credentialId = newCred; if (window.ProxyRow) window.ProxyRow.read(panel, p, patch);   // 人格级代理: 主进程拆流, 下一句生效, 不用重开
       if (newModel !== baseModel) {
         // 模型偏好改了 + 该人格当前开着 → 弹确认: 跟"设为管家"同构, 得等会话重启才生效。
         // 模式也变了的话这个确认不弹 —— 下面那个确认框已经把模型的新旧一并写清楚了, 别连弹两个。
@@ -590,7 +611,8 @@ F.importBtn.addEventListener('click', async () => {
   //    按钮就永久卡在灰色 —— 用户连重试都做不到, 只能重启 app(2026-08-19 作者撞到)。
   try {
     // 目录框对"导入"同样生效: 留空 = 自动放在 personas/<名字>, 跟创建人格一个口径
-    r = await window.butler.importPersona(F.dir.value.trim() || undefined);
+    const unwatch = window.ExportPicker.watchImport({ t, toast });
+    try { r = await window.butler.importPersona(F.dir.value.trim() || undefined); } finally { unwatch(); }
   } catch (e) {
     toast(t('mgr_import_failed') + String((e && e.message) || e));
     return;

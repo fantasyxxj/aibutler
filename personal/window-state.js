@@ -8,12 +8,15 @@
 //   - closed maximized → opens maximized; un-maximizing goes back to the size it had before
 // Normal bounds (getNormalBounds) are what is saved, so a maximized or minimized window never
 // overwrites the size to come back to.
+// 1.3: nothing saved yet (first launch) → 1280×820, at most 90% of the main screen's work area —
+// wide enough that layout.js (top/bottom below 1100px) opens side-by-side. Saved bounds win as before.
 const fs = require('fs');
 const path = require('path');
 
 const FILE = 'window-state.json';
 const MIN_VISIBLE = 80;   // this much of the title bar must be on a screen to count as reachable
 const MIN_W = 640, MIN_H = 480;   // the window's own minWidth/minHeight; a collapsed 0x0 (window-guard) is never saved
+const FIRST_FIT = 0.9;            // first-launch size may take at most this share of the main screen's work area
 
 function read(dir) {
   try {
@@ -31,10 +34,17 @@ function reachable(b, displays) {
   });
 }
 
+/** First-launch size: the wanted size, shrunk to 90% of the main screen when that is smaller (never below the window's minimum). */
+function firstSize(want, area) {
+  return { ...want,
+    width: Math.max(MIN_W, Math.min(want.width, Math.floor(area.width * FIRST_FIT))),
+    height: Math.max(MIN_H, Math.min(want.height, Math.floor(area.height * FIRST_FIT))) };
+}
+
 /** Bounds and maximized flag to open with; { bounds: {width,height} } when nothing usable is saved. */
 function load(dir, screen, fallback) {
   const s = read(dir);
-  if (!s) return { bounds: fallback, maximized: false };
+  if (!s) return { bounds: firstSize(fallback, screen.getPrimaryDisplay().workArea), maximized: false };
   const b = { x: Math.round(s.x), y: Math.round(s.y), width: Math.max(MIN_W, Math.round(s.width)), height: Math.max(MIN_H, Math.round(s.height)) };
   if (reachable(b, screen.getAllDisplays())) return { bounds: b, maximized: !!s.maximized };
   const a = screen.getPrimaryDisplay().workArea;
@@ -77,4 +87,4 @@ function attach(win, st, dir, log) {
   if (!st.dev) track(win, dir, log);
 }
 
-module.exports = { open, attach, load, track, reachable, FILE };
+module.exports = { open, attach, load, track, reachable, firstSize, FILE };

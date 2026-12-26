@@ -20,7 +20,7 @@ const src = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8');
 console.log('\n=== 登录完成的判据只有一套 ===');
 {
   const at = src.indexOf('async function ensureClaudeAuth');
-  const seg = src.slice(at, at + 2600);
+  const seg = src.slice(at, at + 3300);   // 12-17 ensureClaudeAuth 开头加了 settings-override 检测(约 650 字), 窗口跟着加大
   ok(at !== -1, '找得到 ensureClaudeAuth');
   ok(/reloginAndRecover\(\)|runClaudeLogin\(/.test(seg),
     '🔴 首次登录复用自愈那条路(reloginAndRecover → runClaudeLogin, 只有一套判据)');
@@ -35,12 +35,12 @@ console.log('\n=== 登录完成的判据只有一套 ===');
   // 自愈那条路的判据本身别被改坏。2026-08-26 日志实测: 拿"凭证指纹变了"当完成信号是假阳性
   // —— CLI 一启动就用 refreshToken 自刷 token, 开浏览器后 1.1 秒指纹就变、CLI 被 kill,
   // 回调服务器跟着死。完成信号只能是 CLI 自己退出之后再看指纹。
-  const at = src.indexOf('function runClaudeLogin');
-  const seg = src.slice(at, at + 1800);
-  ok(/child\.on\('exit'/.test(seg) && /now !== before/.test(seg),
-    '🔴 runClaudeLogin 等 CLI 自己退出后再看凭证指纹, 才算登录成功');
+  // 登录子进程 12-16 挪进 claude-login.js(加了取消 / 重新打开), 判据跟着它查
+  const seg = fs.readFileSync(path.join(__dirname, 'claude-login.js'), 'utf8');
+  ok(/me\.on\('exit'/.test(seg) && /now !== before/.test(seg),
+    '🔴 claude-login.js 等 CLI 自己退出后再看凭证指纹, 才算登录成功');
   ok(!/setInterval/.test(seg),
-    '🔴 runClaudeLogin 里没有任何轮询(轮询凭证侧状态必然在用户还在授权时误判成功)');
+    '🔴 claude-login.js 里没有任何轮询(轮询凭证侧状态必然在用户还在授权时误判成功)');
   ok(!/setInterval[\s\S]{0,300}kill\(/.test(src),
     '🔴 全文件都没有"轮询到某个状态就 kill 登录 CLI"(这个坑栽过两次: isClaudeLoggedIn、凭证指纹)');
 }
@@ -109,6 +109,96 @@ console.log('\n=== 判「是不是故障」只用结构信号, 不看文本长�
     '🔴 那道赌"讨论必是长文"的长度门已删除(模型简短引用一句报错就会被它误伤)');
 }
 
+console.log('\n=== settings_override: 本机设置文件盖过订阅登录, 跟真的凭证过期不是同一类病 ===');
+{
+  // 2026-12-17 Windows 真实用户: `claude auth status` 回 loggedIn=true, 但每轮仍报
+  // "Not logged in · Please run /login" —— 查到是他自己 ~/.claude/settings.json 的 env 里有
+  // ANTHROPIC_AUTH_TOKEN, CLI 启动后按它覆盖了 butler 清过的环境变量。同一句 "Not logged in"
+  // 在这种情况下重登一万次也没用(新凭证写进 keychain, 子进程还是被那个 env 盖住), 必须分出
+  // 另一类(kind='settings_override'), 处方从"去登录"变成"去删那几行配置"。
+  const { classifyAccessError } = require('../core/agent');
+  const ConsumeMixin = require('../core/agent/consume');
+  const reclassify = ConsumeMixin.reclassifySettingsOverride;
+  ok(typeof reclassify === 'function', '找得到 reclassifySettingsOverride(供单测直接调, 不用起整个 Butler)');
+
+  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'butler-settings-override-'));
+  const configDir = path.join(tmp, 'cc-config');
+  fs.mkdirSync(configDir, { recursive: true });
+  const prevConfigDir = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = configDir;
+  const fakeAgent = { homeDir: path.join(tmp, 'persona') };
+
+  // 无冲突: 照旧归 oauth_expired(不能见了订阅模式就乱改判, 真没登录的那份用户不该被重新归类)
+  {
+    const access = classifyAccessError('Not logged in · Please run /login', 'subscription');
+    reclassify(access, fakeAgent, 'Not logged in · Please run /login');
+    ok(access.kind === 'oauth_expired', '🔴 无冲突 → 照旧 oauth_expired(没有被误改)');
+    ok(!access.conflicts, '无冲突时不挂 conflicts 字段');
+  }
+
+  // 有冲突(文件里真有 ANTHROPIC_AUTH_TOKEN): 改判 settings_override, 带上冲突清单
+  {
+    fs.writeFileSync(path.join(configDir, 'settings.json'),
+      JSON.stringify({ env: { ANTHROPIC_AUTH_TOKEN: 'sk-ant-should-not-appear-anywhere' } }));
+    const access = classifyAccessError('Not logged in · Please run /login', 'subscription');
+    reclassify(access, fakeAgent, 'Not logged in · Please run /login');
+    ok(access.kind === 'settings_override', '🔴 Not logged in + 文件里查出冲突 → 改判 settings_override');
+    ok(Array.isArray(access.conflicts) && access.conflicts.length === 1 && access.conflicts[0].keys[0] === 'env.ANTHROPIC_AUTH_TOKEN',
+      'conflicts 带着文件+键名(env.ANTHROPIC_AUTH_TOKEN)');
+    ok(!JSON.stringify(access.conflicts).includes('sk-ant-should-not-appear-anywhere'),
+      '🔴 改判之后 access 对象里也绝不带着键值(日志/界面直接打印这个对象是安全的)');
+    ok(access.retryable === false, '这一类同样不自动重试');
+    fs.unlinkSync(path.join(configDir, 'settings.json'));
+  }
+
+  // stderr 那句 CLI 自己报的信号, 没扫到文件也顶用(比如冲突键没列全、或文件这一刻恰好读不到)
+  {
+    const text = 'claude.ai connectors are disabled because ANTHROPIC_API_KEY or another auth source is set and takes precedence over your claude.ai login';
+    const access = classifyAccessError('Not logged in · Please run /login', 'subscription');
+    reclassify(access, fakeAgent, text);
+    ok(access.kind === 'settings_override', 'stderr 的 "takes precedence over your claude.ai login" 单独也能触发改判');
+    ok(Array.isArray(access.conflicts) && access.conflicts.length === 0, '这次是信号触发的, 没扫到文件 → conflicts 是空数组(不是 null/undefined)');
+  }
+
+  // api 模式撞上同一句文本不该被这条路径碰 —— key_bad 才是它的归宿, 这里只测"mode 必须是 subscription"这道闸
+  {
+    const access = classifyAccessError('Not logged in · Please run /login', 'api');
+    const before = access.kind;
+    reclassify(access, fakeAgent, 'takes precedence over your claude.ai login');
+    ok(access.kind === before, '🔴 mode≠subscription 时 reclassify 不碰它(这条路径只管订阅模式)');
+  }
+
+  if (prevConfigDir === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = prevConfigDir;
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
+console.log('\n=== 横幅 kind 分出口(续): settings_override 给「打开文件」+「重试」, 不给重登 ===');
+{
+  const rSrc = fs.readFileSync(path.join(__dirname, 'renderer', 'renderer.js'), 'utf8');
+  ok(/authReloginBtn\.classList\.toggle\('hidden', kind !== 'oauth_expired'\)/.test(rSrc),
+    '🔴 重登按钮只在 kind===oauth_expired 时才露出(settings_override 等其余类一律不给)');
+  ok(/authOpenFileBtn\.classList\.toggle\('hidden', !isOverride \|\| !f\.file\)/.test(rSrc)
+    && /authRetryBtn\.classList\.toggle\('hidden', !isOverride\)/.test(rSrc),
+    '🔴 「打开这个文件」「重试」两个按钮只在 kind===settings_override 时露出');
+  ok(/window\.butler\.accessRetry\(sid\)/.test(rSrc), '「重试」按钮调 accessRetry(sid), 不是走 OAuth 的 relogin()');
+  ok(/window\.butler\.openPath\(last\.file, true\)/.test(rSrc), '「打开这个文件」复用现成的 openPath(reveal=true), 不是另起一套');
+  const preloadSrc = fs.readFileSync(path.join(__dirname, 'preload.js'), 'utf8');
+  ok(/accessRetry: \(sid\) => ipcRenderer\.invoke\('access-retry'/.test(preloadSrc), 'preload 暴露 accessRetry → IPC access-retry');
+  const mainSrc = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8');
+  ok(/ipcMain\.handle\('access-retry'/.test(mainSrc) && /s\.butler\.replayAfterRelogin\(\)/.test(mainSrc.slice(mainSrc.indexOf("ipcMain.handle('access-retry'"))),
+    "🔴 access-retry 复用 replayAfterRelogin(拆流重建), 不是另开一套重试逻辑");
+  ok(/\[auth\/settings-override\]/.test(mainSrc), 'ensureClaudeAuth 侧有 [auth/settings-override] 日志行(只记文件+键名)');
+  const i18nSrc = fs.readFileSync(path.join(__dirname, 'i18n.js'), 'utf8');
+  for (const k of ['access_settings_override_named', 'btn_open_settings_file', 'btn_access_retry']) {
+    const n = i18nSrc.split(k + ':').length - 1;
+    ok(n === 3, `${k} 三语(zh/en/ja)齐全(实际 ${n} 份)`);
+  }
+  const twSrc = fs.readFileSync(path.join(__dirname, 'i18n-zh-TW.js'), 'utf8');
+  for (const k of ['access_settings_override_named', 'btn_open_settings_file', 'btn_access_retry']) {
+    ok(twSrc.includes(k + ':'), `zh-TW 也补了 ${k}`);
+  }
+}
+
 console.log('\n=== setup-token 的 token 会被终端折行, 必须拼回来 ===');
 {
   // 🔴 这一组来自 2026-09-18 真跑一次 `claude setup-token` 的实际输出形状。
@@ -171,7 +261,9 @@ console.log('\n=== 横幅按 kind 给出口: 只有 oauth_expired 配重登按�
   const rSrc = fs.readFileSync(path.join(__dirname, 'renderer', 'renderer.js'), 'utf8');
   ok(/ACCESS_BANNER_TEXT/.test(rSrc) && /quota: 'access_quota_named'/.test(rSrc),
     '横幅文案按 kind 分表');
-  ok(/if \(kind === 'oauth_expired'\)[\s\S]{0,200}authReloginBtn\.classList\.remove\('hidden'\)[\s\S]{0,200}else[\s\S]{0,120}authReloginBtn\.classList\.add\('hidden'\)/.test(rSrc),
+  // 12-17 这行从 if/else 改成 classList.toggle(写法变了, 判据不变) —— 新写法的回归挪到下面
+  // "横幅 kind 分出口(续)" 那一段单独锁住, 这里只锁"存在按 kind 决定显隐"这件事还在。
+  ok(/authReloginBtn\.classList\.toggle\('hidden', kind !== 'oauth_expired'\)/.test(rSrc),
     '🔴 重登按钮只给 oauth_expired, 其余类隐藏(给了就是把人往死路上指)');
   ok(/d\.raw && kind !== 'oauth_expired'/.test(rSrc),
     '🔴 非重登类要显示报错原文, 让用户看得见真因');
@@ -187,7 +279,7 @@ console.log('\n=== 横幅按 kind 给出口: 只有 oauth_expired 配重登按�
 console.log('\n=== 订阅不是唯一通路 ===');
 {
   const at = src.indexOf('async function ensureClaudeAuth');
-  const seg = src.slice(at, at + 2200);
+  const seg = src.slice(at, at + 2800);   // 12-17 ensureClaudeAuth 开头加了 settings-override 检测(约 650 字), 窗口跟着加大
   ok(/hasAnyKey\([\s\S]{0,160}return true/.test(seg),
     '🔴 凭据仓库有任何一把 API key 就不弹登录框(只用 key 的机器不需要 OAuth)');
   ok(/buttons: \['连接 Claude', '先进去', '退出'\]/.test(seg),
@@ -226,5 +318,29 @@ console.log('\n=== 兜底判据: refreshToken 还在就算登录着(12-01 Window
   ok(/refreshToken 到/.test(v({ expiresAt: now - H, refreshToken: 'r', refreshTokenExpiresAt: now + D }, now).reason), '判据写进 reason, 日志里查得动');
 }
 
-console.log(`\n${fail === 0 ? 'PASS' : 'FAIL'} ${pass} passed, ${fail} failed`);
-process.exit(fail === 0 ? 0 : 1);
+// 12-15 用户报: Windows 没有 script 命令, setup-token 走管道一个字都不出。Windows 改成弹真窗口 + 手贴(半自动)。
+console.log('\n=== setup-token 的终端 · Windows 半自动 · 手贴先查形状 ===');
+(async () => {
+  const tty = require('../core/setup-token-tty');
+  const { pasteSubToken, pickSetupToken } = require('../core/credentials');
+  // 假 CLI: 跟 claude setup-token 一个脾气, stdout 不是终端就一个字不出
+  const tokA = 'sk-ant-oat01-' + 'A'.repeat(70), tokB = 'B'.repeat(25);
+  const fake = `if(!process.stdout.isTTY)process.exit(3);process.stdout.write('Your OAuth token:\\r\\n${tokA}\\r\\n ${tokB}\\r\\nStore this token securely.\\r\\n')`;
+  if (process.platform !== 'win32') {
+    const got = await new Promise((res) => {
+      const c = tty.spawnTty(process.execPath, ['-e', fake]);
+      let buf = ''; c.onData((d) => { buf += d; });
+      c.onExit((code) => res({ via: c.via, code, tok: pickSetupToken(buf) }));
+    });
+    ok(got.code === 0 && got.tok === tokA + tokB, `🔴 伪终端(${got.via})里拿到折行的 token 并拼回整段`);
+  }
+  const csrc = fs.readFileSync(path.join(__dirname, '..', 'core', 'credentials.js'), 'utf8');
+  ok(/process\.platform === 'win32'[\s\S]{0,200}openSetupTokenWindow/.test(csrc), '🔴 Windows 不自动跑(没伪终端会挂十分钟), 直接弹真窗口');
+  ok(!/node-pty/.test(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')), '不带原生伪终端依赖(作者 12-15 定半自动)');
+  const bad = await pasteSubToken({ secrets: null }, 'hello world');
+  ok(bad.ok === false && /sk-ant-/.test(bad.error), '手贴的不像 token → 不发请求直接拒');
+  ok(typeof tty.openSetupTokenWindow === 'function' && (process.platform === 'win32' || tty.openSetupTokenWindow('x').ok === false),
+    '开命令行窗口只在 Windows 上做');
+  console.log(`\n${fail === 0 ? 'PASS' : 'FAIL'} ${pass} passed, ${fail} failed`);
+  process.exit(fail === 0 ? 0 : 1);
+})();

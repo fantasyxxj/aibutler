@@ -147,6 +147,8 @@
     else if (m.t === 'push') { if (pushCb) pushCb(m.data); }
     else if (m.t === 'result') { var w = waiting[m.id]; if (w) { delete waiting[m.id]; w(m.result); } }
     else if (m.t === 'beat') { post({ t: 'beat' }); }
+    else if (m.t === 'font' && typeof m.css === 'string') { document.documentElement.style.setProperty('--font-ui', m.css); }
+    else if (m.t === 'sized') { sized(Number(m.h) || 0); }
   });
   window.butlerUI = {
     onInit: function(fn){ initCb = fn; },
@@ -161,19 +163,49 @@
     },
     // 自己要记住的东西。宿主替它落盘, 下次 init 带回来。
     setState: function(obj){ post({ t: 'state', state: obj }); },
-    // 高度自适应。不喊的话这就是个死高度的框。
-    resize: function(h){ post({ t: 'resize', h: Number(h) || 0 }); },
+    // 包自己定高度。喊过一次就归包管, 下面的自动报高不再插手 ——
+    // 两边都报(包报内容 +4, 自动报内容)时每次内容一变框就在两个高度之间来回跳(12-15 钱安安 aml_case_file 实测)。
+    resize: function(h){ own = true; ownH = Number(h) || 0; post({ t: 'resize', h: ownH }); },
   };
+  // 🔴 内容长高、宿主还没把框撑开的那一两帧里, 框里会先冒出竖向滚动条 → 挤掉宽度 → 文字重排 →
+  //    报上去的高度偏大, 撑开后滚动条消失、宽度回来, 又重排一次报个小的: 每长一行面板就跳一下
+  //    (12-15 模拟页实测: 每加一行报高 448→493→470 这样先冲高再落回)。所以报高之后到宿主回 sized 之前
+  //    先压住竖向滚动条; 宿主给足了就不出, 给不足(撞上限)才放开 —— 滚动条只在真放不下时出现。
+  var want = 0, raf = 0, own = false, ownH = 0;
+  function contentH(){
+    return Math.max(document.body.scrollHeight, Math.ceil(document.body.getBoundingClientRect().height));
+  }
+  function sized(h){
+    document.documentElement.style.overflowY = (own ? contentH() : want) > h ? '' : 'hidden';
+  }
+  function measure(){
+    raf = 0;
+    // 归包管以后只兜一种底: 包报的比内容矮(布局没完就量了、量成 0 被夹到 40px), 照内容撑开。
+    // 只往高里补、不往矮里缩, 包报的「内容 +N」总比内容高, 所以不会跟包抢着来回跳(12-17 老师 jp_sent_listen 卡成一行)。
+    if (own) {
+      var c = contentH();
+      if (c <= ownH) return;
+      ownH = c;
+      post({ t: 'resize', h: c });
+      return;
+    }
+    // 🔴 量正文(body)的高度, 不是 documentElement 的。iframe 的高度是被宿主按上次内容撑出来的,
+    //    documentElement.scrollHeight = max(视口高度, 内容高度), 视口一高它就永远等于旧高度 ——
+    //    内容删掉以后回缩不了。body 的高度只由内容决定, 删了就会矮下去。
+    //    向上取整: 内容 300.4px 报 300 就差那零点几像素, 框里照样冒滚动条。
+    var h = contentH();
+    if (h === want) return;
+    want = h;
+    if (h > window.innerHeight) document.documentElement.style.overflowY = 'hidden';
+    post({ t: 'resize', h: h });
+  }
   function ready(){
-    post({ t: 'ready' });
-    // 内容变了自己长高, 省得每个包都要记着喊 resize
+    // 刚装上时框只有 60px, 第一次报高之前同样先压住, 宿主回 sized 后按实情放开
+    document.documentElement.style.overflowY = 'hidden';
+    post({ t: 'ready', push: !!pushCb });   // 包脚本已经跑完: 它注册了 onPush, 宿主再打开时就推新参数、不重建
+    // 内容变了自己长高, 省得每个包都要记着喊 resize; 同一帧里的多次变化只报一次
     try {
-      new ResizeObserver(function(){
-        // 🔴 量正文(body)的高度, 不是 documentElement 的。iframe 的高度是被宿主按上次内容撑出来的,
-        //    documentElement.scrollHeight = max(视口高度, 内容高度), 视口一高它就永远等于旧高度 ——
-        //    内容删掉以后回缩不了。body 的高度只由内容决定, 删了就会矮下去。
-        post({ t: 'resize', h: document.body.scrollHeight });
-      }).observe(document.body);
+      new ResizeObserver(function(){ if (!raf) raf = requestAnimationFrame(measure); }).observe(document.body);
     } catch (_) {}
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
@@ -188,7 +220,9 @@
      不用隔着真 iframe 猜。
      顺序是硬要求: CSP 在最前(晚一步就有一段内容不受它管), 桥在包的脚本之前
      (否则包一开跑就找不到 butlerUI)。 */
-  function buildDoc(pkg) {
+  // Copy the host's UI font (--font-ui) into the sandbox. Strip characters that could break out of the CSS value: this string gets spliced verbatim into <style>.
+  const safeFont = (f) => String(f || '').replace(/[<>{};\\]/g, '').trim() || 'system-ui,sans-serif';
+  function buildDoc(pkg, font) {
     const p = pkg || {};
     // 包写坏了自己的界面是它自己的事(在沙箱里看得见), 但不能让它拆掉 CSP ——
     // meta 在最前面, 而 CSP 只能叠加收紧不能放宽, 所以包里再写一个 meta 也没用。
@@ -201,10 +235,13 @@
       // 这套值与 renderer/style.css 的 :root 同源, 包直接 var(--text)/var(--brand) 就跟主题一致,
       // 不必自己编颜色 —— 自己编正是"白底白字"那类事故的来源。
       '<style>'
-        + ':root{color-scheme:dark;' + THEME_DARK + '--radius:12px;--radius-sm:8px}'
+        + ':root{color-scheme:dark;' + THEME_DARK + '--radius:12px;--radius-sm:8px;--font-ui:' + safeFont(font) + '}'
         + '@media (prefers-color-scheme: light){:root{color-scheme:light;' + THEME_LIGHT + '}}'
-        + 'html,body{margin:0;padding:0;font:14px/1.6 system-ui,sans-serif;'
+        + 'html,body{margin:0;padding:0;font:14px/1.6 var(--font-ui);'
         + 'background:var(--panel-2);color:var(--text)}'
+        // flow-root: 首尾元素的上下 margin 算进 body 高度。不然 <h3> 的 margin 穿出 body,
+        // 量出来比实际矮 30px, 东西再少框里也挂着一条滚动条。
+        + 'body{display:flow-root}'
         + 'a{color:var(--brand-hi)}hr{border:0;border-top:1px solid var(--line)}'
         + 'input,select,textarea{background:var(--field);color:var(--text);border:1px solid var(--line);'
         + 'border-radius:var(--radius-sm);padding:6px 8px;font:inherit}'
@@ -247,7 +284,7 @@
   function route(msg) {
     if (!msg || typeof msg !== 'object') return null;
     switch (msg.t) {
-      case 'ready': return { act: 'ready' };
+      case 'ready': return { act: 'ready', push: msg.push === true };
       case 'beat': return { act: 'beat' };
       case 'resize': {
         const h = Number(msg.h);
@@ -308,6 +345,12 @@
       return null;
     }
 
+    // For sandboxes that are open: when the UI font is changed in system settings, forward it to each one immediately (no reload, package state is preserved)
+    const liveFrames = new Set();
+    if (typeof window !== 'undefined' && window.butler && window.butler.onFontChanged) {
+      window.butler.onFontChanged((f) => { for (const send of liveFrames) send({ t: 'font', css: safeFont(f && f.css) }); });
+    }
+
     /* node 那个位置换成一个跑着这个包的沙箱。返回把手(destroy 用)。 */
     function mount(node, pkg, openArgs) {
       const bad = checkUiPayload(pkg);
@@ -327,12 +370,26 @@
       frame.style.width = '100%';
       frame.style.border = '0';
       frame.style.height = '60px';
-      frame.srcdoc = buildDoc(pkg);
+      let hostFont = '';
+      try { hostFont = d.defaultView.getComputedStyle(d.documentElement).getPropertyValue('--font-ui'); } catch (_) {}   // the gate runs in node, there's no style
+      frame.srcdoc = buildDoc(pkg, hostFont);
       wrap.appendChild(frame);
       node.replaceWith(wrap);
 
-      let alive = true, ready = false, missed = 0;
+      let alive = true, ready = false, missed = 0, canPush = false;
       let readyTimer = null, beatTimer = null;
+      // 长高立刻长, 变矮等一会儿再缩: 包重画时常先清空再填(钱安安 aml_case_file 切标签 910→471→910),
+      // 照报就是框先塌一截再弹回来。等的这段里又报了更高的就不缩了。
+      const SHRINK_WAIT_MS = 200;
+      let shrinkTimer = null;
+      // 全屏卡片里框的高度就是外层 .board-body 的高度, 不跟报高走: 外层不再滚, 只留插件里面一层滚动(作者 12-24)。
+      // 跟报高走时, 用 100vh 排版的插件报的就是框自己的高度, 窗口变矮后框缩不回来, 外层多出一条滚动条。
+      const fitFull = (h) => {
+        const b = frame.closest('.board-card.wb-full .board-body');
+        const ch = b ? b.clientHeight : 0;
+        return ch || h;
+      };
+      const applyHeight = (h) => { h = fitFull(h); frame.style.height = `${h}px`; send({ t: 'sized', h }); };
 
       const send = (m) => {
         // targetOrigin 只能是 '*': 没有 same-origin 的 iframe 其 origin 是不透明的 "null",
@@ -345,7 +402,9 @@
         alive = false;
         clearTimeout(readyTimer);
         clearInterval(beatTimer);
+        clearTimeout(shrinkTimer);
         try { window.removeEventListener('message', onMessage); } catch (_) {}
+        liveFrames.delete(send);
         try { frame.remove(); } catch (_) {}
         if (reason) {
           const note = d.createElement('span');
@@ -363,7 +422,7 @@
         if (!r) return;
 
         if (r.act === 'ready') {
-          ready = true;
+          ready = true; canPush = r.push;
           clearTimeout(readyTimer);
           // init 是白名单: 语言 / 它自己存过的东西 / 它能调哪些命令。到此为止。
           send({
@@ -389,7 +448,12 @@
           return;
         }
         if (r.act === 'beat') { missed = 0; return; }
-        if (r.act === 'resize') { frame.style.height = `${r.h}px`; return; }
+        if (r.act === 'resize') {
+          clearTimeout(shrinkTimer);
+          if (r.h >= (parseFloat(frame.style.height) || 0)) applyHeight(r.h);
+          else shrinkTimer = setTimeout(() => applyHeight(r.h), SHRINK_WAIT_MS);
+          return;
+        }
         if (r.act === 'state') {
           const c = checkState(r.state);
           // 存不下就告诉它, 别假装存了 —— 下次 init 拿不到东西时它才知道原因。
@@ -410,11 +474,19 @@
       }
 
       window.addEventListener('message', onMessage);
+      liveFrames.add(send);
       readyTimer = setTimeout(() => {
         if (!ready) destroy(S().ui_no_start || '这个界面没能起来');
       }, READY_TIMEOUT_MS);
 
-      return { destroy, frame, wrap, isReady: () => ready };
+      // 已经开着时再打开(plugin_open 同一个包): 把新的打开参数推进去, 不重建 —— 重建 = iframe 重载, 包要从头读库
+      // 包没注册 onPush 就推不了, 返回 false 让调用方照旧重建
+      const push = (args) => { if (!alive || !ready || !canPush) return false; send({ t: 'push', data: cleanOpenArgs(args) }); return true; };
+      // 工作台挪了位置/改了大小(workbench.js place)后调: 全屏时框贴回外层高度
+      const refit = () => { const h = parseFloat(frame.style.height) || 0; if (h && fitFull(h) !== h) applyHeight(fitFull(h)); };
+      const handle = { destroy, push, refit, frame, wrap, isReady: () => ready };
+      wrap._ui = handle;
+      return handle;
     }
 
     return { mount };

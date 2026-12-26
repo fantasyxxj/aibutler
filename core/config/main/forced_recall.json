@@ -15,7 +15,7 @@
   "inject_heading": "[Memory · may or may not be relevant]\n",
 
   "_hint_note": "中档(recall_hint_floor ≤ 把握度 < tier_hi)只点名不给命题行, 条数与分数线在 memory-tuning.json 的 recall_hint_max / recall_hint_floor。为什么: 2026-10-11 调教测试, 教过的规则换个说法重启后命中 0.30~0.50 落在中档, 一个字都没送进去, 而人格又几乎不主动 memory_query —— 常驻的「先查」每轮都在它照样不查, 带具体条目名的提示才咬得住。{slugs} 是占位, 别删。",
-  "hint_line": "Possibly related, not shown — memory_section these before answering: {slugs}",
+  "hint_line": "Possibly related, not shown — read these with memory_query(open='…') before answering: {slugs}",
 
   "_miss_note": "原话一条都没对上(或只对上低于点名线的)时给的那一句。不是常驻套话: 它陈述的是【这一轮】的事实 —— 拿对方原话查过了, 没有。教过的规则按事情类别存, 店主每次换说法, 只有人格自己换成类别词查才撞得上。",
   "miss_line": "Their exact words matched nothing in memory. If they want something done, memory_query it in your own words first — the kind of task (changing a setting, moving a booking, a price) — taught rules are filed that way."

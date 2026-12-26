@@ -80,7 +80,7 @@ function setup({ factory = false, linked = false, cheatsheet = false } = {}) {
   const q = tools.find((t) => t.name === 'memory_query');
   const up = tools.find((t) => t.name === 'memory_upsert');
   const again = async () => {
-    await q.handler({ query: '外婆 不吃辣 聚餐' });
+    await q.handler({ reaction: 'neutral', query: '外婆 不吃辣 聚餐' });
     return (await up.handler({ id: 'user_grandma_no_spicy_again', type: 'user', keywords: '外婆 不吃辣 聚餐 餐厅 点菜',
       claim: '外婆不吃辣, 家里聚餐点菜要避开辣菜', links: 'user_grandma_no_spicy' })).content[0].text;
   };
@@ -107,6 +107,8 @@ function setup({ factory = false, linked = false, cheatsheet = false } = {}) {
   ok(card8.includes('人均不超过 150') && card8.indexOf('人均不超过 150') > card8.indexOf('家庭群发通知') && /\{\{btn:[^}]*user_dinner_budget/.test(card8), '卡片: 重说的在前, 同类的在后, 按钮带全');
   const ja8 = R.takeCard({ _cheatsheetRepeatOffer: o }, { cfg, name: '小灶', lang: 'ja' });
   ok(ja8.includes('この要望は前にも') && !ja8.includes('交代过不止一次'), '指定 lang=ja 出日文卡片(行业版按店主界面语言)');
+  ok(/\{\{btn:整理这组记忆：[^}]*user_dinner_budget/.test(card8) && /\{\{btn:この記憶をまとめて整理：/.test(ja8), '卡片另有「整理这组记忆」按钮, 带全 slug(12-22 作者要)');
+  for (const lg of ['en', 'zh-TW']) ok(/\{\{btn:(Tidy up this group of memories|整理這組記憶)[:：]/.test(R.takeCard({ _cheatsheetRepeatOffer: o }, { cfg, name: '小灶', lang: lg })), `${lg} 卡片也有整理按钮`);
   ok(!/\n{3,}/.test(card8) && !R.takeCard({ _cheatsheetRepeatOffer: { claims: ['a'], slugs: ['x'] } }, { cfg }).match(/\n{3,}|\{\{more\}\}/), '没有同类时不留空段');
 
   console.log('\n[9] 走工具: 带 corrected 的改写不算重说 · 本回合刚建的那条被撞上不算');
@@ -125,7 +127,7 @@ function setup({ factory = false, linked = false, cheatsheet = false } = {}) {
   ok(reps().length === 0, `同回合改完再单挂钩子存一次 → 也不算重说 (${reps().length})`);
   ag9._turnSeq = 3;
   const tq9 = tl9.find((t) => t.name === 'memory_query');
-  await tq9.handler({ query: '周报 字体' });
+  await tq9.handler({ reaction: 'neutral', query: '周报 字体' });
   const mk9 = { id: 'feedback_report_font_size', type: 'feedback', keywords: '周报 字号 格式', claim: '周报标题用 16 号黑体', links: 'feedback_report_font' };
   await up9.handler(mk9);
   await up9.handler(mk9);   // 连着老要求新建先被 correct-check 问一次「是不是被纠正」(12-01 9b9e5434), 答「是另一条」= 原样再存

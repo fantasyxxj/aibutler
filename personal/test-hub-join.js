@@ -190,6 +190,23 @@ let BASE = '';
     assert.ok(after.base_url && after.agent, '壳不该一起删 —— 重新 claim 时还要原地更新它');
   });
 
+  await ok('同名 agent 挂在两台 bus 上时, 只清报错那台的 token', () => {
+    const reg = registry.loadRegistry();
+    const p = reg.personas.find((x) => x.id === 'feifei');
+    const b0 = p.plugins.buses[0];
+    b0.token = 'tok_prod';
+    p.plugins.buses.push({ ...b0, id: 'bothub_test', base_url: 'https://test.example/api/v1/agent-bus', token: 'tok_test' });
+    registry.saveRegistry(reg);
+    const r = hubJoin.revokeLocalToken(b0.agent, 'https://test.example/api/v1/agent-bus');
+    assert.strictEqual(r.cleared, 1);
+    const buses = registry.get('feifei').plugins.buses;
+    assert.strictEqual(buses[0].token, 'tok_prod', '另一台的 token 被误清了');
+    assert.strictEqual(buses[1].token, '', '报错那台没清掉');
+    const reg2 = registry.loadRegistry();
+    reg2.personas.find((x) => x.id === 'feifei').plugins.buses.splice(1);
+    registry.saveRegistry(reg2);
+  });
+
   await ok('清 token 只动 agent 名对得上的那条', () => {
     const r = hubJoin.revokeLocalToken('someone-else-entirely');
     assert.strictEqual(r.cleared, 0);

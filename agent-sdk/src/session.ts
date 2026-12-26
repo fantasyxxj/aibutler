@@ -5,12 +5,12 @@ import { Channel, Inbox } from './channel.js';
 import { resolveModel, type Family } from './providers/resolve.js';
 import { failureTap, type FailureTap } from './providers/failure-tap.js';
 import { modelInfo } from './providers/models.js';
-import { thinkingOptions, type ThinkingOpt } from './providers/thinking.js';
+import { builtinEfforts, lockedReasoning, thinkingOptions, type ThinkingOpt } from './providers/thinking.js';
 import { buildSystemPrompt } from './preset.js';
 import { connectServers, type McpConnection, type McpTransportFactory } from './mcp/connect.js';
 import { ToolRegistry, type BuiltinTool } from './tools/registry.js';
 import { collectPreToolUse } from './hooks.js';
-import { uuid } from './loop.js';
+import { uuid, dropReasoning } from './loop.js';
 import { Agent, TaskStop, SendMessage, SUBAGENT_SYSTEM, STRUCTURED_OUTPUT, NO_NESTING } from './tools/agent.js';
 import { parseEngines, type EngineConf } from './tools/search-engines.js';
 import { Background } from './background.js';
@@ -19,8 +19,8 @@ import { Background } from './background.js';
 export class Session {
   readonly sessionId = uuid();
   out = new Channel<any>();   // 子代理每跑一轮换一个新的(留着续聊的子代理会跑好几轮)
-  readonly opts: any;
-  readonly env: Record<string, string | undefined>;
+  opts: any;
+  env: Record<string, string | undefined>;
   readonly cwd?: string;
   readonly replay: boolean;
   readonly partial: boolean;
@@ -45,6 +45,7 @@ export class Session {
   history: any[] = [];
   lastInput = 0;
   toolKey = '';               // 上一步发出去的工具清单(名字串), 变了就要丢旧思考块
+  reasoningAt = 0;            // 官网表 efforts 的下标；报错点名 reasoning 字段才升一档
   setupError: unknown = null;
   builtins: BuiltinTool[] = [];
   isChild = false;
@@ -152,20 +153,64 @@ export class Session {
     return c;
   }
 
+  // 先完整解析, 再一次性替换。协议不同不能复用历史, 由宿主重建。
+  switchModel(opts: any): void {
+    const tap = failureTap(this.opts.fetch || fetch, opts.onRequestFailure);
+    const r = resolveModel(opts.model, opts.env, tap.fetch, this.sessionId, { log: this.log });
+    if (r.family !== this.family) throw new Error('provider changed');
+    const info = modelInfo(r.id);
+    const system = buildSystemPrompt(opts.systemPrompt, this.cwd);
+    const search = this.serverSearch && r.serverSearch ? r.serverSearch() : null;
+    const history = this.family === 'anthropic' ? dropReasoning(this.history) : this.history;
+    this.opts = { ...this.opts, ...opts, thinking: null };
+    this.env = opts.env; this.tap = tap; this.system = system;
+    this.model = r.model; this.modelId = r.id; this.baseOptions = r.baseOptions;
+    this.serverSearch = search; this.providerOptions = undefined;
+    this.contextWindow = info.contextWindow; this.windowKnown = info.known;
+    this.maxOutput = Number(this.opts.maxOutputTokens) > 0 ? Number(this.opts.maxOutputTokens) : info.maxOutput;
+    this.history = history; this.setupError = null;
+  }
+
   // 运行中换思考开关: 下一步请求就按新的发。mode 不是 on/off(= 跟随服务端默认)就清掉
   setThinking(t: ThinkingOpt | null | undefined): void {
     this.providerOptions = thinkingOptions(this.family, t);
     this.log(`[agent-sdk] ${this.modelId}: thinking = ${t && t.mode ? `${t.mode}${t.style ? ` (${t.style})` : ''}` : 'default'}${t && t.mode && !this.providerOptions ? ' — no parameter for this protocol, left at server default' : ''}`);
   }
 
-  // 这一步实际发的 providerOptions: 协议必带的打底, 思考开关那份压在上面(同一家的键合并, 不整块覆盖)
+  // 这一步实际发的 providerOptions: 协议必带的打底, 思考开关那份压在上面(同一家的键合并, 不整块覆盖)。
+  // Grok / GPT 的最低档锁在最后，盖过开关。
   stepOptions(): any {
     const a = this.baseOptions, b = this.providerOptions;
-    if (!a) return b;
-    if (!b) return a;
-    const out: any = { ...a };
-    for (const k of Object.keys(b)) out[k] = { ...(a[k] || {}), ...b[k] };
-    return out;
+    let out: any;
+    if (!a) out = b;
+    else if (!b) out = a;
+    else {
+      out = { ...a };
+      for (const k of Object.keys(b)) out[k] = { ...(a[k] || {}), ...b[k] };
+    }
+    const lock = lockedReasoning(this.modelId, this.family, this.reasoningEfforts(), this.reasoningAt);
+    if (!lock) return out;
+    const base = out && typeof out === 'object' ? { ...out } : {};
+    for (const k of Object.keys(lock)) base[k] = { ...(base[k] || {}), ...(lock as any)[k] };
+    return base;
+  }
+
+  // 宿主每步现查官网表。表有 efforts 就用表，没有用内置兜底。
+  reasoningEfforts(): string[] | undefined {
+    const src = this.opts.reasoningEfforts;
+    let from: unknown;
+    try { from = typeof src === 'function' ? src(this.modelId) : src; } catch (_) { from = null; }
+    if (Array.isArray(from) && from.length && from.every((x) => typeof x === 'string' && x)) return from as string[];
+    return builtinEfforts(this.modelId);
+  }
+
+  // 当前请求因推理档被拒时升一档。已经是表里最高档就不再升。
+  bumpReasoning(): boolean {
+    const list = this.reasoningEfforts();
+    if (!list || this.reasoningAt + 1 >= list.length) return false;
+    this.reasoningAt++;
+    this.log(`[agent-sdk] ${this.modelId}: reasoning effort → ${list[this.reasoningAt]}`);
+    return true;
   }
 
   rememberAgent(rec: AgentRec): void {

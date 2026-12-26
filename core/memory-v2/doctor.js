@@ -4,6 +4,7 @@ const { todayLocal, nowLocalISO, PINNED_QUOTA, PINNED_MAX_CHARS } = require('../
 const arb = require('../memory-arbitration');
 const { bodyHardTokens, bodySize, estTokens } = require('./consts');
 const { tune } = require('./tuning');
+const { cycles } = require('../store-v2/supersede-chain');
 
 // 同一个日期式子写两遍是有意的: 带 /g 的 .test() 会记住 lastIndex, 拿同一个对象既 match 又 test
 // 会隔次漏判。式子只认 ISO 全日期 —— 宁可漏("8-11 那轮")也不误伤版本号、端口、金额。
@@ -62,13 +63,21 @@ class DoctorMixin {
     return { a: ia, b: ib, verdict };
   }
 
-  // 撤销推翻: 删边 + 状态复原。v1 的 undoArbitrate 要去 .md 里把 frontmatter 改回来。
+  // 撤销推翻: 删边 + 状态复原 + 转走的边按账还回来(新记忆因此加出来的删掉, 它原来就有的不动)。
+  // 还被别的记忆取代着(拆分只撤一片)时状态不变, 边按剩下的接替者重摆。v1 的 undoArbitrate 要去 .md 里把 frontmatter 改回来。
   unsupersede({ winner, loser }) {
     const w = this.resolve(winner), l = this.resolve(loser);
     if (!w || !l) throw new Error('端点不存在');
-    this.store.removeEdge(w, l, 'supersedes');
-    if (!this.store.supersededBy(l).length) this.store.upsertNode({ id: l, status: 'active' }, { op: 'arbitrate' });
-    return { winner: w, loser: l, restored: true };
+    let t;
+    this.store.transaction(() => {
+      this.store.removeEdge(w, l, 'supersedes');
+      const still = this.store.supersededBy(l).length > 0;
+      if (!still) this.store.upsertNode({ id: l, status: 'active' }, { op: 'arbitrate', noReconcile: true });
+      t = this.store.reconcileEdges(l, { actor: this.actor || '' });
+      this.store.addHistory({ node_id: l, op: 'arbitrate', field: 'edges', before: `undo #${w}`,
+        after: `restored ${t.restored} · removed from successors ${t.unmoved}`, actor: this.actor || '' });
+    });
+    return { winner: w, loser: l, restored: true, edges_restored: t.restored, still_superseded: this.store.node(l).status === 'superseded' };
   }
 
   // zombies 不吃 links, 所以安全地喂 slug 当 id —— 老算法要靠 project_ 前缀判类型。
@@ -132,12 +141,28 @@ class DoctorMixin {
           + ' 🔴 These items do **not** appear with markers in search results (tagging 974 items is the same as tagging none) — this checkup is the only entry point.'
           + ' Cold nodes left untouched do not affect search.' });
     }
+    // 1.3 取代链: 成环(A 取代 B、B 又取代 A)时谁都不算数, 检索换不出接替者, 转边也不动它们, 只能人来撤一判。
+    // 作废了却还挂着别的边 = 转边没做完(多半就是这些环, 或接替者被停用了)。
+    const loops = cycles(idx.edges.filter((e) => e.rel === 'supersedes'));
+    if (loops.length) {
+      problems.push({ kind: 'supersede cycle', count: loops.length, sample: loops.slice(0, 5).map((id) => (idx.nodes[id] || {}).slug || id),
+        hint: 'These memories supersede each other in a loop, so none of them counts as current and their links stay where they are.'
+          + ' Decide which one holds, then undo the rulings that point the other way: memory_admin(op=\'arbitrate\', winner=…, loser=…, undo=true).' });
+    }
+    const supIds = new Set(nodes.filter((n) => n.status === 'superseded').map((n) => n.id));
+    const linked = new Set();
+    for (const e of idx.edges) if (e.rel !== 'supersedes') { if (supIds.has(e.src)) linked.add(e.src); if (supIds.has(e.dst)) linked.add(e.dst); }
+    if (linked.size) {
+      problems.push({ kind: 'superseded memory still linked', count: linked.size, sample: [...linked].slice(0, 5).map((id) => (idx.nodes[id] || {}).slug || id),
+        hint: 'A superseded memory should keep only its supersedes links — the rest belong to what replaced it. Usually its successor chain is broken (a loop, or the successor was disabled).'
+          + ' Check with memory_admin(op=\'superseded\', q=\'<slug>\'); fix the chain and its links move on their own.' });
+    }
     const noType = nodes.filter((n) => !n.type || !String(n.type).trim());
     if (noType.length) problems.push({ kind: 'missing type', count: noType.length, sample: noType.slice(0, 5).map((n) => n.slug) });
     const isolated = nodes.filter((n) => !idx.edges.some((e) => e.src === n.id || e.dst === n.id));
     const dueSoon = nodes.filter((n) => n.review_due && n.review_due <= todayLocal() && (n.status || 'active') === 'active');
     const pinnedOver = Math.max(0, idx.pinned.size - PINNED_QUOTA);
-    if (pinnedOver) problems.push({ kind: 'pinned set over quota', count: pinnedOver });
+    if (pinnedOver) problems.push({ kind: 'rules over quota', count: pinnedOver });
     // 体积体检: 写入闸只管新写的, 存量得靠这里发现。报的是【拆分候选】不是错误 ——
     // 大不等于错, 只等于"点大了边的语义稀薄, 检索也只能整条给你"。
     const fat = [];
@@ -161,7 +186,7 @@ class DoctorMixin {
     if (fat.length) {
       problems.push({ kind: 'body over gate (legacy backlog)', count: fat.length,
         sample: fat.slice(0, 5).map((f) => `${f.slug}(${f.tokens} tokens)`),
-        hint: `Limit is ${bodyHardTokens()} tokens. Trim each node you touch — first delete the "how it was proven true" part (reasoning chain / comparisons / trade-offs); that is the main source of body bloat. Still over after that? Split into atomic nodes + [[edges]].` });
+        hint: `Limit is ${bodyHardTokens()} tokens. Trim each node you touch — first delete the "how it was proven true" part (reasoning chain / comparisons / trade-offs); that is the main source of body bloat. Still over after that? Split into atomic nodes linked with the links parameter of memory_upsert.` });
     }
     // 编年史体检: 体积只答"大不大", 答不了"哪些字是废的"。日期密度是【正文在记流水账】的
     // 机械信号 —— 实测圈出 365 条, 与"正文 ≥3k"的 188 条重合 81%: 长正文和正文写成编年史
@@ -178,7 +203,7 @@ class DoctorMixin {
         hint: `Body contains ${CHRONICLE_MIN_DATES}+ dates = recording a running log. Body should only contain how to use this claim:`
           + ' how to apply it / when it does not apply / which exact command to run for reproduction — the reasoning chain for how it was proven true does not belong here either.'
           + ' Delete narrative process, change history, superseded arguments, "tried A then B" — every body change is fully stored in history,'
-          + ' memory_revisions can retrieve it, no need to fear deletion. How to fix: read with memory_section to get base_hash,'
+          + ' memory_admin(op="revisions") can retrieve it, no need to fear deletion. How to fix: read with memory_query(open=…) to get base_hash,'
           + ' rewrite, then memory_upsert with it. Cold nodes left untouched do not affect search.' });
     }
     // claim 超注入预算: 写入闸(write.js 的 checkClaimLimit)只管新写的, 存量得靠这里发现 ——
@@ -238,7 +263,7 @@ class DoctorMixin {
     }
     if (recall.total >= 20 && recall.unused / recall.total > 0.6) {
       problems.push({ kind: 'recalled but never credited', count: recall.unused,
-        hint: `${recall.unused}/${recall.total} searches returned results that were never touched. This is a bookkeeping signal, NOT a retrieval fault — \`used\` is only set when you call memory_touch (or rewrite a node you just found). If those answers were actually useful, touch them: that score is how this library learns what matters. Do not rewrite claims over this number alone.` });
+        hint: `${recall.unused}/${recall.total} searches returned results that were never touched. This is a bookkeeping signal, NOT a retrieval fault — \`used\` is only set when you pass it as used=… on memory_query (or rewrite a node you just found). If those answers were actually useful, touch them: that score is how this library learns what matters. Do not rewrite claims over this number alone.` });
     }
     // 1.2.0 错题账(core/rule-ledger.js): 近 30 天被纠正 2 次以上的规矩, 体检点名; 已挂钩子的标出来
     try {

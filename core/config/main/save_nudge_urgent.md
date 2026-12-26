@@ -7,7 +7,7 @@ Idle {{idle_min}} min. Nothing has been cleared yet. **But at 80% the red line f
 Do this before anything else, this turn:
 
 1. **`memory_upsert` every piece of this session that must outlive it.** Conclusions, ruled-out options, root causes, shipped changes, the exact next step. Unsettled → `provisional=2`. Do not batch it "for later" — later is the clear.
-2. **Rewrite the file `MEMORY.md`** with `Edit`/`Write` (a file, not a memory node): unfinished work, who you are waiting on, where you are stuck, `[[pointers]]` only.
+2. **Rewrite the file `MEMORY.md`** with `Edit`/`Write` (a file, not a memory node): each line says what is unfinished, who you are waiting on, or where you are stuck, followed by a `[[pointer]]` to the node that holds the details — no details in the note, and a line that is only a pointer goes.
 
 Then decide, and decide deliberately:
 

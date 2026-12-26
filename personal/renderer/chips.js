@@ -3,7 +3,7 @@
 //   不读 renderer.js 的内部状态, sid 一律由调用方传入。发消息复用现成 window.emitUserMessage。
 // 行为: 点一下=直接把 prompt 全文当用户消息发出去(气泡显示全文, 顺带教用户怎么说话), 不是填进输入框。
 //   点一下只计数, 按钮**留在原地**(2026-08-17 作者统一口径, 取消了原先的"点过即焚")。
-//   退休只有两条路: 用户说清掉, 或 AI 发现长期没人点后【提醒用户】—— 程序不自动删。
+//   右键 = 钉住 / 取消钉住(作者 2026-12-16): 钉住的 AI 不换, 角上一个 📌; 没钉的挂满 14 天没点由 AI 直接换。
 //   池子空了就不显示任何东西 —— 跟没有 chip 的基线一致, 不做兜底。
 
 (() => {
@@ -23,12 +23,43 @@
       b.className = 'chip' + (c.kind === 'main' ? ' chip-main' : '');
       b.type = 'button';
       b.disabled = disabled;
-      b.title = c.prompt;   // 悬停看全文, 点之前知道会发出去什么
-      b.textContent = (c.icon ? c.icon + ' ' : '') + c.label;
+      b.title = c.pinned ? `${c.prompt}\n${tr('chip_pinned_hint')}` : c.prompt;   // 悬停看全文, 点之前知道会发出去什么
+      b.textContent = (c.icon ? c.icon + ' ' : '') + c.label + (c.pinned ? ' 📌' : '');   // 按钮 overflow:hidden, 角标会被裁, 图钉跟在字后面
+      if (c.pinned) b.classList.add('chip-pinned');
       b.addEventListener('click', () => onClick(c));
+      b.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); menu(e, c); });
       el.appendChild(b);
     }
   }
+
+  const tr = (k) => (typeof t === 'function' ? t(k) : k);   // renderer.js 顶层的 t(同 sop-card.js 的用法)
+  // 右键那一小块菜单: 钉住(或取消钉住) · 删除。点别处 / Esc 收起
+  let menuEl = null;
+  function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
+  function menu(e, c) {
+    closeMenu();
+    if (!curSid) return;
+    menuEl = document.createElement('div');
+    menuEl.className = 'chip-menu';
+    const item = (label, run) => {
+      const it = document.createElement('button');
+      it.type = 'button';
+      it.textContent = label;
+      it.addEventListener('click', async () => {
+        closeMenu();
+        const sid = curSid;
+        try { const r = await run(sid); if (sid === curSid) paint((r && r.chips) || []); }
+        catch (err) { console.error('[chips] 右键操作失败:', err); }
+      });
+      menuEl.appendChild(it);
+    };
+    item(tr(c.pinned ? 'chip_unpin' : 'chip_pin'), (sid) => window.butler.pinChip(sid, c.id, !c.pinned));
+    item(tr('chip_delete'), (sid) => window.butler.deleteChip(sid, c.id));
+    menuEl.style.left = `${e.clientX}px`; menuEl.style.top = `${e.clientY}px`;
+    document.body.appendChild(menuEl);
+  }
+  document.addEventListener('mousedown', (e) => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 
   async function onClick(c) {
     if (disabled || !curSid) return;

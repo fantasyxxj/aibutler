@@ -10,6 +10,7 @@
 const { app, ipcMain } = require('electron');
 const hubJoin = require('../core/hub-join');
 const registry = require('../core/registry');
+require('./bus-contacts-ipc');   // conversation authorization banner (1.3): conversation requests from the hub are approved / rejected by the owner
 
 ipcMain.handle('hub-state', async (_e, { personaId } = {}) => {
   const st = hubJoin.getState(personaId);

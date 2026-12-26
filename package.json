@@ -1,6 +1,6 @@
 {
   "name": "butler",
-  "version": "1.2.9",
+  "version": "1.3.9",
   "description": "全能管家",
   "main": "personal/main.js",
   "engines": {
@@ -72,6 +72,7 @@
       "!.opentabs.json",
       "!.session.json.migrated",
       "!.claude/**",
+      "!.work/**",
       "!personal/.claude/**",
       "!memory/**",
       "!workspace/**",

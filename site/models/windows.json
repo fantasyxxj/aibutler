@@ -1,140 +1,294 @@
 {
  "schema": 1,
- "updated": "2026-12-14",
- "note": "input = max input tokens; when a vendor states only the total window, input is derived as context - output by the app. Values are copied from each vendor's official model page (src).",
+ "updated": "2026-12-21",
+ "note": "input = max input tokens; when a vendor states only the total window, input is derived as context - output by the app. efforts = reasoning levels low to high; the app sends the first and steps up one when the error names that parameter. Values are copied from each vendor's official model page (src).",
+ "guard_trusted": [
+  "claude-opus-",
+  "claude-fable-"
+ ],
+ "guard_trusted_note": "model-name prefixes whose personas may keep the irreversible-action exemption; switching a persona to any other model turns the exemption off (core/baseline-guard.js).",
  "models": {
   "gpt-5.2": {
    "context": 400000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-5.2",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-5.2-codex": {
    "context": 400000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-5.2-codex",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-5.2-pro": {
    "context": 400000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-5.2-pro",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-5.3-codex": {
    "context": 400000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-5.3-codex",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-5.4": {
    "context": 1050000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-5.4",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-5.4-mini": {
    "context": 400000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-5.4-mini",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-5.4-nano": {
    "context": 400000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-5.4-nano",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-5.4-pro": {
    "context": 1050000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-5.4-pro",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-5.5": {
    "context": 1050000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-5.5",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-5.5-pro": {
    "context": 1050000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-5.5-pro",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-5.6-cyber": {
    "context": 400000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-5.6-cyber",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-5.6-luna": {
    "context": 1050000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-5.6-luna",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-5.6-sol": {
    "context": 1050000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-5.6-sol",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-5.6-terra": {
    "context": 1050000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-5.6-terra",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-6-astra": {
    "context": 1050000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-6-astra",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-6-luna": {
    "context": 1050000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-6-luna",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-6-sol": {
    "context": 1050000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-6-sol",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-6.1-sol": {
    "context": 1050000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-6.1-terra": {
    "context": 1050000,
    "output": 128000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-6.2-astra": {
    "context": 1050000,
@@ -142,7 +296,14 @@
    "input": 922000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-6.2-sol": {
    "context": 1050000,
@@ -150,7 +311,14 @@
    "input": 922000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-6.3-astra": {
    "context": 1050000,
@@ -158,7 +326,13 @@
    "input": 922000,
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
-   "checked": "2026-12-12"
+   "checked": "2026-12-12",
+   "efforts": [
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
   },
   "gpt-6.3-astra-healthcare": {
    "context": 1050000,
@@ -167,7 +341,55 @@
    "vendor": "openai",
    "src": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
    "note": "healthcare configuration of gpt-6.3-astra; OpenAI has no separate model page, figures follow the base model",
-   "checked": "2026-12-14"
+   "checked": "2026-12-14",
+   "efforts": [
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
+  },
+  "grok-4.3": {
+   "vendor": "xai",
+   "efforts": [
+    "none",
+    "low",
+    "medium"
+   ],
+   "src": "https://docs.x.ai/docs/models",
+   "checked": "2026-12-21"
+  },
+  "grok-4.5": {
+   "vendor": "xai",
+   "efforts": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "src": "https://docs.x.ai/docs/models",
+   "checked": "2026-12-21"
+  },
+  "grok-4.6": {
+   "vendor": "xai",
+   "efforts": [
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ],
+   "src": "https://docs.x.ai/docs/models",
+   "checked": "2026-12-21"
+  },
+  "grok-4.7": {
+   "vendor": "xai",
+   "efforts": [
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ],
+   "src": "https://docs.x.ai/docs/models",
+   "checked": "2026-12-21"
   }
  }
 }

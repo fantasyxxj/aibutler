@@ -1,0 +1,1 @@
+📝 Not saved yet — a new SOP needs the owner's approval. The app now shows them the draft `{{slug}}` as a card with a Save button; it goes into memory only when they press it, and you will be told either way. Tell them in one line that the draft is waiting for their look. Do not save it another way.

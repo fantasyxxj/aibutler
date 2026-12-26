@@ -1,0 +1,9 @@
+{
+  "_note": "首个 SOP 样本「发版七道闸」(1.3)。这是开发者自己的发版流程, 不进出厂知识包(方案稿 Q2: 出厂只放所有人格都要的); 门禁 personal/test-sop.js 和 dev 演示拿它当夹具。",
+  "slug": "sop_release_seven_gates",
+  "type": "sop",
+  "title": "发版七道闸",
+  "claim": "butler 发版按七道闸走: ①全量门禁只剩恒红基线 ②新能力补出厂记忆 ③bump package.json + 英文 commit ④起 dev 真机端到端 ⑤主人验收(人来做) ⑥打包 ⑦从成品 asar 逐件验包; ④⑤没过不许 npm run dist。",
+  "keywords": "发版 发布 打包 出版本 release 七道闸 门禁 验包 npm run dist ship a release package build",
+  "body": "## 步骤\n1. 全量门禁 | 完成: node tools/gate.js 跑完, 红的只剩恒红基线 | 没过: 回到第 1 步, 最多 3 次\n2. 新能力补出厂记忆 | 完成: 这版每项新能力都有对应的出厂记忆条目 | 如果: 这版没有新能力 → 到第 3 步\n3. bump package.json + 英文 commit | 完成: package.json 版本号已加, 提交说明是英文\n4. 起 dev 真机端到端 | 完成: 在 dev 实例上把这版改动真走一遍, 截图看过 | 没过: 回到第 1 步, 最多 3 次\n5. 主人验收 | 人来做\n6. 打包 | 完成: 六件成品都在 release/ 目录\n7. 从成品 asar 逐件验包 | 完成: 六件成品的 asar 都解开核对过这版改动\n\n打包本身不自作主张: 「打包了吗」是在问还有什么没做, 不是授权。"
+}

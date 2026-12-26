@@ -1,11 +1,10 @@
 // MCP 工具面的组装: buildMcp 主干 + 外部 MCP / bus MCP 入口解析。
 // 由 agent.js 拆出(内核抽包第 1 步)。通道那一族在 mcp-channels.js, 经 this._channelTools 取回。
 const path = require('path');
-const fs = require('fs');
-const os = require('os');
 const persona = require('../persona');
 const { paths } = require('../host');
 const registry = require('../registry');
+const mcpExt = require('../mcp-ext');
 const registerMemoryToolsV2 = require('../memory-tools-v2').registerMemoryToolsV2;
 const { cfg } = require('../host');
 const { registerPluginTools } = require('./plugin-tools');
@@ -76,7 +75,7 @@ class McpToolsMixin {
         let hint = '';
         if (this.sessionHits && this.sessionHits.size > 0) {
           const ids = [...this.sessionHits];
-          hint = `\n\n📋 This session's memory_query returned ${ids.length} hits:\n${ids.map((id) => `  - ${id}`).join('\n')}\n\nBefore compacting, reflect: call memory_touch([id1, id2, ...]) to batch-bump any node you genuinely relied on for a decision or answer. Do **not** touch nodes you merely scanned or opened without actually using (semantics tightened: opened ≠ used).`;
+          hint = `\n\n📋 This session's memory_query returned ${ids.length} hits:\n${ids.map((id) => `  - ${id}`).join('\n')}\n\nBefore compacting, reflect: call memory_query(used='id1 id2 …') to batch-bump any node you genuinely relied on for a decision or answer. Do **not** touch nodes you merely scanned or opened without actually using (semantics tightened: opened ≠ used).`;
         }
         // 交接便条只有"起来读"是代码保证的(唤醒正文硬装), "清空前写"一直靠自觉 —— 一半硬一半软。
         // 提醒放在调用那一刻而不是只写在工具描述里: 描述说的是"该做什么", 这里说的是"现在就做"。
@@ -88,6 +87,19 @@ class McpToolsMixin {
       }
       // 刻意**不**加 alwaysLoad: 压缩是低频动作, 触发时机是"上下文已经肥了", 那时多一跳搜索无所谓。
       // 常驻名额只留给"多一跳就会导致我少做"的那四件记忆工具(见 memory-tools-v2.js)。
+    );
+    const mcpLoad = tool(
+      'mcp_load',
+      D.mcp_load,
+      looseShape(z, {
+        name: z.string().optional().describe("which MCP: 'memory' or an extension from the list. Omit (or 'list') to list what is available and what is on"),
+        action: z.enum(['load', 'unload']).optional().describe("load (default) or unload"),
+      }),
+      async (input) => {   // 逻辑在 core/mcp-ext.js loadOp(可测); 这里只把登记挂到实例上, 回合末由宿主执行(main.js runTurnEndMcpLoad)
+        const r = mcpExt.loadOp(input, { dataDir: paths.dataDir(), enabled: this.extMcpNames || [], pending: this.mcpLoadRequested });
+        this.mcpLoadRequested = r.request;
+        return { content: [{ type: 'text', text: r.text }] };
+      }
     );
     const ctxUsage = tool(
       'context_usage',
@@ -147,7 +159,7 @@ class McpToolsMixin {
     const memTools = registerMemoryToolsV2({ tool, z, graph: G, descriptions: D,
       onHit: (id) => this.sessionHits.add(id), agent: this });
     const { pluginFind, pluginOpen, pluginCall } = registerPluginTools(this, { tool, z, D });
-    const tools = [compact, ctxUsage, chatLog, pluginFind, pluginOpen, ...(pluginCall ? [pluginCall] : []), ...memTools, sendTg, busExec, busAdmin, sendMessage];
+    const tools = [compact, mcpLoad, ctxUsage, chatLog, pluginFind, pluginOpen, ...(pluginCall ? [pluginCall] : []), ...memTools, sendTg, busExec, busAdmin, sendMessage];
     // —— ask_persona 已删(2026-09-08)。它与 talk_peer 语义等价, 当年留双工具是为了兼容既有习惯;
     //    6149 份 transcript 实测 ask_persona 24 次 / talk_peer 260 次, 习惯早已归一。
     //    投递路径 personaOps.ask 仍留着(wakeloop 等处在用), 只是不再作为工具暴露。
@@ -189,6 +201,24 @@ class McpToolsMixin {
       }
     );
     tools.push(voiceSw);
+    // —— cautious_mode (作者 12-22): 用户说要谨慎, 人格自己打开。降档只能用户做(顶栏「授权」按钮或人格设置),
+    // 人格能自己关掉的话, 拦的就是它自己, 等于没拦。拦什么、怎么批见 core/cautious-gate.js。
+    // 工具说明里没有它的版本(行业版)不注册: 开关和标签只做在个人版。
+    if (D.cautious_mode) tools.push(tool(
+      'cautious_mode',
+      D.cautious_mode,
+      { on: z.boolean().describe('true = turn cautious mode on. false is refused: only the person can turn it off') },
+      async ({ on }) => {
+        const gate = require('../cautious-gate');
+        if (!on) return { content: [{ type: 'text', text: this.cautious
+          ? '⚠️ Not turned off: only the person can lower it — the 授权 permission button in the top bar, or persona settings. Tell them that.'
+          : 'Cautious mode is already off.' }] };
+        const was = !!this.cautious; gate.setLevel(this, 'cautious');
+        return { content: [{ type: 'text', text: `✅ Cautious mode ${was ? 'was already on' : 'is on'}. From now on every command that changes something (writing, deleting, network, databases, system settings), `
+          + 'runs a script or is not a known read-only command, and every file edit outside your own folders, stops until the person clicks OK on an approval card the program shows them. When a call is stopped: '
+          + 'say in one line why it is needed, then wait; after they allow it, make exactly the same call again. Talking and sending messages are not affected. Tell the person in one line, and that they can lower it from the 谨慎 mark on the tab or in persona settings.' }] };
+      }
+    ));
     // —— run_script: 不常用的活儿一律走脚本, 一个口全包。清单与执行在 core/agent/scripts.js ——
     // 🔴 每多注册一个工具, 它的 schema 每一轮都在付钱, 而这类活儿几天才用一次 —— 为不常用功能
     // 占常驻上下文是最亏的。加新功能 = 往 core/scripts/ 丢一个 .js, 这里一个字都不用改。
@@ -208,8 +238,7 @@ class McpToolsMixin {
       'keepaliveMaxTimes',        // v6 保活次数熔断 (默认 10 = 盈亏平衡; 值班紧点可下调, 长空闲可上调)
       'keepaliveMinTok',          // v7 兜底 · ctx <此值不保活 (仅在 wakeCtxBase 尚未写入时用, 默认 20k)
       'keepaliveRatio',           // v7 动态门倍率 · 门 = wakeCtxBase × ratio (默认 1.2 · 净涨 20% 才保)
-      'compactHardcapSoftTok',    // 硬顶软化下限 (默认 150k · 到此紧一档"停手1min就压")
-      'compactHardcapIdleMin',    // 硬顶软化 idle 门 (默认 1min)
+      'compactHardcapIdleMin',    // 提醒档的 idle 门 (默认 1min)。档位表本身走 update-persona 的 compactTiers
       'skills',                   // 技能白名单(字符串数组; [] = 一条不留)。⚠️ 与上面几个不同: 建流那刻定死, 要重新建流才生效
     ]);
     // 技能分档取自 registry —— 界面建人格那条路(create-persona-ui)也读同一份, 定义两处必然漂开。
@@ -333,11 +362,12 @@ class McpToolsMixin {
       async (input) => ({ content: [{ type: 'text', text: String(reminderOp(this.memoryDir, input.op, gather(input, ['op']), new Date(), this.homeDir)) }] })
     );
     tools.push(reminderTool);
+    tools.push(require('../sop/tool').mcpTool(this, { tool, z, D }));   // SOP step-by-step execution: steps · loops · jumps · blocking (core/sop/)
     tools.push(require('../sys-tool').mcpTool(tool, z, D.sys));   // 系统工具: 模型易错的事交给程序, 按 op 分
     // —— get_chip_usage: 哪些按钮真在被用, 哪些是死按钮。判断依据是事实不是猜测 ——
     // 🔴 2026-08-17 作者统一个人版/行业版口径: 出厂模板各不同, **更新机制只有一套**。
     //    「从来没用过的, 一段时间之后提醒用户去掉; 用的多的功能可以总结加上去」
-    // 提醒 ≠ 自动删: 按钮是用户屏幕上看得见的东西, 动它之前必须他点头。
+    // 2026-12-16 作者改口: 钉住的不碰; 没钉的挂满 14 天没点由 AI 直接换, 换完说一句(不再挂换/留提议便签)。
     const chipUsage = tool(
       'get_chip_usage',
       D.get_chip_usage,
@@ -354,12 +384,12 @@ class McpToolsMixin {
           const tag = r.lifetime === 'once' ? ` [note${r.group ? '·' + r.group : ''}]`
             : r.lifetime === 'until_done' ? ' [temp]' : '';
           const kind = r.kind && r.kind !== 'prompt' ? ` (${r.kind}, no prompt)` : '';
-          return `${r.id} · ${r.icon || '💡'} ${r.label}${tag} · ${r.source}${kind}`
+          return `${r.id} · ${r.icon || '💡'} ${r.label}${tag}${r.pinned ? ' [pinned]' : ''} · ${r.source}${kind}`
             + ` — pressed ${r.count} times · shown for ${r.days} days`
             + (r.prompt ? `\n    prompt: ${r.prompt}` : '');
         }).join('\n');
         const tip = stale.length
-          ? `\n\n💡 These have been shown for a long time but never pressed — ask the user if they want to replace them (do not delete on your own):\n`
+          ? `\n\n💡 Unpinned and never pressed for a long time — replace them yourself with something that fits the user (merge + remove), then tell them in one sentence what you swapped; pinned ones are never listed here:\n`
             + stale.map((r) => `   ${r.id} · ${r.label}(${r.days} days)`).join('\n')
           : '';
         return { content: [{ type: 'text', text: body + tip }] };
@@ -367,8 +397,8 @@ class McpToolsMixin {
     );
     tools.push(chipUsage);
     // —— update_prompt_chips: 让人格自己换输入框上方的快捷按钮(每人格独立) ——
-    // 出厂那批是【安装时下发的模板】, 一律永久档 —— 点过不消失。自定义那批档位自己挑(registry.CHIP_LIFETIMES):
-    // 便签(lifetime:once + group)点完整组自动撤走, 这是 2026-08-21 作者提的"chip 当便签用"。
+    // 出厂那批是【安装时下发的模板】, 一律永久档 —— 点过不消失。自定义那批档位自己挑(registry.CHIP_LIFETIMES)。
+    // 便签档(once + group, 点一个整组撤)2026-12-16 作者拿掉: 提醒走 reminder, 等拍板的问题在回复里放按钮。
     // 默认仍是整套替换(清空要靠它); mode:'merge' + remove 提供按 id 的增量 —— 原先只有整套替换,
     // 而 get_chip_usage 又只回 id+label, 于是"加一颗"等于凭印象把其余几颗重编一遍, 必然改坏。
     // 什么时候该换属判断力, 不在这里复述; 手法在工具描述 D.update_prompt_chips 里。
@@ -380,24 +410,30 @@ class McpToolsMixin {
           icon: z.string().optional().describe('single emoji, default 💡'),
           label: z.string().describe('text on the button, ≤10 chars preferred. The user may not press it for hours — include which project it refers to'),
           prompt: z.string().describe('the complete sentence sent on behalf of the user when pressed (first-person, from the user\'s perspective). Must be self-contained: you may have been restarted by then, so reading this one sentence must be enough to know which project and what is being asked'),
-          lifetime: z.enum(['permanent', 'once', 'until_done']).optional()
-            .describe('default permanent (persists after press). once=note chip, auto-dismissed after press, whole group dismissed together. until_done=temporary but not auto-dismissed, you remove it yourself'),
-          group: z.string().optional()
-            .describe('mutually exclusive options for the same question share a group; used with lifetime:once — when the user presses one, the whole group disappears'),
+          lifetime: z.enum(['permanent', 'until_done']).optional()
+            .describe('default permanent (persists after press). until_done=temporary, you remove it yourself when the matter is done'),
+          pinned: z.boolean().optional()
+            .describe('true when the user asked for this button himself — pinned buttons are never auto-replaced'),
         })).optional().describe('the chips to write. In replace mode (default) this is the FULL set — anything omitted disappears; empty array = clear every chip on screen including factory ones. In merge mode it is only the ones you are adding or changing'),
         mode: z.enum(['replace', 'merge']).optional()
           .describe("default replace (full set, and empty array clears everything). Use merge to add or edit a few by id without resending the rest — read get_chip_usage first only if you need the current text; merge leaves untouched ids exactly as they are"),
         remove: z.array(z.string()).optional()
           .describe('ids to take off screen, factory-shipped or custom; works with merge (can be used alone, with no chips)'),
         keep: z.array(z.string()).optional()
-          .describe('ids the user chose to keep after you asked about retiring them: restarts their 14-day clock') },
-      async ({ chips, mode, remove, keep }) => {
+          .describe('ids to keep on screen: restarts their 14-day clock'),
+        pin: z.array(z.string()).optional()
+          .describe('ids the user wants pinned ("pin X", "keep X for good") — same as right-clicking it; pinned buttons are never auto-replaced'),
+        unpin: z.array(z.string()).optional()
+          .describe('ids the user no longer wants pinned') },
+      async ({ chips, mode, remove, keep, pin, unpin }) => {
         if (!this.personaOps || !this.personaOps.setChips) return { content: [{ type: 'text', text: '⚠️ Chip capability not ready (this persona has no UI attached)' }] };
-        const merging = mode === 'merge';
+        // 只摘 / 留 / 钉、没给按钮列表 = 增量。不这么认的话「只传 pin」会落进下面「传空 = 全清」(12-16 dev 实测把整排清空了)
+        const opsOnly = chips === undefined && [remove, keep, pin, unpin].some((x) => Array.isArray(x) && x.length);
+        const merging = mode === 'merge' || opsOnly;
         // 传空 = 用户要"没有按钮", 出厂那批也得退休 —— 否则他看着屏幕原样, 以为你没照做。
         // 🔴 增量模式除外: merge 传空是"这次没有要改的", 不是"清空屏幕"。
         const clearAll = !merging && (!Array.isArray(chips) || chips.length === 0);
-        const r = this.personaOps.setChips(chips || [], { retireFactory: clearAll, mode, remove, keep });
+        const r = this.personaOps.setChips(chips || [], { retireFactory: clearAll, mode: merging ? 'merge' : mode, remove, keep, pin, unpin });
         if (!r || !r.ok) return { content: [{ type: 'text', text: `⚠️ Update failed: ${(r && r.error) || 'unknown'}` }] };
         if (clearAll) return { content: [{ type: 'text', text: '✅ All chips cleared (custom + factory-shipped both retired, will not reappear). UI refreshed in place.' }] };
         // 把每个按钮真正落库的档位回显出来 —— 档位拼错会被退回 permanent(见 registry.setCustomChips),
@@ -408,7 +444,9 @@ class McpToolsMixin {
           return `${c.icon} ${c.label}${tag}`;
         }).join(' · ');
         const dropped = (Array.isArray(remove) && remove.length ? `\nRemoved: ${remove.join(', ')}` : '')
-          + (Array.isArray(keep) && keep.length ? `\nKept, clock restarted: ${keep.join(', ')}` : '');
+          + (Array.isArray(keep) && keep.length ? `\nKept, clock restarted: ${keep.join(', ')}` : '')
+          + (Array.isArray(pin) && pin.length ? `\nPinned: ${pin.join(', ')}` : '')
+          + (Array.isArray(unpin) && unpin.length ? `\nUnpinned: ${unpin.join(', ')}` : '');
         const how = merging ? 'merged — ids you did not mention are untouched' : 'replaced as a whole set';
         return { content: [{ type: 'text', text: `✅ Custom chips ${how}, now ${r.chips.length}: ${names}${dropped}\n(UI refreshed in place; factory-shipped chips remain — they are permanent, pressing them does not dismiss them, explicit clear is required to remove them)` }] };
       }
@@ -439,20 +477,16 @@ class McpToolsMixin {
     return guardEmptyArgs(createSdkMcpServer({ name: 'butler', version: '0.0.1', tools: kept }), kept);
   }
 
-  // 解析该人格启用的外部 MCP server → SDK mcpServers 配置(从 ~/.claude.json 读 command/args/env)。
+  // 该人格启用的外部 MCP → SDK mcpServers。定义读 butler 自己的扩展目录(core/mcp-ext.js), 不再读 ~/.claude.json(作者 12-22)。
   // 保持 strictMcpConfig:true, 只把这里明确列出的 server 放进去(其余全局 MCP 照样屏蔽)。
   resolveExtMcp() {
-    const out = {};
-    if (!this.extMcpNames || !this.extMcpNames.length) return out;
+    if (!this.extMcpNames || !this.extMcpNames.length) return {};
     try {
-      const all = (JSON.parse(fs.readFileSync(path.join(os.homedir(), '.claude.json'), 'utf8')).mcpServers) || {};
-      for (const name of this.extMcpNames) {
-        const s = all[name];
-        // env 同 _buildBusMcpEntry: MCP stdio 只继承 PATH/HOME/USER 等白名单, 代理键会被剥掉 → 显式补
-        if (s && s.command) out[name] = { command: s.command, args: s.args || [], env: { ...require('../host').proxy.envForChild(), ...(s.env || {}) } };
-      }
-    } catch (e) { this._emit('onActivity', `⚠️ 读外部 MCP 配置失败: ${e.message}`); }
-    return out;
+      // env 垫代理键: MCP stdio 只继承 PATH/HOME/USER 等白名单, 代理键会被剥掉 → 显式补
+      const { servers, missing } = mcpExt.resolve(paths.dataDir(), this.extMcpNames, require('../host').proxy.envForChild(this.useProxy));
+      if (missing.length) this._emit('onActivity', `⚠️ 扩展 MCP 目录里没有: ${missing.join(', ')}`);
+      return servers;
+    } catch (e) { this._emit('onActivity', `⚠️ 读扩展 MCP 目录失败: ${e.message}`); return {}; }
   }
 
   // 🔴 _buildBusMcpEntry 已删除(2026-08-24 bus 统一)。

@@ -202,7 +202,10 @@ class WriteMixin {
 
     // 边不再从正文正则抠。只整体替换【人写的 relates 边】, 引擎自动长出来的不受影响。
     if (links && links.length) {
-      const dsts = links.map((l) => this.resolve(l)).filter((x) => x && x !== nid);
+      // 连到作废记忆上的换成它的接替者(退休了没接替者的就不连): 作废的身上只该剩「取代」边(1.3)
+      const idx = this._activeIdx();
+      const dsts = [...new Set(links.map((l) => this.resolve(l)).filter(Boolean)
+        .flatMap((x) => (this._isSup(idx, x) ? this._supEnds(idx, x) : [x])))].filter((x) => x !== nid);
       this.store.replaceEdges(nid, dsts, 'relates', 'human');
     }
     // 有向的类型边。links 只能表达"有关", 而 part_of / supports / refines 是有方向的 ——
@@ -219,6 +222,11 @@ class WriteMixin {
         byRel.get(rel).push(dst);
       }
       for (const [rel, dsts] of byRel) this.store.replaceEdges(nid, dsts, rel, 'human');
+    }
+    // 同一次调用里既标作废又带 links/edges(dev 实测: 人格收工时把自己的 task 节点连同 links 一起标 superseded):
+    // 状态那一步已经把边转走/拆掉, 上面又写回来了 —— 按作废的规矩再摆一次(幂等, 账上已有的不重记)
+    if (((links && links.length) || (edges && edges.length)) && (this.store.node(nid) || {}).status === 'superseded') {
+      this.store.reconcileEdges(nid, { actor: actor || this.actor || '' });
     }
     // 补算挂在写入点上, 不指望调用方记得调(v1 在 upsert/append 各挂一次, v2 一直漏着)。
     // 不挂的话新沉的记忆要等下一次人格启动才被 agent.js 那次全量 kick 捡起来 —— 期间它对
@@ -386,13 +394,36 @@ class WriteMixin {
   }
 
   // 标记推翻关系。这是 v1 superseded_by 字段的替代, 差别在于边有执行力:
-  // 召回被推翻方时 query() 会强制附带推翻者的命题。
-  supersede({ winner, loser, actor }) {
+  // 1.3 起普通召回不再给被推翻方 —— 命中它时换成取代链末端的有效记忆(supersede-recall.js);
+  // 它身上除「取代」以外的边一并转给接替者, 逐笔记账, 撤销时原样还回(store-v2/edge-journal.js)。
+  supersede({ winner, loser, actor, reason = '' }) {
     const w = this.resolve(winner), l = this.resolve(loser);
     if (!w || !l) throw new Error(msg('endpoint_missing'));
-    this.store.addEdge(w, l, 'supersedes', 'human');
-    this.store.upsertNode({ id: l, status: 'superseded' }, { actor: actor || this.actor || '', op: 'arbitrate' });
-    return { winner: w, loser: l };
+    if (w === l) throw new Error(msg('link_self'));
+    // 成环挡在这里: 新的这条自己(一路往上)正被旧的那条取代着, 再反过来判就是 A 取代 B、B 又取代 A ——
+    // 两条都作废、谁也不剩。要翻案先撤掉原来那一判。报错句子用英文: 它直接回给模型看。
+    const up = new Set(), stack = [w];
+    while (stack.length) {
+      const x = stack.pop();
+      for (const s of this.store.supersededBy(x)) if (!up.has(s.id)) { up.add(s.id); stack.push(s.id); }
+    }
+    if (up.has(l)) {
+      throw new Error(`#${l} already supersedes #${w} (directly or via a chain) — this would make a cycle. `
+        + `Undo that ruling first: memory_admin(op='arbitrate', winner=${l}, loser=${w}, undo=true), then arbitrate again.`);
+    }
+    const who = actor || this.actor || '';
+    let t;
+    this.store.transaction(() => {
+      this.store.addEdge(w, l, 'supersedes', 'human');
+      this.store.upsertNode({ id: l, status: 'superseded' }, { actor: who, op: 'arbitrate', noReconcile: true });
+      // 已经作废的再添一个接替者时状态没变, 所以不靠 upsertNode 里那道钩子, 这里显式摆一次(幂等)
+      t = this.store.reconcileEdges(l, { actor: who });
+      // 人看的修订历史只记一行汇总 + 理由; 逐笔账在 edge_move 行里(historyOf 不列)
+      this.store.addHistory({ node_id: l, op: 'arbitrate', field: 'edges', before: `#${w}`,
+        after: `moved ${t.moved} · merged ${t.merged} · dropped ${t.dropped}`, actor: who });
+      if (reason) this.store.addHistory({ node_id: l, op: 'arbitrate', field: 'reason', before: `#${w}`, after: String(reason), actor: who });
+    });
+    return { winner: w, loser: l, moved: t.moved, merged: t.merged, dropped: t.dropped };
   }
 
   // —— 矛盾与僵尸 ——

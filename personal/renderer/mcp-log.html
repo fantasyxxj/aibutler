@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8" />
+  <title>MCP</title>
+  <link rel="stylesheet" href="theme.css" />
+  <link rel="stylesheet" href="log-win.css" />
+</head>
+<!-- MCP log window (personal/log-windows.js): questions external apps asked this persona and its answers, newest first.
+     Filters: app · status · day · keyword; 50 at a time, "Load more" continues from the last one shown. Strings: personal/i18n-logs.js (mcplog_*). -->
+<body>
+<div class="lw-app">
+  <div class="lw-head">
+    <h1 id="lwTitle"></h1>
+    <div class="lw-bar">
+      <select id="lwFrom"></select>
+      <select id="lwStatus"></select>
+      <input id="lwDay" type="date" />
+      <input id="lwQ" type="text" autocomplete="off" />
+      <button id="lwClear"></button>
+    </div>
+  </div>
+  <div class="lw-list" id="lwList"></div>
+</div>
+<script src="mcp-log.js"></script>
+</body>
+</html>

@@ -22,11 +22,11 @@ console.log('\n== 体检报出来 ==');
 const rep = g.doctor();
 ok(rep.pinned_too_long === 2, `doctor 数出 2 条超长常驻(${rep.pinned_too_long})`);
 const fs1 = checkupFindings(rep);
-ok(fs1.some((x) => x.key === 'pinned_too_long' && /2 pinned claims are over/.test(x.label)), '体检发现里有 pinned_too_long');
+ok(fs1.some((x) => x.key === 'pinned_too_long' && /2 rules are over/.test(x.label)), '体检发现里有 pinned_too_long');
 ok(!checkupFindings({ pinned: 2, quota: 10, pinned_too_long: 0 }).some((x) => x.key === 'pinned_too_long'), '没有超长就不报');
 for (const lc of ['', '.zh-CN', '.zh-TW', '.ja']) {
   const t = fs.readFileSync(path.join(__dirname, '..', `core/config/main/checkup_nudge${lc}.md`), 'utf8');
-  ok(/pinned claims are over the length cap/.test(t) && /on=false/.test(t), `checkup_nudge${lc || '(en)'} 教了怎么改短`);
+  ok(/rules are over the length cap/.test(t) && /on=false/.test(t), `checkup_nudge${lc || '(en)'} 教了怎么改短`);
 }
 
 console.log('\n== 撤下后再钉 ==');

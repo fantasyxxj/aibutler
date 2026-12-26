@@ -51,6 +51,26 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗ ' + m); 
   // 5. the table we ship on the site parses and covers the models that sat at 200k
   const site = mw.clean(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'docs/public-readme/site/models/windows.json'), 'utf8')));
   ok(site && site.models['gpt-6.2-astra'] && site.models['gpt-6.2-astra'].input === 922000, 'site table has gpt-6.2-astra = 922000');
+  ok(site && site.models['grok-4.7'] && site.models['grok-4.7'].efforts[0] === 'low', 'site table grok-4.7 floor is low');
+  ok(site && site.models['gpt-6.2-sol'].efforts[0] === 'minimal', 'site table gpt-6.2-sol floor is minimal');
+  const effortOnly = mw.clean({ models: { 'grok-4.7': { efforts: ['low', 'medium'] }, 'nope': { efforts: [] } } });
+  ok(effortOnly && effortOnly.models['grok-4.7'].efforts[0] === 'low' && !effortOnly.models.nope, 'efforts-only row kept, empty efforts dropped');
+  mw.stop();
+  mw.init({ cacheFile: path.join(__dirname, '..', 'docs/public-readme/site/models/windows.json') });
+  ok(mw.reasoning('compat/grok-4.7')[0] === 'low', 'reasoning() strips protocol prefix');
+  ok(mw.reasoning('openai/gpt-6.3-astra-healthcare')[0] === 'low', 'variant suffix falls back to the base efforts');
+
+  // 6. window lookup is exact-name only — no progressive truncation. Truncation is for reasoning() only:
+  //    a wrong window silently mis-clears/mis-retains context, while a missed reasoning tier just falls
+  //    back to the engine's built-in default — the two mistakes are not the same size.
+  //    'gpt-5.4-minimum' isn't a real model; the old algorithm trimmed straight past it to 'gpt-5.4'
+  //    (922000, a much bigger window) because there's no inner hyphen to stop at sooner.
+  ok(mw.lookup('gpt-5.4-minimum') === 0, "window lookup doesn't truncate: a near-miss name must not borrow another model's window");
+  ok(mw.lookup('gpt-5.4-mini') === 272000, 'window lookup: exact full name still hits normally');
+  ok(mw.reasoning('gpt-6.3-astra-some-unknown-variant')[0] === 'low',
+     'reasoning() still truncates: an unknown variant falls back to gpt-6.3-astra\'s efforts');
+  ok(mw.lookup('gpt-6.3-astra-some-unknown-variant') === 0,
+     'same unknown variant: window lookup stays 0, does not borrow gpt-6.3-astra\'s window');
 
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(`\n${fail ? '❌' : '✅'} test-model-windows-remote: ${pass} pass / ${fail} fail`);

@@ -26,9 +26,11 @@ function durationSec(buf) {
   return Math.round(((buf.length - 44) / byteRate) * 10) / 10;
 }
 
-function prune(dir) {
+// 刚写的那段(keep)不参与排序: id 只精确到秒, 同一秒里的随机后缀可能排在旧的前面, 按名字删会把它删掉
+function prune(dir, keep) {
   let names = [];
-  try { names = fs.readdirSync(dir).filter((f) => f.endsWith('.wav')).sort(); } catch (_) { return; }
+  try { names = fs.readdirSync(dir).filter((f) => f.endsWith('.wav') && f !== keep).sort(); } catch (_) { return; }
+  if (keep) names.push(keep);
   for (const f of names.slice(0, Math.max(0, names.length - KEEP))) {
     try { fs.unlinkSync(path.join(dir, f)); } catch (_) {}
   }
@@ -98,7 +100,7 @@ function create({ ipcMain, dir }) {
         const rid = newId();
         const file = path.join(d, `${rid}.wav`);
         fs.writeFileSync(file, buf);
-        prune(d);
+        prune(d, `${rid}.wav`);
         return { ok: true, data: { id: rid, path: file, duration_sec: durationSec(buf) } };
       }
       if (op === 'play') {

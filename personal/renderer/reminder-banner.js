@@ -24,7 +24,11 @@
     + '#reminderBar .rb-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}'
     + '#reminderBar button,#reminderBar select{flex:0 0 auto;padding:2px 10px;font-size:12px;border-radius:4px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);cursor:pointer}'
     + '#reminderBar button.rb-go{background:var(--accent);border-color:var(--accent);color:#1e1e28}'
-    + '#reminderBar .rb-more{padding:3px 14px;color:var(--muted)}';
+    + '#reminderBar .rb-more{padding:3px 14px;color:var(--muted)}'
+    // 顶上横条没有滚动, 只露前 SHOW 条; 搬进右栏「提醒」小节(自带滚动条)时全列, 不要「还有 N 条」
+    + `#reminderBar .rb-row:nth-child(n+${SHOW + 1}){display:none}`
+    + '#remBox #reminderBar .rb-row{display:flex}'
+    + '#remBox #reminderBar .rb-more{display:none}';
   document.head.appendChild(css);
 
   const bar = document.createElement('div');
@@ -71,8 +75,9 @@
   }
 
   function paint() {
+    bar.dataset.n = String(items.length);   // 左右排时右栏「提醒」小节的条数(layout.js 读)
     bar.textContent = '';
-    items.slice(0, SHOW).forEach((r) => bar.appendChild(row(r)));
+    items.forEach((r) => bar.appendChild(row(r)));
     if (items.length > SHOW) bar.appendChild(el('div', 'rb-more', s().more.replace('{n}', items.length - SHOW)));
   }
 

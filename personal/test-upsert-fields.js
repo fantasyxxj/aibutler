@@ -269,18 +269,13 @@ console.log('\n[keywords] 新建必须带 keywords —— 检索只看 title/cla
   await up2({ id: 'feedback_regulars_care', type: 'feedback', claim: '命题: 常客多照顾', keywords: '常連 regulars', links: 'rest_factory_sop' });
   ok(!ag._turnUnsaved.ids.has('feedback_regulars_care'), '补存成功 → 销账');
 
-  // 态度词命题退回叫它问; 带固定说法/数字的放行(10-14 dev: 回包曾是 [object Object])
+  // 不按字面判断命题含不含糊(作者 12-23「不能用明文判断意图」): 照存, 回执里带自问, 由模型自己判要不要问
   ag._turnSeq = 3; ag._turnQueried = { seq: 3, ids: new Set([g.resolve('rest_factory_sop')]), solid: [] };
-  const vg = await up2({ id: 'feedback_kids_kind', type: 'feedback', claim: 'When customers bring children, be kind and gentle.',
-    keywords: '子ども連れ kids', links: 'rest_factory_sop' });
-  ok(/Not saved/.test(vg) && /kind/.test(vg) && !g.resolve('feedback_kids_kind'), '🔴 只有态度词的做法 → 退回叫它问(回包是文字不是 [object Object])');
-  const ph = await up2({ id: 'feedback_phone_close', type: 'feedback', claim: 'At the end of a phone booking, say: 当日お気をつけてお越しください (take care on your way).',
-    keywords: '電話 予約 phone close', links: 'rest_factory_sop' });
-  ok(/saved to memory/.test(ph), '照抄的固定说法里带 take care 不误拦');
   ag._turnUserText = '常連さんの予約は大事にしてあげて';
   const sv = await up2({ id: 'feedback_regular_booking', type: 'feedback', claim: 'Regular customers get their preferred seat held.',
     keywords: '常連 予約 regulars', links: 'rest_factory_sop' });
-  ok(/Not saved/.test(sv) && /大事に/.test(sv), '🔴 对方原话含糊(大事に)而命题没数字/引号 → 退回叫它问(它换词绕不过原话)');
+  ok(/saved to memory/.test(sv) && g.resolve('feedback_regular_booking'), '做法命题不按词表退回, 照存');
+  ok(/next month/.test(sv), '新做法回执带自问(下个月还能照做吗 · 有没有自己补的), 判断交给模型');
 
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(`\n${fail ? '❌' : '✅'} test-upsert-fields: ${pass} 过 / ${fail} 失败`);

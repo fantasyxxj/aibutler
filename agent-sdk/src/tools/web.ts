@@ -57,7 +57,7 @@ export const WebFetch: BuiltinTool = {
     url = url.replace(/^http:\/\//i, 'https://');
     let res: Response;
     try {
-      res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml,text/plain,application/json;q=0.9,*/*;q=0.5' }, redirect: 'follow', signal: ctx.signal });
+      res = await (ctx.fetch || fetch)(url, { headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml,text/plain,application/json;q=0.9,*/*;q=0.5' }, redirect: 'follow', signal: ctx.signal });
     } catch (e: any) { return fail(`Fetch failed: ${e && e.message}`); }
     if (!res.ok) return fail(`HTTP ${res.status} ${res.statusText} for ${url}`);
     const type = res.headers.get('content-type') || '';
@@ -108,7 +108,7 @@ export const WebSearch: BuiltinTool = {
     let hits: Hit[];
     let engine: string;
     try {
-      ({ engine, hits } = await searchChain(query, parseEngines(ctx.env.BUTLER_SEARCH_ENGINES), ctx.signal, { ua: UA, text: htmlToText, decode }));
+      ({ engine, hits } = await searchChain(query, parseEngines(ctx.env.BUTLER_SEARCH_ENGINES), ctx.signal, { ua: UA, text: htmlToText, decode, fetch: ctx.fetch }));
     } catch (e: any) { return fail(`Search failed: ${e && e.message}`); }
     if (allow.length) hits = hits.filter((h) => inDomains(h.url, allow));
     if (block.length) hits = hits.filter((h) => !inDomains(h.url, block));

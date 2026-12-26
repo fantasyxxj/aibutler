@@ -101,7 +101,7 @@ console.log('\n[5] 召回失败率那条报告排在胖节点之后 — 前面�
 {
   const src = fs.readFileSync(path.join(__dirname, '..', 'core', 'memory-v2', 'doctor.js'), 'utf8');
   const fatAt = src.indexOf('body over gate');
-  const recallAt = src.indexOf('recall failure rate');
+  const recallAt = src.indexOf("kind: 'searches come back empty'");   // 9-12 起「召回失败率」拆成「搜了没找到 · 找到了没用上」两条
   ok(fatAt !== -1 && recallAt !== -1 && fatAt < recallAt,
     '两条报告的先后关系仍是「胖节点 → 召回失败率」(所以 [4] 必须绿, 否则失败率静默消失)');
   const head = src.slice(0, src.indexOf('class '));

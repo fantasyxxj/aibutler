@@ -176,9 +176,11 @@ const descs = JSON.parse(fs.readFileSync(path.join(__dirname, '../core/config/to
 assert(Object.keys(descs).some((k) => k.startsWith('memory_')), false,
   '记忆工具的说明只留代码里那一份 —— descriptions.json 再放一份就是两份会各自漂的文案');
 assert(/'memory_admin'/.test(memToolsSrc), true, 'memory-tools-v2.js 定义了 memory_admin');
-assert(/return \[[\s\S]*?\bmemAdmin\b[\s\S]*?\];/.test(memToolsSrc), true, 'memory_admin 进了返回的工具数组');
+assert(/level is block \(refuse the call, default\) or warn/.test(memToolsSrc) && /trigger: \$\{r\.trigger_pattern/.test(memToolsSrc), true, 'set_redline 级别填错就打回 · 红线清单显示触发条件(12-23 DeepSeek 核对不到触发条件连设 5 次)');
+assert(/a redline needs trigger_pattern/.test(memToolsSrc) && /make it a rule with memory_admin\(op='set_rule'/.test(memToolsSrc), true, 'set_redline 不给触发条件就打回, 并指去 set_rule');
+assert(/return \[[^\]]*\bmemAdmin\b[^\]]*\];/.test(memToolsSrc), true, 'memory_admin 进了返回的工具数组');
 assert(agentSrc.includes("'mcp__butler__memory_admin'"), true, 'memory_admin 进了 allowedTools 白名单');
-for (const op of ['pinned', 'set_pinned', 'set_importance']) {
+for (const op of ['rules', 'set_rule', 'set_importance']) {
   assert(new RegExp(`^ {4}${op}: \\{`, 'm').test(memToolsSrc), true, `memory_admin 有 op=${op}`);
   assert(agentSrc.includes(`'mcp__butler__memory_${op}'`), false, `已并入的 memory_${op} 不该还留在白名单里`);
 }

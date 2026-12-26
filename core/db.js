@@ -5,6 +5,8 @@
 //     别的(MySQL/PG/…)由人格装进【共享驱动目录】(dataDir/drivers, 不是人格目录), 这里 require。
 //   - 连接跟插件走: 一个插件一份库。配置放 controlDir/plugin-db/<pkgId>.json,
 //     不进签名包本体 —— 凭据不随包分发。
+//   - 套件例外(12-15): packages.local/<套件>/ 里的插件共用目录里的 data.sqlite, 见 assignSuites;
+//     plugin-db/<套件名>.json 写了 {driver:'sqlite', file} 就改用那个文件(12-16, 人格自己的脚本也读写那个库时)。
 //   - 沙箱只能传 {op, sql, params}, 这里 prepared statement 执行, SQL 注入从根上堵死。
 'use strict';
 
@@ -24,6 +26,33 @@ const DDL_HEAD = /^\s*(?:create|alter|drop|truncate|rename|attach|detach|vacuum|
 // 不缓存的话每按一次按钮就多一条永不释放的 sqlite 连接, 而「按文件路径分桶」只在单个实例内
 // 生效 —— 跨实例照样对同一个行业库开出 N 条连接, 并发写回到 SQLITE_BUSY。
 const INSTANCES = new Map();   // resolved controlDir -> instance
+
+// 套件(core/packages.js 的 loadLocal): 插件 id -> 它所在套件目录里那个库。装包时整张表换掉, 世代号 +1,
+// 各实例下次取连接时发现世代变了就清掉「插件→库」缓存 —— 搬进套件不用重启。
+// 带 schema.json 的套件(core/suite-schema.js): 库文件 -> 声明。这种库表结构只认声明里的 migrations,
+// 连库时补跑缺的版本, 运行时拦 DDL —— 跟行业库同一套。
+let SUITE_OF = new Map();
+let SUITE_NAME = new Map();   // 插件 id -> 套件名, 找 plugin-db/<套件名>.json 用
+let SCHEMA_OF = new Map();
+let suiteGen = 0;
+function assignSuites(accepted) {
+  const next = new Map(), names = new Map(), schemas = new Map();
+  for (const p of accepted || []) {
+    if (!p || !p.suite_db || !p.id) continue;
+    const f = path.resolve(p.suite_db);
+    next.set(String(p.id), f);
+    if (p.suite) names.set(String(p.id), String(p.suite));
+    if (p.suite_schema) schemas.set(f, p.suite_schema);
+  }
+  const sameMap = (a, b) => a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
+  const sameSchema = schemas.size === SCHEMA_OF.size
+    && [...schemas].every(([k, v]) => SCHEMA_OF.has(k) && JSON.stringify(SCHEMA_OF.get(k)) === JSON.stringify(v));
+  if (sameMap(next, SUITE_OF) && sameMap(names, SUITE_NAME) && sameSchema) return;
+  SUITE_OF = next;
+  SUITE_NAME = names;
+  SCHEMA_OF = schemas;
+  suiteGen++;
+}
 
 function create(opts) {
   const key = path.resolve(String(
@@ -137,16 +166,100 @@ function build({ controlDir, dataDir }, instanceKey) {
   }
 
   const keyOf = new Map();   // pkgId -> connKey, 免得每次操作都去读一遍配置文件
+  let seenGen = suiteGen;
   function conn(pkgId) {
+    if (seenGen !== suiteGen) { keyOf.clear(); seenGen = suiteGen; }
     const cached = keyOf.get(pkgId);
     if (cached && conns.has(cached)) return conns.get(cached);
-    const cfg = loadConfig(pkgId) || {};
+    const suiteHome = SUITE_OF.get(pkgId);
+    const suiteFile = suiteHome && suiteDb(pkgId, suiteHome);
+    const cfg = suiteFile ? { driver: 'sqlite', file: suiteFile } : (loadConfig(pkgId) || {});
     const key = connKey(pkgId, cfg);
     keyOf.set(pkgId, key);
-    if (conns.has(key)) return conns.get(key);
-    const c = openDriver(pkgId, cfg);
+    let c = conns.get(key);
+    // 上次 schema.json 升级失败留下的空连接: 声明改过了(世代变了才走到这里)就重开再试
+    if (!c || (!c.db && c.schemaFor)) c = openDriver(pkgId, cfg);
     conns.set(key, c);
+    if (suiteFile && c.db) {
+      const schema = SCHEMA_OF.get(suiteHome);
+      if (schema && c.schemaFor !== schema) migrateSuite(c, schema);
+      else if (!schema && c.schemaFor) { c.managed = false; c.schemaFor = null; }   // schema.json 撤掉了
+      if (c.db) importIntoSuite(c, pkgId);
+    }
     return c;
+  }
+
+  /* 套件库默认是套件目录里的 data.sqlite; plugin-db/<套件名>.json 指了 sqlite 文件就用那个 ——
+     人格自己的脚本一直读写某个库时, 搬进套件后插件跟脚本还是同一个文件。 */
+  function suiteDb(pkgId, home) {
+    const name = SUITE_NAME.get(pkgId);
+    const cfg = name ? loadConfig(name) : null;
+    if (!cfg || !cfg.file) return home;
+    if (String(cfg.driver || 'sqlite') !== 'sqlite') {
+      console.warn(`[db] plugin-db/${name}.json 只认 sqlite, 套件 ${name} 仍用 ${home}`);
+      return home;
+    }
+    return sqliteFile(name, cfg);
+  }
+
+  /* 套件声明了 schema.json: 补跑库里还没跑过的版本(一版一个事务, 见 core/schema-packages.js), 之后这个库
+     不接受插件递来的建表/改表。跑失败就把连接标成不可用并说清停在哪一版, 不带着半截结构往下读写。 */
+  function migrateSuite(c, schema) {
+    c.managed = true;
+    c.schemaFor = schema;
+    try {
+      const r = require('./schema-packages').migrate(c.db, schema);
+      if (r.applied) console.log(`[db] 套件库 ${c.file} 表结构 v${r.from} → v${r.to}`);
+      if (r.from > schema.schema_version) console.warn(`[db] 套件库 ${c.file} 已是 v${r.from}, 比 schema.json 的 v${schema.schema_version} 新 —— 套件里的插件可能是旧版, 先升级它们`);
+    } catch (e) {
+      console.error(`[db] 套件库 ${c.file} 表结构升级失败: ${e && e.message}`);
+      c.err = `套件表结构(schema.json)升级失败: ${(e && e.message) || e}`;
+      try { c.db.close(); } catch (_) {}
+      c.db = null;
+    }
+  }
+
+  /* 插件搬进套件前自己那个库(plugin-db/<id>.sqlite, 或 plugin-db/<id>.json 指过去的文件)里的表和数据,
+     第一次在套件里连库时并进套件库: 没有的表照原样建, 行按两边都有的列 INSERT OR IGNORE。
+     每个来源文件只并一次(记在套件库的 _suite_imports), 几个插件指向同一个旧库也不会重复灌。旧文件不动, 就是备份。 */
+  function importIntoSuite(c, pkgId) {
+    const cfg = loadConfig(pkgId) || {};
+    if (String(cfg.driver || 'sqlite') !== 'sqlite') return;
+    const src = sqliteFile(pkgId, cfg);
+    if (src === ':memory:' || src === c.file || !fs.existsSync(src)) return;
+    const db = c.db;
+    try {
+      db.run('CREATE TABLE IF NOT EXISTS _suite_imports (source TEXT PRIMARY KEY, pkg TEXT, at INTEGER, tables INTEGER)');
+      if (db.all('SELECT 1 FROM _suite_imports WHERE source = ?', [src]).length) return;
+      const q = (n) => `"${String(n).replace(/"/g, '""')}"`;
+      db.run('ATTACH DATABASE ? AS old', [src]);
+      let n = 0;
+      try {
+        db.run('BEGIN');
+        const tables = db.all("SELECT name, sql FROM old.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> '_suite_imports'");
+        for (const t of tables) {
+          const exists = db.all("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = ?", [t.name]).length;
+          if (!exists) db.run(t.sql);
+          const mine = new Set(db.all(`PRAGMA main.table_info(${q(t.name)})`).map((x) => x.name));
+          const cols = db.all(`PRAGMA old.table_info(${q(t.name)})`).map((x) => x.name).filter((x) => mine.has(x)).map(q).join(', ');
+          if (cols) db.run(`INSERT OR IGNORE INTO main.${q(t.name)} (${cols}) SELECT ${cols} FROM old.${q(t.name)}`);
+          n++;
+        }
+        for (const ix of db.all("SELECT sql FROM old.sqlite_master WHERE type = 'index' AND sql IS NOT NULL")) {
+          try { db.run(String(ix.sql).replace(/^\s*create\s+(unique\s+)?index\s+(?!if\s+not\s+exists)/i, (m, u) => `CREATE ${u || ''}INDEX IF NOT EXISTS `)); } catch (_) {}
+        }
+        db.run('INSERT INTO _suite_imports (source, pkg, at, tables) VALUES (?, ?, ?, ?)', [src, pkgId, Date.now(), n]);
+        db.run('COMMIT');
+        console.log(`[db] ${pkgId} 搬进套件: 旧库 ${src} 的 ${n} 张表并进 ${c.file}(旧文件留着当备份)`);
+      } catch (e) {
+        try { db.run('ROLLBACK'); } catch (_) {}
+        console.error(`[db] ${pkgId} 旧库并进套件失败, 套件库没动: ${e && e.message}`);
+      } finally {
+        try { db.run('DETACH DATABASE old'); } catch (_) {}
+      }
+    } catch (e) {
+      console.error(`[db] ${pkgId} 旧库并进套件失败: ${e && e.message}`);
+    }
   }
 
   // 给 migration runner 用的内部口: 直接按行业 id 开库, 不经沙箱、不过 DDL 闸。
@@ -166,11 +279,16 @@ function build({ controlDir, dataDir }, instanceKey) {
     const c = conn(pkgId);
     if (!c.db) return { ok: false, code: 'no_driver', message: c.err };
     // 行业库的结构只认行业包的 migration。私有库不拦 —— 插件自己的库自己建表, 一直如此。
-    if (c.managed && DDL_HEAD.test(String(sql || ''))) return ddlRefusal();
+    if (c.managed && DDL_HEAD.test(String(sql || ''))) return ddlRefusal(c.schemaFor);
     return execOn(c, op, sql, params);
   }
 
-  function ddlRefusal() {
+  function ddlRefusal(suiteSchema) {
+    if (suiteSchema) {
+      return { ok: false, code: 'ddl_forbidden',
+               message: '这个套件的表结构由套件目录里的 schema.json 统一管, 插件不接受建表/改表语句。'
+                        + '要加表或加字段, 在 schema.json 的 migrations 里加一版并把 schema_version 改成它。' };
+    }
     return { ok: false, code: 'ddl_forbidden',
              message: '行业库的表结构只能随行业包升级改动, 这里不接受建表/改表语句。'
                       + '要加字段请在行业包的 schema migration 里加一版。' };
@@ -295,4 +413,4 @@ function build({ controlDir, dataDir }, instanceKey) {
            close, configFile, openIndustry, industryFile, industryDir };
 }
 
-module.exports = { create, MAX_ROWS };
+module.exports = { create, MAX_ROWS, assignSuites };

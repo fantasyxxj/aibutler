@@ -198,7 +198,7 @@ console.log('\n[7] 配色体检必须真接在装载链上 —— 只定义不�
   mk('dirty', '.wrap{background:#fafafc;color:#d0d0d8} .btn{background:#4CAF50;color:#fff}');
   mk('clean', '.wrap{background:var(--panel);color:var(--text)}');
   mk('unpaired', '.only-bg{background:var(--panel)}');
-  mk('undeclared', '.wrap{background:var(--panel);color:var(--text)}');   // 配色干净但没声明 await_result
+  mk('undeclared', '.wrap{background:var(--panel);color:var(--text)}');   // colors are clean but await_result is not declared
 
   const got = packages.loadAll({ dataDir: d }).accepted.filter((x) => x.local);
   const byId = Object.fromEntries(got.map((x) => [x.id, x]));

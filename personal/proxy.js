@@ -84,14 +84,46 @@ function apply(settings) {
   setGlobalDispatcher(on ? new EnvHttpProxyAgent() : new Agent());
   if (!_fetchPatched) { globalThis.fetch = undiciFetch; _fetchPatched = true; }
 
+  const was = _current;
   _current = { on, mode, url: on ? url : null, no_proxy: on ? (process.env.NO_PROXY || '') : '', userNoProxy: String(p.no_proxy || '').trim() };
+  if (was.on !== on || was.mode !== mode || was.url !== _current.url) notify();
   return current();
 }
 
-// 子进程 env 白名单用: 只有开着代理才吐出这几个键。
+// 实际走不走代理一变(保存设置 · 系统代理软件开关), 推 proxy-changed 给所有窗口: 顶栏代理按钮当场出现/消失(proxy-chip.js)
+function notify() {
+  let wins = [];
+  try { wins = require('electron').BrowserWindow.getAllWindows(); } catch (_) { return; }   // 不在 Electron 里(门禁)
+  for (const w of wins) { try { w.webContents.send('proxy-changed', current()); } catch (_) {} }
+}
+
+// 人格级开关(12-25 作者定, 只有「用 / 不用」两档): 系统设置这里是总开关, 关着时谁都直连; 开着时人格设了
+// useProxy=false 就直连。按人格走的是它的模型请求(子进程 env · Butler 引擎的 fetch) · 联网工具 · 外部 MCP 子进程,
+// 登录 / 拉型号 / 检查更新 / hub / 通道这些全机共用的只看总开关(用全局 fetch, 不经这里)。
+let _direct = null;   // 直连那套: 自己的 Agent, 不碰全局 dispatcher
+function fetchFor(useProxy = true) {
+  if (useProxy !== false && _current.on) return globalThis.fetch;
+  if (!_direct) { const a = new Agent(); _direct = (u, o = {}) => undiciFetch(u, { ...o, dispatcher: a }); }
+  return _direct;
+}
+// 拼好的子进程 env 里摘掉代理变量(人格设了不用代理时); 用代理就原样返回
+function stripEnv(env, useProxy = true) {
+  if (useProxy !== false || !env) return env;
+  for (const k of ENV_KEYS) delete env[k];
+  return env;
+}
+// 这个人格此刻实际走不走代理, 给界面和失败提示用: why = on · persona_off · master_off · sys_none · sys_socks
+function stateFor(useProxy = true) {
+  const c = current();
+  if (!c.on) return { on: false, url: null, mode: c.mode, why: c.mode === 'system' ? (c.system.socks ? 'sys_socks' : 'sys_none') : 'master_off' };
+  if (useProxy === false) return { on: false, url: null, mode: c.mode, why: 'persona_off', masterUrl: c.url };
+  return { on: true, url: c.url, mode: c.mode, why: 'on' };
+}
+
+// 子进程 env 白名单用: 只有开着代理(且这个人格用代理)才吐出这几个键。
 // (bus MCP 子进程的 env 是白名单式的, 不继承 process.env 全量, 漏了这几个就不走代理)
-function envForChild() {
-  if (!_current.on) return {};
+function envForChild(useProxy = true) {
+  if (!_current.on || useProxy === false) return {};
   const out = {};
   for (const k of ENV_KEYS) if (process.env[k]) out[k] = process.env[k];
   return out;
@@ -118,4 +150,4 @@ async function test(settings, timeoutMs = 8000) {
   }
 }
 
-module.exports = { apply, test, current, envForChild, refreshSystem, watchSystem, parsePac, _setResolver: (f) => { _resolve = f; } };
+module.exports = { apply, test, current, envForChild, fetchFor, stripEnv, stateFor, refreshSystem, watchSystem, parsePac, _setResolver: (f) => { _resolve = f; } };

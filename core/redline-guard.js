@@ -130,8 +130,13 @@ class RedlineGuard {
     }
 
     const key = this._key(r.node_id, toolName, toolInput);
+    // 谨慎模式(core/cautious-gate.js): 红线破例一事一议 —— 用户点过「这一次允许」的那次原样调用放行一次,
+    // 其余照拦, 也不走下面「打回两次就放行」(作者 12-22: 不能沿用上次的破例)。
+    const once = this.once;
+    const strict = !!(once && once.strict());
+    if (strict && once.take(key)) { this._note(r, toolName, toolInput, '用户允许这一次, 已放行'); return null; }
     const seen = this._blocks.get(key) || 0;
-    if (seen >= this.maxBlocks) {
+    if (seen >= this.maxBlocks && !strict) {
       // 到顶放行。这一条**必须**落错误日志: 它是"红线拦了两次都没纠正过来"的现场,
       // 比被拦下的那两次更值得回头看。
       this._note(r, toolName, toolInput, `打回 ${seen} 次仍未纠正, 已放行`);
@@ -140,6 +145,7 @@ class RedlineGuard {
     this._blocks.set(key, seen + 1);
     this._note(r, toolName, toolInput, `第 ${seen + 1} 次打回`);
 
+    if (strict) { once.ask(key); return { level: 'block', reason: this._reason(r, once.tail), redline: r }; }
     return { level: 'block', reason: this._reason(r, '这次动作已被拦下。按正确做法重来; 确实需要这么做就先问用户。'), redline: r };
   }
 
@@ -243,4 +249,13 @@ class RedlineGuard {
   resetTurn() { this._blocks.clear(); }
 }
 
-module.exports = { RedlineGuard, matchRedlines, parseTrigger, validateTrigger, haystackOf, OUTPUT_TOOL };
+// 升级自检用: 标着红线、触发条件却不是「工具名:正则」的那些 —— 程序拦不住, 只能靠碰巧被召回(作者 12-23 定随升级让人格归类)。
+// 柔性: 老库没有红线表、没有红线、查询报错, 一律当没有, 不往外抛。
+function unenforceableRedlines(memory) {
+  try {
+    const rows = memory && typeof memory.redlines === 'function' ? memory.redlines() : [];
+    return (Array.isArray(rows) ? rows : []).filter((r) => r && r.slug && !parseTrigger(r.trigger_pattern));
+  } catch (_) { return []; }
+}
+
+module.exports = { RedlineGuard, matchRedlines, parseTrigger, validateTrigger, haystackOf, OUTPUT_TOOL, unenforceableRedlines };

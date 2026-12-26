@@ -128,4 +128,4 @@ function resetIndustry(payload, { dataDir }) {
 }
 
 module.exports = { checkPayload, applyPackage, loadFromPackages, resetIndustry,
-                   currentVersion, VERSION_TABLE };
+                   currentVersion, migrate, VERSION_TABLE };

@@ -218,7 +218,10 @@ function applyAccessEnv(env, a, preferredModel, subToken, tiers) {
 // 修不好)。给错的行动指引比不给更坏 —— 用户会一直重登, 然后认定软件坏了。
 //
 // 顺序从具体到宽泛, 最后那条 401 是兜底, 绝不能提前。
+const REGION_SIG = /unsupported_country_region_territory|country, region, or territory not supported/i;
 const ACCESS_ERR_KINDS = [
+  // 地区被拒(OpenAI 按出口 IP 拒国内等地区, 403): 排在 org_forbidden 前面 —— 不是账号没资格, 是网络出口不对, 要开/换代理。
+  ['region', REGION_SIG],
   // 人格没选模型: Butler 引擎没有默认模型(Claude Code 才有), 空着就是这句。换 key、重登都没用, 只能去选一个。
   ['no_model', /no model configured/i],
   // 额度/限流: 重登毫无用处, 只能等窗口重置、换通道或充值。第三方网关多半回中文。
@@ -287,8 +290,14 @@ function classifyAccessError(s, mode) {
   return null;
 }
 
+// 人格级代理(个人版 personal/proxy.js 经 host 递进来; 行业版没有代理模块就原样不动)
+const proxyHost = () => { try { return require('../host').proxy; } catch (_) { return null; } };
+const envWithProxy = (env, useProxy) => { const p = proxyHost(); return p && p.stripEnv ? p.stripEnv(env, useProxy) : env; };
+const fetchForProxy = (useProxy) => { const p = proxyHost(); return p && p.fetchFor ? p.fetchFor(useProxy) : undefined; };
+
 module.exports = {
+  envWithProxy, fetchForProxy,
   GATEWAY_MODEL_KEYS, GATEWAY_ENV_KEYS, accessConfig, pickCredential, buildEnv, applyAccessEnv, modelForAccess, openaiCompatBase, chatgptModel,
-  ACCESS_ERR_KINDS, classifyAccessError, SDK_ERR_KIND, classifySdkError,
+  ACCESS_ERR_KINDS, REGION_SIG, classifyAccessError, SDK_ERR_KIND, classifySdkError,
   SUBSCRIPTION_TOKEN_ENV, SUBSCRIPTION_TOKEN_KEY, subscriptionToken, dropSubscriptionToken,
 };

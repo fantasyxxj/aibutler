@@ -4,7 +4,7 @@
   const bar = document.querySelector('.sys-tabs');
   const show = (g) => {
     bar.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.group === g));
-    document.querySelectorAll('.m-form[data-group]').forEach((f) => { f.hidden = f.dataset.group !== g; });
+    document.querySelectorAll('.m-form[data-group], .m-sect[data-group]').forEach((f) => { f.hidden = f.dataset.group !== g; });
   };
   bar.addEventListener('click', (e) => { const b = e.target.closest('button[data-group]'); if (b) show(b.dataset.group); });
   // 首启屏「去添加 Key」带 group=models 进来, 直接停在加 key 那一页

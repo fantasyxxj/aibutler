@@ -87,8 +87,8 @@ console.log('\n[4] 原语 —— 能力的真实上限');
 
   const names = Object.keys(commands.PRIMITIVES).sort();
   ok(JSON.stringify(names) === JSON.stringify(
-       ['ai_access', 'asset', 'bus', 'db', 'mail', 'message', 'pron', 'record', 'save_file', 'secret', 'speak', 'state', 'web']),
-     `原语就这十三个: ${names.join(' / ')}`);
+       ['ai_access', 'asset', 'bus', 'db', 'llm', 'mail', 'message', 'open', 'pron', 'record', 'save_file', 'secret', 'speak', 'state', 'web']),
+     `原语就这十五个: ${names.join(' / ')}`);
 
   // —— message: 沙箱通往 AI 的唯一一条路(2026-08-21 新增) ——
   // 在它之前, 包里填的东西没有任何办法送到模型那儿, 而失败的样子是"念了一段但 AI 什么都没收到"。
@@ -231,6 +231,34 @@ console.log('\n[6] 原语自己守自己 —— 目录里的 params 不是防线
     const mainSrc = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8');
     const seg = (mainSrc.split("ipcMain.handle('run-command'")[1] || '').slice(0, 1200);
     ok(!/\bbus:/.test(seg), '🔴 个人版的 run-command 没注入 bus(注入了就等于给包开了一条出网的路)');
+  }
+
+  /* ─────────── [open] 点按钮打开另一个插件(作者 12-16) ─────────── */
+  console.log('\n[open] 打开另一个插件: 目标只认声明 · 参数原样交出 · 只给人按 · 永不通知');
+  reset();
+  {
+    const r = commands.registerPackageCommands('desk', {
+      to_flow: { primitive: 'open', target: 'flow_map', full: true, notify_ai: true, ai: true },
+      to_any: { primitive: 'open', target: 'laws' },
+      no_target: { primitive: 'open' },
+      bad_target: { primitive: 'open', target: '../x' },
+      bad_full: { primitive: 'open', target: 'laws', full: 'yes' },
+    });
+    ok(r.added.length === 2 && r.rejected.length === 3, '没写 target / target 不合法 / full 不是真假 的三条拒收');
+    ok(commands.notifyAi('desk.to_flow') === false, '🔴 包写了 notify_ai:true 也不通知 AI(跳转不通知)');
+    ok(commands.catalog()['desk.to_flow'].ai === false, '🔴 包写了 ai:true 也只给人按');
+    ok(!commands.aiCommands('desk').length, 'plugin_call 列不出 open 命令');
+    const x = await commands.run('desk.to_flow', { case: 'C-01', tab: '流向', n: 3, ok: true, target: 'evil' });
+    ok(x.ok && x.open && x.open.id === 'flow_map', '打开的是声明里的 flow_map');
+    ok(x.open.args.case === 'C-01' && x.open.args.tab === '流向' && x.open.args.n === 3 && x.open.args.ok === true, '参数原样交出(目标插件在 d.args / onPush 收到)');
+    ok(x.open.args.target === 'evil' && x.open.id === 'flow_map', '🔴 参数里写 target 改不了打开谁, 只当普通参数');
+    ok(x.open.full === true && x.message === '', 'full 跟声明走; 回执没有要说给 AI 的话');
+    const y = await commands.run('desk.to_any', {});
+    ok(y.ok && y.open.id === 'laws' && !('full' in y.open), '没写 full 就按目标插件自己的 display');
+    const z = await commands.run('desk.to_any', { deep: { a: 1 } });
+    ok(!z.ok && z.code === 'bad_param', '嵌套对象参数拒收(只收一层文字/数字/真假)');
+    const src = fs.readFileSync(path.join(__dirname, 'renderer', 'renderer.js'), 'utf8');
+    ok((src.match(/openFromCommand\(/g) || []).length >= 3, '面板按钮和对话按钮两条路都把 open 回执交给常驻板');
   }
 
   reset();

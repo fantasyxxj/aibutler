@@ -139,7 +139,7 @@ console.log('\n[5] 中档只点名: 教过的规则换个说法落在中档, 不
   fs.writeFileSync(ovPath, JSON.stringify({ tier_hi: 0.99, tier_mid: 0.01, recall_hint_floor: 0, recall_hint_max: 2 }));
   reloadTuning();
   const out = audit('麒麟纹 检索 权重 怎么调', 'user', false);
-  ok(/memory_section these before answering: /.test(out), '中档命中 → 出点名行');
+  ok(/read these with memory_query\(open='…'\) before answering: /.test(out), '中档命中 → 出点名行');
   ok(!/^- #/m.test(out), '🔴 中档不给命题行(只给名字, 错的扫一眼就跳过)');
   ok(!/命题:/.test(out), '🔴 命题行文字一个字都没漏进来');
   const names = (out.match(/before answering: (.*)/) || [, ''])[1].split(', ').filter(Boolean);

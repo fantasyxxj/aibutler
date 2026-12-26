@@ -136,16 +136,19 @@ for (const f of ['memory_disciplines', 'memory_disciplines_heading', 'pinned_hea
 }
 // 删了硬注入就必须有触发句顶上, 否则人格空着醒来还不自知 —— 这才是这次改动真正的风险点。
 const pre = cfg.text('wake/preamble');
-ok(/memory_hot/.test(pre), '触发句点名第一个动作是 memory_hot');
+ok(/first action on waking: `memory_query`/.test(pre), '触发句点名第一个动作是 memory_query');
 ok(/memory_query/.test(pre), '触发句告诉人格规矩/用法自己 memory_query 查');
-ok(/memory_admin\(op='pinned'\)/.test(pre), '触发句给出 pinned 的取用通路');
+// 规矩已整份常驻、红线靠调工具前拦: 醒来正文再点名 memory_admin, 人格醒来就去加载它, 整场会话每次调用多带一份说明
+ok(!/memory_admin/.test(pre), '触发句不再叫人格醒来去加载 memory_admin');
+ok(/these win/.test(cfg.text('prompts/pinned')), '规矩标题写明它压过召回的记忆和出厂默认');
+ok(/wakeBlock\(this\.memoryDir\)/.test(wakeSeg), '醒来正文列出提醒登记簿(不让人格醒来加载 reminder 去核对)');
 // 兜底另一半: 心法确实在出厂知识包里, 不是被删没了
 const leaf = require('../core/config/onboarding/knowledge/leaf_core.json');
 const leafArr = Array.isArray(leaf) ? leaf : (leaf.items || leaf.propositions || leaf.nodes || []);
 const leafTxt = JSON.stringify(leafArr);
 for (const [what, kw] of [
-  ['动前先查', 'memory_query'], ['醒来先 hot', 'memory_hot'],
-  ['用过强化', 'memory_touch'], ['pinned 定义', 'pinned'],
+  ['动前先查', 'memory_query'], ['最近活跃', 'memory_query()'],
+  ['用过强化', 'used='], ['规矩定义', '规矩'],
 ]) ok(leafTxt.includes(kw), `出厂知识包里仍有「${what}」相关命题(砍掉硬注入后的唯一来源)`);
 
 console.log('\n=== [9] 真跑一遍: 唤醒正文确实瘦了 ===');
@@ -154,7 +157,7 @@ const mem9 = path.join(home9, '.memory');
 fs.mkdirSync(mem9, { recursive: true });
 fs.writeFileSync(path.join(mem9, 'MEMORY.md'), '# 便条\n- 🔴 一件没干完的事 → [[project_x]]\n');
 const w9 = require('../core/agent').Butler ? new (require('../core/agent').Butler)(home9, { name: '瘦身测试' }).buildWakePayload() : '';
-ok(w9.includes('memory_hot'), '正文里有触发句');
+ok(w9.includes('first action on waking: `memory_query`'), '正文里有触发句');
 ok(!/你的红线|快查表\(/.test(w9), '正文里没有 pinned 段');
 ok(!/最近在忙啥|热记忆 top/.test(w9), '正文里没有 hot 段');
 ok(!/沉前查重/.test(w9), '正文里没有心法全文');

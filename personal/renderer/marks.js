@@ -49,14 +49,14 @@
   const tt = (k, v) => (typeof t === 'function' ? t(k, v) : k);   // t 是 renderer.js 顶层的 const, 不在 window 上
 
   async function load(sid, force) {
-    if (!sid) return { layout: 'tb', items: [] };
+    if (!sid) return { layout: 'lr', items: [] };
     if (!force && cache.has(sid)) return cache.get(sid);
-    let st = { layout: 'tb', items: [] };
+    let st = { layout: 'lr', items: [] };
     try { const r = await window.butler.sideRead(sid); if (r && !r.error) st = r; } catch (_) {}
     cache.set(sid, st);
     return st;
   }
-  const state = (sid) => cache.get(sid) || { layout: 'tb', items: [] };
+  const state = (sid) => cache.get(sid) || { layout: 'lr', items: [] };
   const unseen = (sid) => state(sid).items.filter((x) => !x.seen).length;
   function put(sid, st) { if (st && !st.error) { cache.set(sid, { layout: st.layout, items: st.items || [] }); emit(sid); paint(); } }
 
@@ -150,7 +150,15 @@
         const src = String(it.text || '').replace(ANY_TOKEN, '');
         const html = typeof window.renderMarkdown === 'function' ? window.renderMarkdown(src) : '';
         if (html) full.innerHTML = html; else full.textContent = src;
-        full.addEventListener('click', (e) => e.stopPropagation());   // 里面选字、点链接不收起
+        full.addEventListener('click', (e) => {
+          e.stopPropagation();   // 里面选字、点链接不收起
+          // stopPropagation also kept the click from the window-level file-link handler (it sits on the chat
+          // stage), so a file path in a mark only opened from the right-click menu (11-16 / 12-15 reports).
+          const a = e.target.closest && e.target.closest('a.filepath');
+          if (!a || !a.dataset.path || !window.butler.openPath) return;
+          e.preventDefault();
+          window.butler.openPath(a.dataset.path, e.metaKey || e.ctrlKey);
+        });
         row.appendChild(full);
       } else {
         row.appendChild(el('div', 'mk-prev', preview(it.text)));

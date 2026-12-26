@@ -43,6 +43,9 @@ const DEFAULTS = {
   },
   language: '',
   theme: 'system',                      // 'system' | 'light' | 'dark' —— 界面深浅, 由 theme-ipc.js 落到 nativeTheme
+  // 没在顶栏 ◫ 切过布局的人格按哪种排(side-state.js): 'lr' 左右 | 'tb' 上下。
+  // 出厂左右(作者 12-15 定, 窗口窄于 1100px 仍按上下排); 首启「常用设置」和系统设置「通用 → 版式」可改。
+  defaultLayout: 'lr',
 };
 
 function file() { return path.join(paths.controlDir(), 'settings.json'); }

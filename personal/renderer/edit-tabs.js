@@ -1,4 +1,4 @@
-// edit-tabs.js — 人格编辑面板分标签页: 基本 · AI · 身份档案 · 连接 · 高级。
+// edit-tabs.js — 人格编辑面板分标签页: 基本 · AI · 身份档案 · 连接 · 扩展 · 高级。
 //
 // 面板本身仍由 manager.js 的 makeEditPanel 拼(字段、事件都在那儿), 这里只在拼好之后
 // 按选择器把每一块认领到某个标签下 —— 不碰字段本身, 保存/取消照旧读整个面板。
@@ -6,9 +6,10 @@
 (() => {
   const TABS = [
     ['basic', 'mgr_tab_basic', ['.e-name', '.avatar-picker', '.e-voice-en']],
-    ['ai', 'mgr_tab_ai', ['.e-acc-sub', '.e-sdk', '.e-model-sel', '.e-think', '.e-wlimit']],
+    ['ai', 'mgr_tab_ai', ['.e-acc-sub', '.e-px-on', '.e-sdk', '.e-model-sel', '.e-think', '.e-wlimit']],   // .e-px-on: 人格级代理那一行(proxy-row.js), 紧跟接入方式
     ['profile', 'mgr_tab_profile', ['.e-persona-md']],
-    ['connect', 'mgr_tab_connect', ['.e-plugin']],
+    ['connect', 'mgr_tab_connect', ['.e-plugin', '.e-mcp']],   // .e-mcp = the Memory MCP block (mcp-panel.js)
+    ['ext', 'mgr_tab_ext', ['.e-mcpext']],   // extension MCP folder, per-persona tick list (mcp-ext-panel.js)
     ['adv', 'mgr_tab_adv', ['.e-wake', '.e-dir']],
   ];
   let last = 'basic';   // 换个人格编辑时停在上次看的那页

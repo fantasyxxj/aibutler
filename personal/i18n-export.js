@@ -1,0 +1,88 @@
+// i18n-export.js — 导出人格选择窗的文案(四种语言)。单独成文件: i18n.js 已过 500 行上限, 同 i18n-quit.js。
+module.exports = (UI) => {
+  const add = (loc, s) => { if (UI[loc]) Object.assign(UI[loc], s); };
+
+  add('zh-CN', {
+    ex_title: '导出「{name}」',
+    ex_core: '一定会导出',
+    ex_core_hint: '记忆和人格本身，不能取消',
+    ex_optional: '其他资料',
+    ex_optional_hint: '勾上的才一起导出。点名字可以打开这个目录，自己拷走也行',
+    ex_optional_none: '人格目录里没有别的资料',
+    ex_open: '打开这个目录',
+    ex_sizing: '统计中…',
+    ex_total: '要导出的大约 {size}',
+    ex_total_pending: '要导出的大约 {size}，还有 {n} 项在统计',
+    ex_volume_note: '超过 2GB 会自动分成几个文件，导入时选其中任意一个就行',
+    ex_cancel: '取消',
+    ex_go: '导出…',
+    ex_progress: '正在导出 {pct}%（{done} / {total}）',
+    ex_done: '已导出 · {size}',
+    ex_done_vols: '已导出 · {size} · 分成了 {n} 个文件',
+    ex_stripped: '凭据没有放进包里（需在新电脑重新填）：{list}',
+    im_progress: '正在导入 {pct}%',
+  });
+
+  add('zh-TW', {
+    ex_title: '導出「{name}」',
+    ex_core: '一定會導出',
+    ex_core_hint: '記憶和人格本身，不能取消',
+    ex_optional: '其他資料',
+    ex_optional_hint: '勾上的才一起導出。點名字可以打開這個目錄，自己拷走也行',
+    ex_optional_none: '人格目錄裡沒有別的資料',
+    ex_open: '打開這個目錄',
+    ex_sizing: '統計中…',
+    ex_total: '要導出的大約 {size}',
+    ex_total_pending: '要導出的大約 {size}，還有 {n} 項在統計',
+    ex_volume_note: '超過 2GB 會自動分成幾個檔案，導入時選其中任意一個就行',
+    ex_cancel: '取消',
+    ex_go: '導出…',
+    ex_progress: '正在導出 {pct}%（{done} / {total}）',
+    ex_done: '已導出 · {size}',
+    ex_done_vols: '已導出 · {size} · 分成了 {n} 個檔案',
+    ex_stripped: '憑據沒有放進包裡（需在新電腦重新填）：{list}',
+    im_progress: '正在導入 {pct}%',
+  });
+
+  add('en', {
+    ex_title: 'Export “{name}”',
+    ex_core: 'Always exported',
+    ex_core_hint: 'Memory and the persona itself — cannot be left out',
+    ex_optional: 'Other files',
+    ex_optional_hint: 'Only ticked items are exported. Click a name to open that folder and copy it yourself if you prefer',
+    ex_optional_none: 'Nothing else in the persona folder',
+    ex_open: 'Open this folder',
+    ex_sizing: 'Counting…',
+    ex_total: 'About {size} to export',
+    ex_total_pending: 'About {size} to export, {n} still being counted',
+    ex_volume_note: 'Anything over 2GB is split into several files — pick any one of them when importing',
+    ex_cancel: 'Cancel',
+    ex_go: 'Export…',
+    ex_progress: 'Exporting {pct}% ({done} / {total})',
+    ex_done: 'Exported · {size}',
+    ex_done_vols: 'Exported · {size} · split into {n} files',
+    ex_stripped: 'Credentials were left out of the package (re-enter them on the new computer): {list}',
+    im_progress: 'Importing {pct}%',
+  });
+
+  add('ja', {
+    ex_title: '「{name}」を書き出す',
+    ex_core: '必ず書き出すもの',
+    ex_core_hint: '記憶と人格そのもの。外せません',
+    ex_optional: 'その他の資料',
+    ex_optional_hint: 'チェックしたものだけ一緒に書き出します。名前をクリックするとフォルダが開くので、自分でコピーしてもかまいません',
+    ex_optional_none: '人格フォルダにほかの資料はありません',
+    ex_open: 'このフォルダを開く',
+    ex_sizing: '集計中…',
+    ex_total: '書き出すのは約 {size}',
+    ex_total_pending: '書き出すのは約 {size}（あと {n} 件集計中）',
+    ex_volume_note: '2GB を超えると自動で複数のファイルに分かれます。読み込むときはどれか一つを選べば大丈夫です',
+    ex_cancel: 'キャンセル',
+    ex_go: '書き出す…',
+    ex_progress: '書き出し中 {pct}%（{done} / {total}）',
+    ex_done: '書き出しました · {size}',
+    ex_done_vols: '書き出しました · {size} · {n} 個のファイルに分割',
+    ex_stripped: '認証情報はパッケージに入れていません（新しいパソコンで入力し直してください）：{list}',
+    im_progress: '読み込み中 {pct}%',
+  });
+};

@@ -148,16 +148,20 @@ class TgNativeChannel {
     let attachments = [];
     try {
       const media = this._pickMedia(m);
+      // 收不了的类型(视频/语音/音频/动图/贴纸)记下类型, 让人格知道有东西没进来, 不静默丢
+      const other = !media && ['video', 'voice', 'audio', 'animation', 'video_note', 'sticker'].find((k) => m[k]);
+      if (other) record.media_skipped = other;
       if (media) {
         const dl = await this._downloadFile(media, u.update_id);
         if (dl) {
           record.file_path = dl.localPath;
           record.media = { mediaType: dl.mediaType, file_name: dl.fileName, size: dl.size };
           if (dl.mediaType && dl.mediaType.startsWith('image/')) attachments.push({ mediaType: dl.mediaType, base64: dl.base64 });
-        }
+        } else record.media_skipped = `${media.fileName} (over 15MB)`;
       }
     } catch (e) {
       this.onLog(`[tg-native:${this.personaName}]⚠ 附件下载失败: ${e && e.message}`);
+      record.media_skipped = record.media_skipped || `attachment (download failed: ${e && e.message})`;
     }
     try {
       fs.mkdirSync(path.dirname(this.cfg.in_file), { recursive: true });

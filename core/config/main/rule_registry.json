@@ -5,6 +5,7 @@
     { "id": "persona_file", "kind": "action", "port": "action", "strength": 4, "check": "industry/app/persona-guard.js", "tools": ["Write", "Edit", "MultiEdit", "Bash"], "text": "industry/app/persona-guard.js", "after": ["fs_path"], "editions": ["industry"] },
     { "id": "self_lock", "kind": "action", "port": "action", "strength": 4, "check": "personal/self-guard.js(经 host.selfGuard)", "tools": ["*"], "text": "personal/self-guard.js", "editions": ["personal"] },
     { "id": "escape_cjk", "kind": "action", "port": "action", "strength": 4, "check": "core/escape-guard.js", "tools": ["*"], "text": "main/escape_guard_reject" },
+    { "id": "cautious_mode", "kind": "action", "port": "action", "strength": 4, "check": "core/cautious-gate.js#hook", "tools": ["*"], "text": "core/cautious-gate.js (R)" },
     { "id": "redline_action", "kind": "action", "port": "action", "strength": 4, "check": "core/redline-guard.js#hook", "tools": ["*"], "text": "redline.correct_action" },
     { "id": "query_first", "kind": "context", "port": "action", "strength": 4, "check": "core/query-first-guard.js", "tools": ["*"], "text": "main/query_first" },
     { "id": "index_hint", "kind": "action", "port": "action", "strength": 2, "check": "core/index-guard.js", "tools": ["*"], "text": "main/index_hooks" },
@@ -23,6 +24,7 @@
     { "id": "name_i18n", "kind": "action", "port": "host", "strength": 3, "check": "industry/app/name-guard.js(业务层)", "text": "industry/app/name-guard.js", "editions": ["industry"] },
     { "id": "checkup_due", "kind": "context", "port": "host", "strength": 2, "check": "core/checkup-gate.js", "text": "main/checkup_nudge" },
     { "id": "compact_tier", "kind": "context", "port": "host", "strength": 2, "check": "core/compact-gate.js", "text": "core/compact-gate.js" },
-    { "id": "memory_session_repeat", "kind": "action", "port": "host", "strength": 2, "check": "core/memory-session-guard.js(工具内)", "text": "core/memory-session-guard.js" }
+    { "id": "memory_session_repeat", "kind": "action", "port": "host", "strength": 2, "check": "core/memory-session-guard.js(工具内)", "text": "core/memory-session-guard.js" },
+    { "id": "user_reaction", "kind": "action", "port": "host", "strength": 2, "check": "core/memory-v2/reaction-gate.js(工具内)", "text": "main/memory_reaction_required" }
   ]
 }

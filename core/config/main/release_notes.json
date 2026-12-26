@@ -1550,10 +1550,10 @@
         "en": "When something changes, the old version steps aside"
       },
       "detail": {
-        "zh-CN": "你改了某个口径或决定（比如截止时间、计算方法），助手记新的时会把旧的标成已取代，之后查到旧的也会注明，不再新旧混用。",
-        "zh-TW": "你改了某個口徑或決定（比如截止時間、計算方法），助手記新的時會把舊的標成已取代，之後查到舊的也會註明，不再新舊混用。",
-        "ja": "締め切りや計算方法などの決めごとを変えると、助手は新しい方を記録するときに古い方を「置き換え済み」にします。以後、古い方が出てきてもそう注記され、新旧が混ざりません。",
-        "en": "When you change a definition or decision (a deadline, a way of counting), the assistant marks the old one as replaced when it records the new one, so the two no longer get mixed up."
+        "zh-CN": "你改了某个口径或决定（比如截止时间、计算方法），助手记新的时会把旧的标成已取代，之后只按新的回答，不再新旧混用。",
+        "zh-TW": "你改了某個口徑或決定（比如截止時間、計算方法），助手記新的時會把舊的標成已取代，之後只按新的回答，不再新舊混用。",
+        "ja": "締め切りや計算方法などの決めごとを変えると、助手は新しい方を記録するときに古い方を「置き換え済み」にします。以後は新しい方だけで答え、新旧が混ざりません。",
+        "en": "When you change a definition or decision (a deadline, a way of counting), the assistant marks the old one as replaced when it records the new one, and from then on answers with the new one only, so the two no longer get mixed up."
       }
     }
   ],
@@ -1686,6 +1686,286 @@
         "zh-TW": "編輯人格時，「用系統設定裡存的 key」排在最前，後面是「Claude Code 訂閱」和「ChatGPT 訂閱」。",
         "ja": "パーソナの編集画面で、システム設定に保存した key が先頭になり、その後に「Claude Code サブスク」と「ChatGPT プラン」が並びます。",
         "en": "When editing a persona, the saved key now comes first, followed by \"Claude Code subscription\" and \"ChatGPT plan\"."
+      }
+    }
+  ],
+  "1.3.0": [
+    {
+      "title": {
+        "zh-CN": "被推翻的旧说法不再混进回答",
+        "zh-TW": "被推翻的舊說法不再混進回答",
+        "ja": "覆された古い言い方が答えに混ざらない",
+        "en": "Overturned answers stay out of replies"
+      },
+      "detail": {
+        "zh-CN": "助手判定一条记忆已被新说法取代后，平时查记忆只会拿到新的那条，旧的关联也一并交给新的。你问「以前是怎么说的、为什么改」，它照样查得到旧说法和理由。在记忆窗口里可以筛出这些旧记忆，不需要的可以删掉。",
+        "zh-TW": "助手判定一條記憶已被新說法取代後，平時查記憶只會拿到新的那條，舊的關聯也一併交給新的。你問「以前是怎麼說的、為什麼改」，它照樣查得到舊說法和理由。在記憶視窗裡可以篩出這些舊記憶，不需要的可以刪掉。",
+        "ja": "ある記憶が新しい言い方に置き換えられたと助手が判定すると、普段の記憶検索では新しい方だけが出てきて、古い方の関連も新しい方に引き継がれます。「前はどう言っていた?なぜ変えた?」と聞けば、古い言い方と理由はこれまでどおり調べられます。記憶ウィンドウではこうした古い記憶を絞り込み、不要なものは削除できます。",
+        "en": "Once the assistant rules that a memory has been replaced by a newer one, everyday memory lookups return only the new one, and the old one's links carry over to it. Ask \"what did you say before, and why did it change?\" and it can still find the old version and the reason. In the memory window you can filter these old memories and delete the ones you don't need."
+      }
+    }
+  ],
+  "1.3.1": [
+    {
+      "title": {
+        "zh-CN": "全屏打开的插件点击时不再左右晃",
+        "zh-TW": "全螢幕開啟的外掛點擊時不再左右晃",
+        "ja": "全画面で開いたプラグインがクリックで左右に揺れなくなりました",
+        "en": "Full-screen plugins no longer jiggle when you click"
+      },
+      "detail": {
+        "zh-CN": "在工作台里全屏打开插件，点一下界面会左右晃一下，开着「始终显示滚动条」时尤其明显。现在不会了。",
+        "zh-TW": "在工作台裡全螢幕開啟外掛，點一下介面會左右晃一下，開著「永遠顯示捲軸」時尤其明顯。現在不會了。",
+        "ja": "ワークベンチで全画面表示したプラグインをクリックすると、画面が左右に少し揺れることがありました（スクロールバーを常に表示する設定で目立ちます）。修正しました。",
+        "en": "In the workbench, clicking inside a full-screen plugin could make it shift sideways, especially with scroll bars set to always show. That is fixed."
+      }
+    }
+  ],
+  "1.3.2": [
+    {
+      "title": {
+        "zh-CN": "同一把 API Key 换模型，不用再关掉人格重开",
+        "zh-TW": "使用同一把 API Key 切換模型，不必再關閉人格重開",
+        "ja": "同じ API キーでモデルを切り替える際に、タブを開き直す必要がなくなりました",
+        "en": "Switch models on the same API key without reopening the tab"
+      },
+      "detail": {
+        "zh-CN": "修复了选了新模型却一直用旧模型回答的问题。回答途中切换时，当前回答不受影响，下一轮使用新模型。",
+        "zh-TW": "修正了選擇新模型後仍一直使用舊模型回答的問題。回答途中切換時，目前的回答不受影響，下一輪會使用新模型。",
+        "ja": "選択後も古いモデルで応答し続ける問題を修正しました。応答中に切り替えると、その応答は中断せず、次のターンから新しいモデルを使います。",
+        "en": "Fixed an issue where replies kept using the previous model. If a reply is in progress, it finishes uninterrupted and the new model takes over on the next turn."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "从聊天卡片直接查看 SOP 步骤",
+        "zh-TW": "從聊天卡片直接查看 SOP 步驟",
+        "ja": "チャットのカードから SOP の手順を直接表示",
+        "en": "Open SOP steps directly from chat"
+      },
+      "detail": {
+        "zh-CN": "点击「查看 SOP」直接打开步骤。卡片里有多条时，点击标题看详情，点击按钮看列表。",
+        "zh-TW": "點選「查看 SOP」直接開啟步驟。卡片有多筆時，點標題看詳細內容，點按鈕看清單。",
+        "ja": "「SOP を見る」で手順が開きます。複数ある場合は、タイトルで個別の手順、ボタンで一覧を表示します。",
+        "en": "Choose View SOP to see the steps. When a card lists multiple SOPs, select a title for its steps or the button for the full list."
+      }
+    }
+  ],
+  "1.3.6": [
+    {
+      "title": {
+        "zh-CN": "Grok、GPT 停下来 25 分钟后，不再空转续上下文",
+        "zh-TW": "Grok、GPT 停下來 25 分鐘後，不再空轉續上下文",
+        "ja": "Grok・GPT は 25 分操作がないと、空のリクエストで会話を維持しなくなります",
+        "en": "On Grok and GPT, after 25 minutes idle it no longer spends a request to keep the chat warm"
+      },
+      "detail": {
+        "zh-CN": "这两家上下文过了一定长度整次按高价收，你离开一会儿再回来，从空的上下文接着说。其它模型照旧。清空线也按模型现算：默认用到窗口 80% 清空，Grok 到 19 万、GPT 到 26 万就清。",
+        "zh-TW": "這兩家上下文過了一定長度整次按高價收，你離開一會兒再回來，從空的上下文接著說。其它模型照舊。清空線也按模型現算：預設用到視窗 80% 清空，Grok 到 19 萬、GPT 到 26 萬就清。",
+        "ja": "この 2 社は文脈が一定の長さを超えるとリクエスト全体が高い料金になるため、しばらく離れて戻ると空の文脈から続けます。他のモデルは従来どおりです。クリアする長さもモデルごとに自動で決まります。既定はウィンドウの 80%、Grok は 19 万、GPT は 26 万トークンです。",
+        "en": "Past a certain length these two vendors bill the whole request at a higher rate, so after a pause the next turn starts from an empty context. Other models are unchanged. The clear point is now worked out per model: 80% of the window by default, 190k tokens on Grok and 260k on GPT."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "删文件、远程写入、改数据库前先问你",
+        "zh-TW": "刪檔案、遠端寫入、改資料庫前先問你",
+        "ja": "ファイル削除・リモートへの書き込み・データベース変更の前に確認します",
+        "en": "Asks before deleting files, writing to remote machines or changing databases"
+      },
+      "detail": {
+        "zh-CN": "谨慎模式关着也一样。可以选允许一次、这件事做完前都允许，或者某个目录、某台主机一直允许。一直允许的会在顶部模型旁显示「已授权 N」，点开可以逐条撤销。按钮跟着界面语言。",
+        "zh-TW": "謹慎模式關著也一樣。可以選允許一次、這件事做完前都允許，或者某個目錄、某台主機一直允許。一直允許的會在頂部模型旁顯示「已授權 N」，點開可以逐條撤銷。按鈕跟著介面語言。",
+        "ja": "慎重モードがオフでも同じです。1 回だけ許可・この作業が終わるまで許可・特定のフォルダやホストを常に許可、から選べます。常に許可したものは上部のモデル表示の横に「許可済み N」と出て、開くと 1 件ずつ取り消せます。ボタンは画面の言語に合わせます。",
+        "en": "Even with cautious mode off. Choose allow once, allow until this job is done, or always allow a folder or host. Always-allowed items show as \"Allowed N\" next to the model at the top; open it to revoke them one by one. The buttons follow the interface language."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "TG 发来的长消息不再被截断",
+        "zh-TW": "TG 傳來的長訊息不再被截斷",
+        "ja": "TG の長いメッセージが途中で切れなくなりました",
+        "en": "Long Telegram messages are no longer cut off"
+      },
+      "detail": {
+        "zh-CN": "以前超过 200 字的部分会丢。发来语音、视频、贴纸或超过 15MB 的文件收不了时，人格会告诉你请改成照片或小文件重发。",
+        "zh-TW": "以前超過 200 字的部分會遺失。傳來語音、影片、貼圖或超過 15MB 的檔案收不到時，人格會告訴你請改成照片或小檔案重傳。",
+        "ja": "以前は 200 文字を超えた部分が失われていました。音声・動画・スタンプや 15MB を超えるファイルを受け取れないときは、写真か小さいファイルで送り直すよう伝えます。",
+        "en": "Anything past 200 characters used to be lost. When a voice note, video, sticker or a file over 15MB cannot be received, the persona tells you to resend it as a photo or a smaller file."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "插件第一次连某个网站前先问你",
+        "zh-TW": "外掛第一次連某個網站前先問你",
+        "ja": "プラグインが初めてあるサイトに接続する前に確認します",
+        "en": "Asks you before a plugin connects to a site for the first time"
+      },
+      "detail": {
+        "zh-CN": "弹框写明是哪个插件、要连哪个网站。允许过的以后不再问，可以在 设置 › 工具 › 插件联网 里逐条撤回；不允许的这次不连，下次用到再问。",
+        "zh-TW": "彈框寫明是哪個外掛、要連哪個網站。允許過的以後不再問，可以在 設定 › 工具 › 外掛聯網 裡逐條撤回；不允許的這次不連，下次用到再問。",
+        "ja": "どのプラグインがどのサイトに接続するかをダイアログで示します。許可したものは次から聞かず、設定 › ツール › プラグインの接続 で 1 件ずつ取り消せます。許可しなければ今回は接続せず、次に使う時にまた聞きます。",
+        "en": "The dialog names the plugin and the site. Once allowed it doesn't ask again, and you can take each one back in Settings › Tools › Plugin connections; if you don't allow it, nothing connects this time and it asks again next time."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "对话里的插件面板可以关掉",
+        "zh-TW": "對話裡的外掛面板可以關掉",
+        "ja": "会話の中のプラグイン画面を閉じられます",
+        "en": "Plugin panels inside the chat can be closed"
+      },
+      "detail": {
+        "zh-CN": "面板右上角有 ✕，关掉后原地留一行「已关闭 · 重新打开」，想再用点一下就回来。",
+        "zh-TW": "面板右上角有 ✕，關掉後原地留一行「已關閉 · 重新打開」，想再用點一下就回來。",
+        "ja": "画面の右上に ✕ があります。閉じるとその場に「閉じました · もう一度開く」の 1 行が残り、押せば元に戻ります。",
+        "en": "There's an ✕ at the top right. After closing, a line \"closed · Open again\" stays in its place; click it to bring the panel back."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "删掉的插件，开着的面板跟着关",
+        "zh-TW": "刪掉的外掛，開著的面板跟著關",
+        "ja": "削除したプラグインの開いている画面も一緒に閉じます",
+        "en": "Deleting a plugin also closes its open panels"
+      },
+      "detail": {
+        "zh-CN": "以前删了插件，屏幕上还开着的旧面板会一直在后台调已经不存在的功能，还会把助手叫起来处理。现在顶部和侧栏的面板直接撤掉，对话里的显示「这个插件已经删掉了」。",
+        "zh-TW": "以前刪了外掛，螢幕上還開著的舊面板會一直在背景呼叫已經不存在的功能，還會把助手叫起來處理。現在頂部和側欄的面板直接撤掉，對話裡的顯示「這個外掛已經刪掉了」。",
+        "ja": "以前はプラグインを削除しても、開いたままの古い画面が裏で存在しない機能を呼び続け、そのたびにアシスタントが起こされていました。今は上部と横の画面はそのまま消え、会話の中のものは「このプラグインは削除されました」と表示します。",
+        "en": "Before, an old panel left open after its plugin was deleted kept calling features that no longer existed, waking the assistant each time. Now panels at the top and on the side are removed, and ones inside the chat show \"This plugin has been deleted\"."
+      }
+    }
+  ],
+  "1.3.7": [
+    {
+      "title": {
+        "zh-CN": "删文件、远程、改数据库前的确认问得更准了",
+        "zh-TW": "刪檔案、遠端、改資料庫前的確認問得更準了",
+        "ja": "ファイル削除・リモート操作・データベース変更の確認がより正確になりました",
+        "en": "The check before deleting files, touching remote machines or changing databases is more accurate"
+      },
+      "detail": {
+        "zh-CN": "只看不改的远程命令、两头都在本机的复制、内存里的临时数据库不再来问你。「一直允许」按钮上写的目录、主机或数据库文件，就是这条命令真正要动的那一个；认不准的时候只给「允许一次」和「这件事做完前都允许」。",
+        "zh-TW": "只看不改的遠端命令、兩頭都在本機的複製、記憶體裡的暫存資料庫不再來問你。「一直允許」按鈕上寫的資料夾、主機或資料庫檔案，就是這條命令真正要動的那一個；認不準的時候只給「允許一次」和「這件事做完前都允許」。",
+        "ja": "見るだけのリモートコマンド、両端ともこのマシン内のコピー、メモリ上の一時データベースでは確認しなくなりました。「常に許可」ボタンに出るフォルダ・ホスト・データベースファイルは、そのコマンドが実際に触る対象です。特定できないときは「1 回だけ許可」と「この作業が終わるまで許可」だけを出します。",
+        "en": "Read-only remote commands, copies where both ends are on this machine, and throwaway in-memory databases no longer ask you. The folder, host or database file on the \"Always allow\" button is the one the command really touches; when it cannot be pinned down, you only get \"Allow once\" and \"Allow until this job is done\"."
+      }
+    }
+  ],
+  "1.3.8": [
+    {
+      "title": {
+        "zh-CN": "授权分成三档，顶栏直接切换",
+        "zh-TW": "授權分成三檔，頂欄直接切換",
+        "ja": "許可は 3 段階に。上部のボタンでそのまま切り替え",
+        "en": "Three permission levels, switchable from the top bar"
+      },
+      "detail": {
+        "zh-CN": "模型按钮右边的「授权」按钮点开就能选：谨慎（改文件、跑脚本、删除、联网、改系统设置都先问你）、默认（只问删除、连远程改东西、写数据库、改系统设置）、不问（都不问）。人格管理里也是同样三档，原来的两个勾选框合成了这一个。",
+        "zh-TW": "模型按鈕右邊的「授權」按鈕點開就能選：謹慎（改檔案、跑腳本、刪除、連網、改系統設定都先問你）、預設（只問刪除、連遠端改東西、寫資料庫、改系統設定）、不問（都不問）。人格管理裡也是同樣三檔，原本的兩個勾選框合成了這一個。",
+        "ja": "モデルボタンの右の「許可」ボタンから選べます：慎重（ファイル変更・スクリプト実行・削除・ネット接続・システム設定の変更を先に確認）、標準（削除・リモートでの変更・DB 書き込み・システム設定の変更だけ確認）、確認しない（何も確認しない）。ペルソナ管理も同じ 3 段階になり、以前の 2 つのチェックボックスはこれにまとまりました。",
+        "en": "Click the Permissions button right of the model button to choose: Cautious (asks before changing files, running scripts, deleting, going online or changing system settings), Default (asks only before deleting, changing things on remote machines, writing databases or changing system settings), or Don't ask. Persona settings use the same three levels in place of the two old checkboxes."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "要你点头时，对话里出一张卡片",
+        "zh-TW": "要你點頭時，對話裡出一張卡片",
+        "ja": "確認が必要なときは会話にカードが出ます",
+        "en": "An approval card in the chat when it needs your OK"
+      },
+      "detail": {
+        "zh-CN": "卡片写明这一步要做什么：哪段命令、跑哪个脚本（能点开看内容）、写或删哪个文件、连哪台机器，以及为什么要做。点一次「这一次允许」就放行，点「以后这条都允许」就记住；脚本内容一改，会重新问你，并标出改了哪几行。",
+        "zh-TW": "卡片寫明這一步要做什麼：哪段指令、跑哪個腳本（能點開看內容）、寫或刪哪個檔案、連哪台機器，以及為什麼要做。點一次「這一次允許」就放行，點「以後這條都允許」就記住；腳本內容一改，會重新問你，並標出改了哪幾行。",
+        "ja": "カードには、このステップで何をするか（どのコマンドか、どのスクリプトを実行するか（クリックで中身を確認）、どのファイルを書く・消すか、どのマシンにつなぐか）と、その理由が書かれます。「今回だけ許可」を 1 回押せば通り、「今後はこれを許可」で覚えます。スクリプトの中身が変わると、変わった行を示してもう一度確認します。",
+        "en": "The card says what the step will do — which command, which script it runs (click to see its contents), which file it writes or deletes, which machine it connects to — and why. One click on \"Allow this once\" lets it through; \"Always allow this\" remembers it. If a script's contents change, it asks again and marks the changed lines."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "人格设置里的授权勾选框显示真实状态",
+        "zh-TW": "人格設定裡的授權選項顯示真實狀態",
+        "ja": "ペルソナ設定の許可の表示が実際の状態と一致",
+        "en": "Persona settings show the real permission state"
+      },
+      "detail": {
+        "zh-CN": "以前人格自己开了谨慎模式，设置里却显示没勾，勾上后还会自己弹回去。现在显示的就是实际的档位。",
+        "zh-TW": "以前人格自己開了謹慎模式，設定裡卻顯示沒勾，勾上後還會自己彈回去。現在顯示的就是實際的檔位。",
+        "ja": "以前はペルソナが自分で慎重モードにしても設定ではオフに見え、チェックしても元に戻ることがありました。今は実際の段階が表示されます。",
+        "en": "Before, settings could show cautious mode off while the persona had turned it on, and a ticked box could flip back. They now show the actual level."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "关闭时不再一直卡在「正在存档」",
+        "zh-TW": "關閉時不再一直卡在「正在存檔」",
+        "ja": "終了時に「保存中」のまま止まらなくなりました",
+        "en": "Quitting no longer sits on \"Saving\""
+      },
+      "detail": {
+        "zh-CN": "闲着没干活的人格关闭时不再排队存档；还要存的，框里会写着谁在排队、正在存的已等了几秒，并且一开始就有「不等了，强制关闭」按钮，没存完的下次打开还能接着存。",
+        "zh-TW": "閒著沒做事的人格關閉時不再排隊存檔；還要存的，框裡會寫著誰在排隊、正在存的已等了幾秒，並且一開始就有「不等了，強制關閉」按鈕，沒存完的下次打開還能接著存。",
+        "ja": "何もしていなかったペルソナは終了時に保存の順番待ちをしなくなりました。保存が必要な場合は、誰が順番待ちか・保存中のものが何秒待っているかが表示され、最初から「待たずに強制終了」ボタンがあります。保存しきれなかった分は次回起動時に続けて保存できます。",
+        "en": "Personas that were just sitting idle no longer queue up to save when you quit. When saving is needed, the box shows who is waiting in line and how many seconds the current one has waited, with \"Close now without waiting\" available from the start; anything unsaved can still be saved next launch."
+      }
+    }
+  ],
+  "1.3.9": [
+    {
+      "title": {
+        "zh-CN": "登录、测试密钥失败时，直接告诉你原因和怎么办",
+        "zh-TW": "登入、測試金鑰失敗時，直接告訴你原因和怎麼辦",
+        "ja": "ログインやキーのテストに失敗したら、理由と直し方を表示",
+        "en": "When sign-in or a key test fails, it tells you why and what to do"
+      },
+      "detail": {
+        "zh-CN": "ChatGPT 订阅登录、Claude 订阅登录、API 密钥「测试」、拉模型清单这几处失败时，卡片上会一直显示一句原因和修法，比如「当前地区不能用，请开代理」「连不上服务器」「登录超时」，还会带上你现在的代理状态。以前连不上服务器时，「测试」也可能显示成绿色。",
+        "zh-TW": "ChatGPT 訂閱登入、Claude 訂閱登入、API 金鑰「測試」、拉模型清單這幾處失敗時，卡片上會一直顯示一句原因和修法，例如「目前地區不能用，請開代理」「連不上伺服器」「登入逾時」，還會附上你現在的代理狀態。以前連不上伺服器時，「測試」也可能顯示成綠色。",
+        "ja": "ChatGPT サブスクのログイン、Claude サブスクのログイン、API キーの「テスト」、モデル一覧の取得に失敗したとき、カードに理由と直し方が表示されたままになります（「この地域では使えません。プロキシをオンにしてください」「サーバーにつながりません」「ログインがタイムアウトしました」など）。今のプロキシの状態も一緒に出ます。以前はサーバーにつながらなくても「テスト」が緑になることがありました。",
+        "en": "When ChatGPT sign-in, Claude sign-in, an API key Test or fetching the model list fails, the card keeps showing one line with the reason and the fix (for example \"not available in your region, turn on a proxy\", \"can't reach the server\", \"sign-in timed out\"), plus your current proxy state. Before, Test could even turn green when the server was unreachable."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "ChatGPT 登录更简单",
+        "zh-TW": "ChatGPT 登入更簡單",
+        "ja": "ChatGPT のログインがシンプルに",
+        "en": "Simpler ChatGPT sign-in"
+      },
+      "detail": {
+        "zh-CN": "已登录时只显示邮箱和「退出」；没登录时只有一个「登录 ChatGPT」按钮，点开会列出用过的账号（上次用的排第一）和「登录新账号」。要换账号，先退出再登录。",
+        "zh-TW": "已登入時只顯示信箱和「登出」；沒登入時只有一個「登入 ChatGPT」按鈕，點開會列出用過的帳號（上次用的排第一）和「登入新帳號」。要換帳號，先登出再登入。",
+        "ja": "ログイン中はメールアドレスと「ログアウト」だけ。未ログインなら「ChatGPT にログイン」ボタンが 1 つで、押すと使ったことのあるアカウント（前回のものが先頭）と「新しいアカウントでログイン」が並びます。アカウントを変えるときは、ログアウトしてからログインします。",
+        "en": "Signed in, you see your email and Sign out. Signed out, there is one Sign in to ChatGPT button that lists the accounts you have used (last used first) plus a new account. To switch accounts, sign out and sign in again."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "每个人格可以单独选用不用代理",
+        "zh-TW": "每個人格可以單獨選用不用代理",
+        "ja": "ペルソナごとにプロキシを使うか選べる",
+        "en": "Each persona can use the proxy or not"
+      },
+      "detail": {
+        "zh-CN": "系统设置里开了网络代理后，顶栏会多一个代理按钮，可以让当前人格「用代理」或「不用代理」。顶栏的模型、授权、代理三个快捷按钮一起由「快捷切换」开关控制，默认打开。没开代理时，代理按钮不显示。",
+        "zh-TW": "系統設定裡開了網路代理後，頂欄會多一個代理按鈕，可以讓目前人格「用代理」或「不用代理」。頂欄的模型、授權、代理三個快捷按鈕一起由「快捷切換」開關控制，預設開啟。沒開代理時，代理按鈕不顯示。",
+        "ja": "システム設定でネットワークプロキシをオンにすると、上部にプロキシボタンが出て、今のペルソナを「プロキシを使う」「使わない」から選べます。上部のモデル・許可・プロキシの 3 つのボタンは「クイック切り替え」でまとめて表示／非表示にでき、最初はオンです。プロキシがオフのときはボタンは出ません。",
+        "en": "With a network proxy turned on in Settings, a proxy button appears in the top bar so the current persona can use the proxy or go direct. The model, permissions and proxy buttons in the top bar are shown together by the Quick switches setting, on by default. With no proxy on, the proxy button is hidden."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "新人格还在熟悉自己时，你的话会排队等它",
+        "zh-TW": "新人格還在熟悉自己時，你的話會排隊等它",
+        "ja": "新しいペルソナが準備中のとき、メッセージは順番待ちに",
+        "en": "Messages wait while a new persona is getting set up"
+      },
+      "detail": {
+        "zh-CN": "刚建好的人格要先花几分钟熟悉自己。这时你发的话会先等着，它准备好后第一个单独回你，不会和准备工作混在一起做，窗口里会显示一行提示。最多等 10 分钟。往上翻聊天记录时，也不会再把同一段对话显示两遍。",
+        "zh-TW": "剛建好的人格要先花幾分鐘熟悉自己。這時你發的話會先等著，它準備好後第一個單獨回你，不會和準備工作混在一起做，視窗裡會顯示一行提示。最多等 10 分鐘。往上翻聊天紀錄時，也不會再把同一段對話顯示兩遍。",
+        "ja": "作ったばかりのペルソナは、最初の数分で自分のことを確認します。その間に送ったメッセージは待機し、準備が終わったら最初に単独で返事をします。準備作業と混ざることはありません（画面に案内が 1 行出ます）。待つのは最長 10 分です。会話を上にさかのぼったとき、同じやりとりが 2 回表示されることもなくなりました。",
+        "en": "A newly created persona spends a few minutes getting to know itself. Anything you send meanwhile waits, then gets its own reply first once it is ready, instead of being mixed into the setup; a line on screen tells you so. The wait is at most 10 minutes. Scrolling up the chat no longer shows the same conversation twice."
       }
     }
   ]

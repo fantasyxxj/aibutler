@@ -146,7 +146,7 @@ function defaultWakePhrase(name) {
 }
 
 // 该人格要启用的外部 MCP server 名单(mcp.json: {"servers":["dc-platform"]}); 缺省 []。
-// 名字对应 ~/.claude.json 的 mcpServers.<name>。让"数据专家"人格接上 dc-platform 工具,
+// 名字对应扩展 MCP 目录 <数据目录>/mcp/<name>/(core/mcp-ext.js; 12-22 前是 ~/.claude.json 的 mcpServers)。让"数据专家"人格接上 dc-platform 工具,
 // 中央管家等普通人格不接(上下文干净、不被 200k 工具 schema 灌满)。
 function loadMcpServers(homeDir, memoryDir) {
   for (const p of [path.join(memoryDir, 'mcp.json'), path.join(homeDir, 'mcp.json')]) {

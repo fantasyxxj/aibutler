@@ -32,10 +32,14 @@ class OpsMixin {
     return { key, done: true };
   }
 
+  // 可嵌套: 里层直接并进外层那一个事务(SQLite 不认 BEGIN 套 BEGIN)。作废转边(edge-journal.js)既会被单独调,
+  // 也会在 split 那种整体事务里经 upsertNode 被调到, 两种都得是一个原子动作。
   transaction(fn) {
+    if (this._txDepth) { this._txDepth++; try { return fn(); } finally { this._txDepth--; } }
     this.db.exec('BEGIN');
-    try { const r = fn(); this.db.exec('COMMIT'); return r; }
-    catch (e) { try { this.db.exec('ROLLBACK'); } catch (_) {} throw e; }
+    this._txDepth = 1;
+    try { const r = fn(); this._txDepth = 0; this.db.exec('COMMIT'); return r; }
+    catch (e) { this._txDepth = 0; try { this.db.exec('ROLLBACK'); } catch (_) {} throw e; }
   }
 
   // —— 向量 ——————————————————————————————————————————————

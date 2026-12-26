@@ -58,6 +58,12 @@ has('向下取整', 'math', { expr: '4980*1.08', round: 'floor' }, 'floor 5378')
 has('括号优先级', 'math', { expr: '(2+3)*4-6/2' }, '= 17');
 has('不是算式就拒', 'math', { expr: 'process.exit()' }, '⚠️');
 has('除以零', 'math', { expr: '5/0' }, '⚠️');
+has('千分号照原样写(12-17 0.5‰ 被换算两遍)', 'math', { expr: '1180000*0.5‰' }, '= 590');
+has('千分号回显换算', 'math', { expr: '1180000*0.5‰' }, '0.5‰ = 0.0005');
+has('百分号', 'math', { expr: '1180000*30%' }, '= 354000');
+has('括号后百分号', 'math', { expr: '800*(1+13%)' }, '= 904');
+has('取余写 mod', 'math', { expr: '17 mod 5' }, '= 2');
+has('% 不再是取余', 'math', { expr: '10%3' }, 'mod');
 
 console.log('\n[4] 参数校验');
 has('未知 op', 'nope', {}, 'Available: date / time / math');

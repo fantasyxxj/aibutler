@@ -86,6 +86,13 @@ const cipher = { available: () => true, encrypt: (t) => Buffer.from('X' + t), de
   ok(x.ok && x.data.body.url === '/json?x=1', '名单内跳转照跟');
   x = await commands.run('weather.out', {}, ctx);
   ok(!x.ok && x.code === 'redirect_blocked', `跳出名单当场停: ${x.message}`);
+  const asked = []; const before = seen.length;
+  x = await commands.run('weather.get', { city: 'a' }, { ...ctx, netApprove: async (pkg, host) => { asked.push(`${pkg} ${host}`); return false; } });
+  ok(!x.ok && x.code === 'not_allowed' && seen.length === before, `用户不允许就一个字节不发: ${x.message}`);
+  ok(asked.length === 1 && asked[0].startsWith('weather '), `问的是「这个包 × 这台主机」: ${asked[0]}`);
+  asked.length = 0;
+  x = await commands.run('weather.hop', {}, { ...ctx, netApprove: async (pkg, host) => { asked.push(host); return true; } });
+  ok(x.ok && asked.length === 2, `跳转的每一跳都先问: ${asked.join(' → ')}`);
   x = await commands.run('weather.big', {}, ctx);
   ok(!x.ok && x.code === 'too_large', `超过上限不收: ${x.message}`);
 

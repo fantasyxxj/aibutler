@@ -8,7 +8,8 @@
 //   1. 检索 haystack: v1 是 id+title / description, v2 是 slug+title+keywords / claim。
 //      老 id 本身是检索文本(命中拿 3 分), 换数字主键后这份信号靠 slug+keywords 补回来。
 //   2. pinned 不再是 importance 的一档, 也不进热度: 它是常驻层, 每个会话整份注入。
-//   3. supersedes 成边之后有了执行力: 召回时引擎强制附带「已被 X 推翻」, 不再是 nodes 上一个没人看的字段。
+//   3. supersedes 成边之后有了执行力: 1.3 起普通召回查不到被推翻的, 命中它时换成推翻者(memory-v2/supersede-recall.js),
+//      它的边转给推翻者(store-v2/edge-journal.js) —— 不再是 nodes 上一个没人看的字段。
 //   4. 写路径全进 DB, 修订历史由 store 内建, 不再有 _revisions/*.jsonl 旁路。
 //
 // 2026-08-24 拆包(内核抽包第 2 步): 本文件只剩类骨架与组装。
@@ -86,6 +87,7 @@ mixin(MemoryGraphV2,
   require('./memory-v2/doctor'),
   require('./memory-v2/cheatsheets'),
   require('./memory-v2/aspect-recall'),
+  require('./memory-v2/supersede-recall'),
 );
 
 // 🔴 这几个档位值是【模块加载时的快照】, 与拆包前一致 —— 拆包前它们是 let, reloadTuning()

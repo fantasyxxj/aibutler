@@ -19,6 +19,7 @@ async function wireChannels(s, entry, { cfg, log, handoff }) {
   if (!s.channels && handoff) {
     s.channels = handoff.host;
     s.channels.onMessage = onMessage;
+    s.channels.addBuiltin('mcp', require('../mcp-questions').channel(s.butler.memoryDir));
     s.butler.setChannelHost(s.channels);
     handoff.buf.forEach(onMessage);
     return;
@@ -30,6 +31,8 @@ async function wireChannels(s, entry, { cfg, log, handoff }) {
       onMessage,
     });
   }
+  s.channels.addBuiltin('mcp', require('../mcp-questions').channel(s.butler.memoryDir));   // memory MCP questions are answered here (send_message channel=mcp)
+  s.butler.setChannelHost(s.channels);   // before install: the stream's tool whitelist reads channelHost.list() when it is built
   await s.channels.install(specs);
   s.butler.setChannelHost(s.channels);
 }

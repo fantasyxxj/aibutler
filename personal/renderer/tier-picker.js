@@ -24,7 +24,7 @@
   // 键名写成字面量: test-i18n 靠扫源码认键
   const label = (t, k) => ({ top: t('tier_top'), strong: t('tier_strong'), daily: t('tier_daily'), cheap: t('tier_cheap') }[k]);
   const why = (t, r) => ({ auth: t('tier_why_auth'), quota: t('tier_why_quota'), no_model: t('tier_why_no_model'), rate: t('tier_why_rate'),
-    upstream: t('tier_why_upstream'), network: t('tier_why_network'), list_failed: t('tier_why_list_failed'), no_models: t('tier_why_no_models'),
+    upstream: t('tier_why_upstream'), network: t('tier_why_network'), region: t('tier_why_region'), list_failed: t('tier_why_list_failed'), no_models: t('tier_why_no_models'),
     no_key: t('tier_why_no_key'), not_open: t('tier_why_not_open') }[r] || t('tier_why_error'));
 
   // opts: { t, credentialId(), onChange({ model, tier, ok }), tier?, currentModel()?, onManual(on)? }

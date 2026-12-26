@@ -185,7 +185,7 @@ const HB = '[[HEARTBEAT]] keepalive';
   ok(!/_muteUntilSeq|_muteArmedAtResult|claimTurn/.test(src + csrc + rd('core', 'agent.js') + rd('core', 'agent', 'turn-release.js') + rd('core', 'agent', 'compact.js')),
      '🔴 猜轮次的老判法(计数追赶 / 开轮时全认领)已彻底拆掉');
   ok(/turnMute\.endTurn\(this\)/.test(csrc), 'consume 收尾时结束这一轮的静音');
-  ok(/this\._emit\('onTurnEnd', \{ interrupted, muted: _wasMuted, compactReason, held \}\)/.test(csrc) && !/'onResult', \{[^}]*compactReason/.test(csrc),
+  ok(/this\._emit\('onTurnEnd', \{ interrupted, muted: _wasMuted, compactReason, mcpLoad, held \}\)/.test(csrc) && !/'onResult', \{[^}]*compactReason/.test(csrc),
      '🔴 压缩信号走 onTurnEnd, 不再挂在会被静音掐掉的 onResult 上');
   ok(/askOpts: \{[^}]*_mute: true/.test(rd('core', 'agent', 'compact.js')), '沉淀轮自己带 _mute 提交');
   const asrc = rd('core', 'agent.js');

@@ -169,5 +169,14 @@ ok(/factory\.syncFactory/.test(birthSrc), '出生走同一个同步器(不留第
   ok(has(factory.loadFactoryItems({ packs: pack('99.0.0') })), '新版下发包替换随包那份');
 }
 
+{
+  console.log('\n[没写 title 的条目]');   // 12-18: itemToNode 用了没定义的 slug, 整趟同步直接崩(企业版岗位包的规矩条目都不带 title)
+  const g = mkGraph();
+  let st = null;
+  try { st = factory.syncFactory(g, { name: NAME, items: [{ slug: 'feedback_no_title', type: 'feedback', claim: '没有 title 也能进库。', keywords: 'x' }], log: () => {} }); } catch (e) { st = { err: e.message }; }
+  ok(st && !st.err && st.created === 1, `没 title 的条目照样建出来${st && st.err ? `(崩: ${st.err})` : ''}`);
+  ok(nodeOf(g, 'feedback_no_title') && nodeOf(g, 'feedback_no_title').title === 'feedback_no_title', '标题用 slug 兜底');
+}
+
 console.log(`\n${fail === 0 ? 'PASS' : 'FAIL'} ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

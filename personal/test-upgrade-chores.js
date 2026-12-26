@@ -59,7 +59,7 @@ const byKey = (k) => st.choresPending().find((c) => c.key === k);
 assert(n >= 1, true, '引擎自检派出来了');
 const chore = byKey('pinned_over_quota@0.0.58');
 assert(!!chore, true, '派的是快查表超配额那件');
-assert(/pinned set/.test(chore.title), true, '标题说清了要干什么');
+assert(/Trim your rules/.test(chore.title), true, '标题说清了要干什么');
 assert(chore.title.includes(String(audit.used)), true, '标题带实数 (不是写死的占位数字)');
 assert(/feedback_reply_to_the_channel_it_came_from/.test(chore.detail), true,
   '🔴 点名了这次被顶掉的出厂条目 —— 老实现只有一行 stdout, 用户和人格都不知道少了什么');
@@ -70,6 +70,27 @@ st.choreDone(chore.key);
 const n2 = b._enqueueUpgradeChores({ pinnedBlocked: [] }, '0.0.59');
 assert(n2 >= 1, true, '没有条目被挡也照样派 (否则老库永远轮不到收拾)');
 assert(/costs on every reply/.test(byKey('pinned_over_quota@0.0.59').detail), true, '说明里讲清了为什么现在就得收');
+
+console.log('\n=== [4.4] 引擎自检: 拦不住的红线交人格归类; 没有就不派、老库不崩 ===');
+{
+  const none = b._enqueueUpgradeChores({ pinnedBlocked: [] }, '0.0.60');
+  assert(!st.choresPending().some((c) => c.key === 'redline_triage@0.0.60'), true, '一条红线都没有 → 不派归类');
+  const { unenforceableRedlines } = require('../core/redline-guard');
+  assert(unenforceableRedlines(null).length + unenforceableRedlines({ redlines() { throw new Error('no such table: redlines'); } }).length, 0,
+    '🔴 老库没有红线表 / 查询报错 → 当没有, 不往外抛');
+  const prose = st.upsertNode({ slug: 'feedback_old_prose_redline', title: '老红线', claim: '要杀进程之前先问', type: 'feedback' });
+  st.setRedline(prose, { trigger_pattern: '要 kill / pkill 任何进程之前' });
+  const empty = st.upsertNode({ slug: 'feedback_old_empty_redline', title: '空触发', claim: '回话用敬语', type: 'feedback' });
+  st.setRedline(empty, { trigger_pattern: '' });
+  const real = st.upsertNode({ slug: 'feedback_real_redline', title: '真红线', claim: '不 rm -rf', type: 'feedback' });
+  st.setRedline(real, { trigger_pattern: 'Bash:\\brm\\s+-rf' });
+  b._enqueueUpgradeChores({ pinnedBlocked: [] }, '0.0.61');
+  const c = byKey('redline_triage@0.0.61');
+  assert(!!c && /Sort out 2 redlines/.test(c.title), true, '只数拦不住的两条(人话触发 + 空触发)');
+  assert(!!c && /feedback_old_prose_redline/.test(c.detail) && /feedback_old_empty_redline/.test(c.detail) && !/feedback_real_redline/.test(c.detail), true, '清单点名那两条, 不含能拦的那条');
+  assert(!!c && /set_rule/.test(c.detail) && /hooks\.json/.test(c.detail) && /off=true/.test(c.detail), true, '四种去处都给了可照抄的调用');
+  void none;
+}
 
 console.log('\n=== [4.5] 引擎自检: 命题行带日期就派活(存量清洗必须跟着版本走, 不能只有作者自己清) ===');
 {
@@ -113,7 +134,7 @@ assert(wake.includes(`${st.choresPending().length} things`), true, '报了件数
 assert(wake.includes("memory_admin(op='chore_done'"), true, '告诉了它做完怎么标');
 assert(st.choresPending().every((c) => wake.includes(c.key)), true,
   '每件都给了 key (漏一件那件就永远标不掉)');
-assert(/memory_admin\(op='pinned'\)/.test(wake), true, '告诉了它先用哪个工具看全表');
+assert(/memory_admin\(op='rules'\)/.test(wake), true, '告诉了它先用哪个工具看全表');
 assert(/must apply in every reply/.test(wake), true, '给了判据 —— 只留每句回话都要用的');
 
 console.log('\n=== [6] 没做完就一直端, 做完自己消失 ===');
@@ -149,44 +170,10 @@ assert(/renderer\/style\.css/.test('renderer/style.css')
   && /update-note/.test(fs.readFileSync(path.join(__dirname, 'renderer', 'style.css'), 'utf8')), true,
   '卡片样式在 (不然继承 system 的居中灰 12px, 长文没法读)');
 
-console.log('\n=== [10] 出厂包带的 chore: 红线与 pinned 分家要主动告诉人格 ===');
-// v2 把红线从 importance 拆成了独立表, 但知识只躺在库里 = 人格不查就不知道。棒头真副本实测:
-// pinned 表 0 条 · redlines 2 条 —— 分家发生了, 它一次没归位过。所以这版必须派活, 不是等它自己发现。
+console.log('\n=== [10] 出厂包不再带「红线与 pinned 分家」那件老任务 ===');
+// 8 月那件教的是「没触发条件的也搬进红线」, 跟 12-23 定的「拦不住的不叫红线、改叫规矩」正相反, 而出厂 chore 新生人格也会收到。
 const factory2 = require('../core/factory-sync.js');
-const split = factory2.loadFactoryChores({ isButler: false }).find((c) => c.key === 'redline_pinned_split');
-assert(!!split, true, '出厂包(leaf_core)带得出这条 chore');
-assert(factory2.loadFactoryChores({ isButler: true }).some((c) => c.key === 'redline_pinned_split'),
-  true, '管家版也拿得到 (两边都要归位)');
-assert(/@/.test(split ? split.key : '@'), false,
-  '🔴 key 不带版本号 —— 带了就每升一版复活一次, 而这是一次性的活');
-assert(/memory_admin\(op='set_redline'\)/.test(split.detail) && /memory_admin\(op='set_pinned'\)/.test(split.detail), true,
-  '给出动手用的两个工具 (只讲区别不给工具 = 听完还是不知道怎么归位)');
-assert(/memory_admin\(op='redlines'\)/.test(split.detail) && /memory_admin\(op='pinned'\)/.test(split.detail), true,
-  '先让它看自己两张表的现状 (不看现状无从判断该动谁)');
-// 🔴 断言写的是英文, 因为 chore 正文只有模型读得到、用户在窗口里看不见 → 一律英文单份。
-// 用户看得见的那两处(起床语 / 出生教育)才四语, 别把这两类混起来改。
-assert(/an incident/i.test(split.detail) && /most-consulted/i.test(split.detail), true,
-  '🔴 两条判据都写明 (红线=违反出事故 · pinned=最常查不是最重要; 混了就会拿重要性去标 pinned)');
-assert(/correct action/i.test(split.detail), true, '带上"红线必须写正确做法"这条约束');
-// 分家是三分不是二分: 实测码上飞 pinned 30 条 = 红线 13 · 真快查 4 · 判断口径/哲学 13。
-// 第三类既不该被程序拦(不是动作)也不该占快查名额(不是具体值), 归宿是主库 high。只教二分
-// 的话这 13 条无处可去, 人格只会原地不动 —— 名额还是满的, 分家等于没做。
-assert(/memory_admin\(op='set_importance'\)/.test(split.detail), true,
-  '🔴 给出降档工具 (第三类要撤出 pinned; 不给工具它就只能留着)');
-// 理由必须是 auto-touch 污染热度, 不能再说"upsert 会把正文冲掉": 不传 body 一个字都不动。
-// 拿一句假话当理由, 人格照做也只是碰巧对, 换个场景就会从它推出错结论。
-assert(/memory_upsert/.test(split.detail) && /热度|use_count|touch/.test(split.detail), true,
-  '🔴 说清别拿 upsert 改档位的真理由 (每次 auto-touch 把 use_count +1, 元数据维护污染热度排序)');
-// 只禁【肯定说法】。正文里那句 "not because you'd lose the body" 是否定, 正是要的, 别误伤
-// (同 test-birth-gift 对 "born empty" 的处理)。
-assert(/(?:upsert|it) (?:will |would |can )?(?:overwrite|wipe|clobber)s? the body|冲掉正文|覆盖 body/i.test(split.detail), false,
-  '🔴 没退回"upsert 会冲掉正文"那句假话 (只有传了 body 才替换正文)');
-assert(/philosophy|judgement call|判断口径/i.test(split.detail), true,
-  '🔴 讲到第三类 (只教红线/快查二分, 占掉一半名额的判断口径类就无处可去)');
-// 出厂文案不许写死条数: 我第一版写"你那 30 条里", 棒头实机是 63 条(超配额) —— 当场就是错的。
-// 同 migration_todo 写死 888 那个坑: 出厂包对每个人格讲同一句话, 凡具体数字必须来自运行时。
-assert(/\d+\s*条/.test(split.title), false,
-  '🔴 标题不写死条数 (各人格 pinned 存量不同, 写死当场就错)');
+assert(factory2.loadFactoryChores({ isButler: false }).some((c) => c.key === 'redline_pinned_split'), false, '出厂包里没有 redline_pinned_split');
 
 try { b.memory.close && b.memory.close(); } catch (_) {}
 fs.rmSync(TEST_DIR, { recursive: true, force: true });

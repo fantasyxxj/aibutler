@@ -83,6 +83,7 @@ console.log('\n[4] route —— 从沙箱进来的消息怎么解读');
   ok(sandbox.route('ready') === null, '字符串 → 丢(必须是对象)');
   ok(sandbox.route({ t: 'nope' }) === null, '不认识的类型 → 丢');
   ok(sandbox.route({ t: 'ready' }).act === 'ready', 'ready 认得');
+  ok(sandbox.route({ t: 'ready', push: true }).push === true && sandbox.route({ t: 'ready', push: 'yes' }).push === false, 'ready 带「包收推送」, 只认 true');
   ok(sandbox.route({ t: 'beat' }).act === 'beat', 'beat 认得');
 
   ok(sandbox.route({ t: 'resize', h: 200 }).h === 200, 'resize 200 → 200');

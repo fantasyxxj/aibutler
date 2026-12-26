@@ -14,6 +14,7 @@ const {
   COMPACT_HARDCAP_IDLE_MIN,
   COMPACT_HARDCAP_MIN_INTERVAL_MS,
 } = require('./compact-gate');
+const { tiersFor, idleClearMinFor } = require('./compact-templates');
 const { checkupGate, checkupFindings, conflictFinding, staleChipFinding,
         CONFLICT_SAMPLE_CAP, CHECKUP_IDLE_MIN } = require('./checkup-gate');
 const sched = require('./schedule');
@@ -161,10 +162,8 @@ function decideActions(s, opts = {}) {
   // 胖度梯度: 决定这一档要等多久空闲才开口、以及多久催一次。null = 还没到该提醒的胖度。
   const gate = compactGate(
     ctx_tok,
-    cfg.compactHardcapSoftTok || null,              // 不覆盖时 gate 用 max(window*0.15, wakeBase*3) 现算
-    cfg.compactHardcapIdleMin != null ? cfg.compactHardcapIdleMin : COMPACT_HARDCAP_IDLE_MIN,
-    u.window || null,                               // 让 gate 按 window 比例分档, 200k/1M 通用
-    wakeBase);                                      // 地板不得低于起床成本的倍数, 免得压完立刻又够条件
+    tiersFor(cfg, u.window),
+    cfg.compactHardcapIdleMin != null ? cfg.compactHardcapIdleMin : COMPACT_HARDCAP_IDLE_MIN);
 
   // ── 上下文轨道 (与保活并行判定, 不排斥) ──
   // 🔴 强制压缩三条: 80% 红线 + keepalive_maxed + tier2_timeout —— 后两条是"人确实走了"的**证据**,
@@ -173,13 +172,13 @@ function decideActions(s, opts = {}) {
   //    而人还在的时候清空会话是不可逆的。理由见 core/compact-gate.js 头部。
   const nudgeGap = cfg.compactHardcapMinIntervalMs || (gate && gate.nudgeIntervalMs) || COMPACT_HARDCAP_MIN_INTERVAL_MS;
   const nudgeDue = Date.now() - (s.lastSaveNudgeTs || 0) >= nudgeGap;
-  // 闲了就清空(人格级 idleClearMin 分钟, 0/缺省 = 关): 开了它, 保活轨道整条停掉, 闲到这个分钟数直接清。
-  // 适用于「连续性全靠记忆和库, 上下文只是工作内存」的人格(行业版店铺助手) —— 保活是为续 cache, 而清了
-  // 之后新会话只重写固定底座, 比一直按整段上下文续命便宜(10-19 作者定)。
-  const idleClearMin = Number(cfg.idleClearMin) || 0;
-  if (ctx_pct >= 80) {
-    // 硬红线: 无视 tier/idle/dirty 立即压. 救命防被动压缩丢线索. doCompact 本身是"先沉淀再清空"。
-    actions.push({ type: 'COMPACT', reason: 'red_line', ...meta });
+  // 闲了就清空: 默认只对 grok/gpt(厂家价格线覆盖的型号, 25 分钟)生效, 其它型号(claude 等)默认 0=关,
+  // 走原保活续 cache。人格显式写了 idleClearMin 则用那个数, 0 表示关。开了它, 空保活整条停掉, 闲到这个
+  // 分钟数直接清。
+  const idleClearMin = idleClearMinFor(cfg, u.window);
+  if (gate && gate.clear) {
+    // 档位表里的 clear 是绝对 token。到了就清，不等百分比，也不等空闲。
+    actions.push({ type: 'COMPACT', reason: 'clear_tok', ...meta });
   } else if (idleClearMin > 0 && dirty && !running && !bgBusy && idle_min >= idleClearMin
              && s.butler.hasStream && s.butler.hasStream()) {
     actions.push({ type: 'IDLE_CLEAR', reason: 'idle_clear', ...meta });
@@ -200,8 +199,8 @@ function decideActions(s, opts = {}) {
   }
 
   // ── KEEPALIVE 轨道 ──
-  // T1 · idle≥4min · ctx≥minTok(动态) · dirty · kaCount<maxTimes → 保活. cache TTL 5min, 心跳 4min/次续到.
-  // 回合进行中不保活: 长回合的工具调用本身就在续 cache, 此时插心跳会吞真回合输出.
+  // 只在闲置清空关掉时走(idleClearMin=0)。T1 · idle≥4min · ctx≥minTok · dirty · kaCount<maxTimes → 空请求续 cache。
+  // 回合进行中不保活: 长回合的工具调用本身就在续 cache, 此时插心跳会吞真回合输出。
   if (!idleClearMin && dirty && tier === 'T1' && idle_min >= 4 && ctx_tok >= minTok && kaCount < maxTimes && !running) {
     actions.push({ type: 'KEEPALIVE', keepalive_count: kaCount, keepalive_max: maxTimes, wake_base: wakeBase, min_tok: minTok, ...meta });
   }
@@ -311,7 +310,7 @@ function createIdleWatcher(host) {
     try {
       // _allowEmptyTurn: 整理完没有要问人的事就该一个字不说 —— 不开这个口子, 空回合兜底会把
       // 这份沉默当成"模型卡住"追问一次, 把刚消掉的噪音原样请回来。
-      await s.butler.submit(host.renderCheckupNudge({ summary }), undefined, { sourceKind: 'auto', _allowEmptyTurn: true });
+      await s.butler.submit(host.renderCheckupNudge({ summary }), undefined, { sourceKind: 'auto', _allowEmptyTurn: true, _housekeeping: true });
       return { ok: true };
     } catch (e) {
       return { ok: false, error: String((e && e.message) || e) };
@@ -334,7 +333,7 @@ function createIdleWatcher(host) {
         tok: action.ctx_tok,
         idle_min: action.idle_min,
       });
-      const opts = { sourceKind: 'auto', _allowEmptyTurn: true,   // 没东西存就一个字不说, 同体检
+      const opts = { sourceKind: 'auto', _allowEmptyTurn: true, _housekeeping: true,   // 没东西存就一个字不说, 同体检
         // 宿主可要求静音: 行业版不拿上下文的事问店主(save_nudge_urgent 覆盖), 这一轮的话只会把
         // 「This stretch produced…」这类内务独白摆到店主眼前(10-14 dev)。个人版不传, 照旧可见。
         // 也可按档位给函数: 个人版最高档要在回复里问人能不能清, 那一档不能静(12-02)。
@@ -376,7 +375,7 @@ function createIdleWatcher(host) {
       log(`[day-greet] ${name} 今天先开口`);
       appendEvent(name, 'day_greet', {});
       // _allowEmptyTurn: 没有值得提的就一个字不说, 别让空回合兜底追问
-      try { await s.butler.submit(greet, undefined, { sourceKind: 'auto', _allowEmptyTurn: true }); } catch (e) {
+      try { await s.butler.submit(greet, undefined, { sourceKind: 'auto', _allowEmptyTurn: true, _housekeeping: true }); } catch (e) {
         log(`[day-greet] ${name} 投递失败: ${e && e.message}`);
       }
       return;

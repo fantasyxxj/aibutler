@@ -24,8 +24,10 @@ const ok = (c, m, detail = '') => {
   else { fails.push(m); console.log(`  ✗ ${m}${detail ? `\n      ${detail}` : ''}`); }
 };
 
-// —— 灌出厂知识包(AI 装完机手里就是这批) ——
-const pack = JSON.parse(fs.readFileSync(path.join(__dirname, '../core/config/onboarding/knowledge/leaf_core.json'), 'utf8'));
+// —— 灌出厂知识包(个人版人格装完机手里就是这两包: 核心 + 个人版通用) ——
+const KDIR = path.join(__dirname, '../core/config/onboarding/knowledge');
+const core = JSON.parse(fs.readFileSync(path.join(KDIR, 'leaf_core.json'), 'utf8'));
+const pack = { version: core.version, items: [...core.items, ...JSON.parse(fs.readFileSync(path.join(KDIR, 'personal_common.json'), 'utf8')).items] };
 const g = new MemoryGraphV2(DIR);
 g.actor = 'gate';
 for (const it of pack.items) {
@@ -45,18 +47,28 @@ const POINTERS = [
   { q: 'chart table flowchart comparison file path', fam: /table|chart|formula|math|mermaid|path|absolute/i, min: 2 },
   { q: 'form widget input dropdown slider button', fam: /widget|button|form|slider|input/i, min: 3 },
   { q: 'svg color fill stroke animate clickable', fam: /svg/i, min: 3 },
+  // memory_engine.md · persona_skeleton.md: 命题怎么写、沉前查重、正文放什么(12-25 实撞: 照这句查只捞到无关条目)
+  { q: 'memory discipline', fam: /claim|dedupe|body|sink_criterion|one_node|link_related|double_brackets/i, min: 3 },
+  { q: 'write my own plugin', fam: /write_your_own_plugin/i, min: 1 },
+  // memory-tools-v2.js 工具说明里的指路
+  { q: 'memory_upsert', fam: /upsert/i, min: 2 },
+  { q: 'memory_section', fam: /memory_section|claim_is_the_index/i, min: 1 },
+  { q: 'memory_write', fam: /memory_write/i, min: 1 },
+  { q: 'memory_admin', fam: /memory_admin|arbitrate|link_related|navigation/i, min: 2 },
+  { q: '命题 判据', fam: /claim|split_granularity|body_holds/i, min: 2 },
 ];
 
-// 常驻教材里写的指路词必须和这张表对得上 —— 改了教材忘了改门禁, 等于门禁在守一句已经不存在的话。
-console.log('[1] 教材里的指路词与本门禁同步');
-const resident = fs.readFileSync(path.join(__dirname, '../core/config/prompts/presentation.md'), 'utf8');
-const inDoc = [...resident.matchAll(/memory_query\s+"([^"]+)"/g)].map((m) => m[1]);
-ok(inDoc.length === POINTERS.length,
-  `presentation.md 里有 ${POINTERS.length} 句指路词`, `实得 ${inDoc.length} 句: ${inDoc.join(' / ')}`);
-for (const p of POINTERS) {
-  ok(inDoc.includes(p.q), `"${p.q}" 确实写在教材里`,
-    inDoc.length ? `教材现有: ${inDoc.join(' / ')}` : '教材里一句都没找到');
-}
+// 常驻文本里写的每句指路词都必须在这张表里 —— 新加一句忘了登记, 或改了措辞忘了改门禁, 都当场红。
+// 扫的是 AI 每轮都看得到的地方: 常驻提示 · 人格骨架 · 记忆工具说明。
+console.log('[1] 常驻文本里的指路词与本门禁同步');
+const SRC = [
+  ...fs.readdirSync(path.join(__dirname, '../core/config/prompts')).filter((f) => f.endsWith('.md')).map((f) => `core/config/prompts/${f}`),
+  'core/config/main/persona_skeleton.md', 'core/memory-tools-v2.js',
+];
+const inDoc = [...new Set(SRC.flatMap((f) => [...fs.readFileSync(path.join(__dirname, '..', f), 'utf8')
+  .matchAll(/(?:memory_query|search)\s*\(?\s*"([^"]+)"/g)].map((m) => m[1])))];
+for (const q of inDoc) ok(POINTERS.some((p) => p.q === q), `"${q}" 已登记进门禁`, '常驻文本里有这句, 门禁表里没有 —— 登记它并写明该捞到哪一族');
+for (const p of POINTERS) ok(inDoc.includes(p.q), `"${p.q}" 确实写在常驻文本里`, `常驻现有: ${inDoc.join(' / ')}`);
 
 console.log('\n[2] 照着指路词查, 真能查到那一族');
 for (const p of POINTERS) {

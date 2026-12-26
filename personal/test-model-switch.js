@@ -348,9 +348,7 @@ function deferredWhileBusy() {
     // 兑现点必须真的在 result 分支里 —— 只挂不兑现, 表现就是"永远不换模型"
     const consume = fs.readFileSync(path.join(__dirname, '../core/agent/consume.js'), 'utf8');
     ok(/_pendingModel/.test(consume), '🔴 consume 的回合收尾处有兑现代码(只挂不兑现 = 永远换不过去)');
-    const idxResult = consume.indexOf("_emit('onResult'");
-    const idxPend = consume.indexOf('this._pendingModel');
-    ok(idxResult > 0 && idxPend > idxResult, '🔴 兑现在 onResult 之后 —— 本轮先完整交付, 再换模型');
+    ok(consume.includes('if (this._pendingModel) queueMicrotask('), '本轮同步结算后切换, 错误分支也不会漏');
   });
 }
 
@@ -434,6 +432,14 @@ async function branchCoverage() {
     eq(b2.window, 1000000, '🔴 这条分支也清零了档位');
   }
 
+  for (const refused of [false, true]) {
+    const b = mk({ accessMode: 'api' });
+    b._q = refused ? { switchModel() { throw Error('provider changed'); } } : {};
+    b.park = async () => { b._q = null; return true; };
+    const res = await b.setModel('openai/new');
+    eq(res.via, 'restream', '直连无网关且不支持热切 → 自动重建');
+    eq(b._q, null, '旧流不能继续接单');
+  }
   console.log('\n[分支 · _applyModelWindow 的调用点: consume 的 init]');
   {
     const b = mk();

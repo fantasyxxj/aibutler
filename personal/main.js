@@ -7,13 +7,13 @@ const crypto = require('crypto');
 
 // 🔴 宿主接线必须排在**任何 core 模块之前** —— core 里有模块在加载那一刻就取 paths
 // (如 agent/util.js 的 CLAUDE_BIN), 接线晚一行都会当场抛"宿主没注入"。
-require('./host-wiring'); require('./image-save-ipc'); require('./model-tier-ipc'); require('./model-limits-ipc').init(() => ({ sessions, sidOf })); require('./chatgpt-ipc').init({ host: () => ({ sessions }), texts: () => { const S = i18n.uiStrings(currentLocale()); return { ok_title: S.cg_page_ok_title, ok_body: S.cg_page_ok_body, fail_title: S.cg_page_fail_title, fail_body: S.cg_page_fail_body }; } }); require('./quick-create').init(() => ({ openPersonaByRef, sessionFor, sidOf, sendUI, markActivity, currentLocale, mainWin: () => mainWin })); require('./channels/ipc'); const { windowBg } = require('./theme-ipc'); require('./hub-ipc').onClaimed(async (id, { agent } = {}) => { broadcastRegistry(); const c = registry.get(id); const s = c && sessions.get(sidOf(c.homeDir)); if (!s) return; await installPlugins(s); s.butler.submit(`[hub-connected] You are now connected to the hub as ${agent}. Other agents can reach you there, and their messages arrive in your inbox.`, undefined, { sourceKind: 'auto' }).catch(() => {}); });   // 后者=连公网 hub 的 IPC(自注册, 单开文件因 main.js 撞行数闸); 回调=取到 token 当场起收件循环(否则要重启才收件)、刷新人格页、告诉人格它接上了
+require('./host-wiring'); require('./image-save-ipc'); require('./model-tier-ipc'); require('./model-limits-ipc').init(() => ({ sessions, sidOf })); require('./chatgpt-ipc').init({ host: () => ({ sessions }), texts: () => { const S = i18n.uiStrings(currentLocale()); return { ok_title: S.cg_page_ok_title, ok_body: S.cg_page_ok_body, fail_title: S.cg_page_fail_title, fail_body: S.cg_page_fail_body }; }, strings: () => i18n.uiStrings(currentLocale()) }); require('./memory-viz-ipc').init(() => ({ sessions, sidOf, mainWin: () => mainWin, currentLocale })); require('./memory-edit-ipc').init({ cfg: { render: (...a) => cfg.render(...a) }, log: (m) => pluginLog(m), closeForEdit: (d) => (sessions.has(sidOf(d)) ? closeSession(sidOf(d), { allowLast: true }) : { ok: true }), reopen: (d) => { const s = openPersona(d); sendUI('persona-opened', { meta: metaOf(s), activate: true }); return s; }, submit: (s, text, o) => { markActivity(s); return s.butler.submit(text, undefined, o); }, broadcast: (ch, d) => { for (const w of BrowserWindow.getAllWindows()) { try { w.webContents.send(ch, { ...d, sid: sidOf(d.homeDir) }); } catch (_) {} } } }); /* ↑ memory-edit mode (1.3): offline freeze · execute · unfreeze and come back online */ require('./sop-ipc').init(() => ({ sessions, sidOf, sendUI, cfg })); /* ↑ SOP (1.3): chat cards + memory window's SOP tab */ require('./mcp-qa-note').init(() => ({ sessions, sidOf, sendUI })); require('./log-windows').init(() => ({ mainWin: () => mainWin })); /* ↑ memory MCP questions: one grey line in chat · MCP log and chat log windows from the persona card */ require('./quick-create').init(() => ({ openPersonaByRef, sessionFor, sidOf, sendUI, markActivity, currentLocale, mainWin: () => mainWin })); require('./guard-card-ipc').init(() => ({ sessions, sendUI, markActivity })); /* ↑ 授权卡片(core/guard-card.js): 拦下时程序画进对话, 点一下就算数 */ require('./channels/ipc'); const { windowBg } = require('./theme-ipc'); require('./hub-ipc').onClaimed(async (id, { agent } = {}) => { broadcastRegistry(); const c = registry.get(id); const s = c && sessions.get(sidOf(c.homeDir)); if (!s) return; await installPlugins(s); s.butler.submit(`[hub-connected] You are now connected to the hub as ${agent}. Other agents can reach you there, and their messages arrive in your inbox.`, undefined, { sourceKind: 'auto' }).catch(() => {}); });   // latter = the IPC that connects to the public hub (self-registers, kept in its own file since main.js is up against the line-count gate); the callback = once we have the token, start the inbox loop right away (otherwise it needs a restart to receive mail), refresh the persona page, tell the persona it's connected
 
 const { Butler, hasUnconsumedCtxLast, accessConfig } = require('../core/agent');
 const store = require('../core/chat-store');
 const registry = require('../core/registry'); const toolLog = require('../core/agent/tool-log');   // 后者: 认出谁写了本机插件(reloadLocalPackages)
 const persona = require('../core/persona');
-const personaTransfer = require('./persona-transfer'); const firstPersona = require('./first-persona'); const widgetGateHost = require('./widget-gate-host');   // 人格搬家(换机器) · 第一个人格的诞生(没接 AI 就不建, 见 first-persona.js)
+const firstPersona = require('./first-persona'); const widgetGateHost = require('./widget-gate-host');   // 第一个人格的诞生(没接 AI 就不建, 见 first-persona.js)
 const paths = require('./paths'); require('./single-instance').claim(() => { if (mainWin && !mainWin.isDestroyed()) { if (mainWin.isMinimized()) mainWin.restore(); mainWin.show(); mainWin.focus(); } }); const modelOptions = require('../core/model-options');   // 后者=模型下拉清单现拉(订阅/网关两条路) + 登录态凭证读取
 const { TgPlugin } = require('./plugins/tg');
 const { BothubPlugin } = require('./plugins/bothub');
@@ -26,6 +26,7 @@ const voiceStt = require('../core/voice-stt');   // 本地 STT · whisper.cpp ad
 // 未打包时 resourcesPath 下没有 whisper/, findCli 自然落到下载位与 brew。
 voiceStt.setVendorRoots({ bundled: process.resourcesPath, writable: paths.dataDir(), engine: 'sensevoice' });
 const cfg = require('./config-loader');   // 提示语外置 · config/ · 热读
+const freeze = require('./persona-freeze');   // offline freeze for memory-edit mode
 const birth = require('./birth');         // 出生教育 v2: 灌知识 + 体验校验(不依赖会话的那半边)
 const settings = require('./settings'); require('./debug-port');   // 用户设置(接入方式/代理/界面语言…) · 数据目录 app/settings.json; 后者=远程调试口开关(默认关, appendSwitch 必须在 ready 前所以挂这儿)
 const secrets = require('./secrets');     // 加密凭据(API key) · 走系统钥匙串, 不进明文 settings.json
@@ -139,9 +140,12 @@ const tabsFile = () => paths.tabsFile();
 let mainWin = null;
 let managerWin = null;   // 独立管理窗口(可空; 关了置 null)
 let settingsWin = null;  // 独立系统设置窗口(同上)
-let relaunchApp = () => { app.relaunch(); app.quit(); };   // createWindow 里换成走退出链(沉淀 + 不弹「彻底退出?」框)
+let relaunchApp = () => { app.relaunch(); app.quit(); }, quitApp = () => app.quit(), quitConfirmed = () => true;   // both get swapped in createWindow for the quit chain (sediment + no "really quit?" prompt); quitApp is for the tray's "Quit"
 
 const sidOf = (homeDir) => path.resolve(homeDir);
+// 通道热加载: personas.json 里某人格 plugins 一变就重装它的通道(plugin-reload.js) · 扩展 MCP 目录的迁移/面板/回合末执行(mcp-ext-ipc.js)
+const pluginReload = require('./plugin-reload').createPluginReload({ registry, sessions, installPlugins, file: () => paths.registryFile(), log: pluginLog });
+const mcpExtHost = require('./mcp-ext-ipc'); mcpExtHost.init(() => ({ sessions, sidOf, dataDir: () => paths.dataDir(), locale: () => currentLocale(), log: pluginLog }));
 
 // #9 图片附件磁盘化: sha256 hash 去重 + 按日期分目录 · 落到 homeDir/attachments/YYYY-MM-DD/<hash>.<ext>
 // 只处理 image/* · 其他附件不落盘(渲染层仍走 fallback 📎N)
@@ -162,12 +166,13 @@ function saveImageAttachment(homeDir, a) {
   // 存相对路径(相对 homeDir): 迁移/rename homeDir/导出对话都不断链, 而绝对路径 3 场景全失效
   return { path: path.relative(homeDir, full), mediaType: mt, name: a.name || `${hash}.${ext}` };
 }
+const { saveFileAttachment } = require('./attachment-file');   // 非图片附件落盘, 人格拿路径自己读
 const sendUI = (ch, payload) => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send(ch, payload); };
 // 提醒由主进程统一盯(personal/reminder-center.js): 给人的挂横幅、人点「处理」才打开人格; 给人格自己的到点打开它并投进会话。
-const reminderCenter = require('./reminder-center').create({ registry, persona, sendUI, log: (m) => console.log(m), wakeSelf: (d, text) => { let s = sessions.get(sidOf(d)); if (!s) { s = openPersona(d); sendUI('persona-opened', { meta: metaOf(s) }); } markActivity(s); return s.butler.submit(text, undefined, { sourceKind: 'auto' }); } }); const updateCheck = require('./update-check').wire({ ipcMain, sendUI, controlDir: paths.controlDir(), log: (m) => console.log(m) });   // 有新版挂一行提示(personal/update-check.js)
+const reminderCenter = require('./reminder-center').create({ registry, persona, sendUI, log: (m) => console.log(m), wakeSelf: (d, text) => { if (freeze.isFrozen(d)) return freeze.queue(d, { kind: 'self', text }); let s = sessions.get(sidOf(d)); if (!s) { s = openPersona(d); sendUI('persona-opened', { meta: metaOf(s) }); } markActivity(s); return s.butler.submit(text, undefined, { sourceKind: 'auto' }); } }); const updateCheck = require('./update-check').wire({ ipcMain, sendUI, controlDir: paths.controlDir(), log: (m) => console.log(m) });   // shows an update-available banner (personal/update-check.js)
 require('../core/model-windows-remote').init({ cacheFile: path.join(paths.controlDir(), 'model-windows.json'), fetch: (u, o) => require('electron').net.fetch(u, o), log: (m) => console.log(m) });   // model window table from our site, read before any persona opens
 // 没打开的人格守着收件通道, 来消息就打开它(personal/dormant-wake.js); 开关在人格配置 wakeOnMessage
-const dormantWake = require('./dormant-wake').create({ registry, log: pluginLog, isOpen: (d) => sessions.has(sidOf(d)),
+const dormantWake = require('./dormant-wake').create({ registry, log: pluginLog, isOpen: (d) => sessions.has(sidOf(d)) || freeze.isFrozen(d),
   wake: (d) => { if (sessions.has(sidOf(d))) return; const s = openPersona(d); sendUI('persona-opened', { meta: metaOf(s) }); } });
 // 登记簿有变(建/改/删) → 主窗 + 管理窗口都刷列表
 const broadcastRegistry = () => {
@@ -175,7 +180,8 @@ const broadcastRegistry = () => {
   if (managerWin && !managerWin.isDestroyed()) managerWin.webContents.send('registry-changed');
   if (startupDone) dormantWake.sync();   // 配置 / 开关改了, 守候跟着换
 };
-const personaOf = (b) => ({ name: b.name, avatar: b.avatar || '', homeDir: b.homeDir, memoryDir: b.memoryDir, isButler: !!b.openedAsButler });
+const personaOf = (b) => ({ name: b.name, avatar: b.avatar || '', homeDir: b.homeDir, memoryDir: b.memoryDir, isButler: !!b.openedAsButler, cautious: !!b.cautious, guardLevel: require('../core/cautious-gate').levelOf(b), model: b.model || '', useProxy: b.useProxy !== false,
+  grants: require('../core/guard-grants').rules(b.memoryDir).map((r) => ({ id: r.id, kind: r.kind, value: r.value, cat: r.cat || '', sha: r.sha || '' })) });   // grants: 顶栏「已授权」(renderer/guard-grants.js)
 
 // —— 打开标签列表持久化 ——
 function loadOpenTabs() {
@@ -221,13 +227,14 @@ function listPersonas() {
 function openPersona(homeDir, { newborn = false } = {}) {
   const sid = sidOf(homeDir);
   if (sessions.has(sid)) return sessions.get(sid);
+  freeze.assertOpen(homeDir);   // a persona taken offline and frozen during memory-edit mode: nobody may wake it (personal/persona-freeze.js)
   dormantWake.release(homeDir);   // 守候先让位, 免得和下面 installPlugins 起的正式插件抢同一条消息
 
   const entry = registry.ensureEntry(homeDir);   // 登记簿(不在则迁移建条): 名字/唤醒语/是否管家 以它为准
   const butler = new Butler(homeDir, {
     pluginDir: packages.localDirOf(paths.dataDir()),
     name: entry.name, wakePhrase: entry.wakePhrase, isButler: entry.isButler, avatar: entry.avatar, model: entry.model, skills: entry.skills,
-    accessMode: entry.accessMode, credentialId: entry.credentialId,
+    accessMode: entry.accessMode, credentialId: entry.credentialId, useProxy: entry.useProxy !== false,
     thinking: entry.thinking ? { mode: entry.thinking, style: entry.thinkingStyle } : null,
     // v0.0.25 (2026-07-21 · A7 骨架): registry per-persona 配置传入, agent.js 已有 opts 优先级 (opts > env > default).
     // 用户手动 vim registry.json 或未来 UI 编辑, 重启 app 生效. 缺失=用当前 hardcode 默认.
@@ -236,10 +243,12 @@ function openPersona(homeDir, { newborn = false } = {}) {
   });
   // 语音: 从 registry 覆盖默认值 (persona 未配置则默认关, Tingting)
   butler.voice = { enabled: false, voice: 'Tingting', ...(entry.voice || {}) };
+  // 授权三档(core/cautious-gate.js): 存在登记簿的 guardLevel; 老条目只有 cautious / guardExempt 两个勾的, 这里换算
+  butler.guardLevel = require('../core/cautious-gate').levelOfEntry(entry); butler.cautious = butler.guardLevel === 'cautious';
   butler.personaOps = { open: openPersonaByRef, create: createPersona, ask: askPersona, peerTalk, grantPeer, revokePeer, list: listPersonas,
     // prompt chips: AI 侧读/写自己的快捷按钮池(entry.id 闭包捕获, 不靠 agent.js 认识 registry)
     getChips: () => registry.resolveChips(entry.id),
-    // 用量 + 清理建议。AI 拿它判"哪个是死按钮", 然后【问用户】要不要撤 —— 不自己删。
+    // 用量 + 清理建议。没钉、挂满 14 天没点的由 AI 直接换掉再说一句; 钉住的不在建议里(作者 2026-12-16)。
     chipUsage: (o) => registry.chipUsage(entry.id, o),
     setChips: (chips, opts) => {
       const r = registry.setCustomChips(entry.id, chips, opts);
@@ -261,6 +270,17 @@ function openPersona(homeDir, { newborn = false } = {}) {
       sendUI('persona-opened', { meta: metaOf(s) });   // 设置面板那个勾要跟着动
       broadcastRegistry();
       return next;
+    },
+    grantsChanged: () => sendUI('persona-opened', { meta: metaOf(s) }),   // 撤不回动作「一直允许」多了一条 → 刷标签上「已授权」标记
+    // 授权档位: 落盘 + 运行时 + 刷顶栏「授权」按钮。人格只能经它升到谨慎(cautious_mode), 降档只走界面(set-cautious / 人格设置)。
+    // 旧的两个勾一并写成对应的值: 退回老版本时读到的还是同一档
+    setGuardLevel: (lv) => {
+      const cur = registry.get(entry.id) || {};
+      registry.upsert({ ...cur, id: entry.id, guardLevel: lv, cautious: lv === 'cautious', guardExempt: lv === 'none' });
+      butler.guardLevel = lv; butler.cautious = lv === 'cautious';
+      sendUI('persona-opened', { meta: metaOf(s) });
+      broadcastRegistry();
+      return lv;
     },
     // 插件界面由系统自己画进气泡流。原先是工具返回一行 {{ui:}}/{{cmd:}} 让 AI 照抄 —— 抄写这一步
     // 既要花一轮 token 复读机器生成的字符串, 又拦不住模型顺手改写它(改了按钮就烂成死文字)。
@@ -305,7 +325,6 @@ function openPersona(homeDir, { newborn = false } = {}) {
     compactSoftTok: _num(entry.compactSoftTok),
     compactSoftIdleMin: _num(entry.compactSoftIdleMin),
     compactMinIntervalMs: _num(entry.compactMinIntervalMs),
-    compactHardcapSoftTok: _num(entry.compactHardcapSoftTok),
     compactHardcapIdleMin: _num(entry.compactHardcapIdleMin),
     compactHardcapMinIntervalMs: _num(entry.compactHardcapMinIntervalMs),
     keepaliveMinTok: _num(entry.keepaliveMinTok),
@@ -315,6 +334,18 @@ function openPersona(homeDir, { newborn = false } = {}) {
 
   // 执行一轮结束时登记的压缩(模型调了 compact_context / 占用过阈值)。onTurnEnd 调, 一轮必发, 静音轮也到得了。
   // 完成提示走 compacting 通道, 不走 turn-result: 清空后唤醒那一轮可能已经在流式输出, 再补一条 turn-result 会把它的气泡撤掉。
+  // 扩展(mcpLoad.ext)先改名单; 同一轮登记了记忆 MCP 就由它那条路存档清空重启, 否则自己存档清空重启一次(mcp-ext-ipc.js)。
+  async function runTurnEndMcpLoad(mcpLoad) {
+    const op = mcpLoad && mcpLoad.action === 'unload' ? 'revoke' : 'issue';
+    appendButlerEvent(butler.name, 'mcp_load', { name: mcpLoad && mcpLoad.name, action: mcpLoad && mcpLoad.action, ext: mcpLoad && mcpLoad.ext });
+    const ext = mcpLoad && mcpLoad.ext && Object.keys(mcpLoad.ext).length ? mcpExtHost.applyExtRequest(butler, mcpLoad.ext) : null;
+    const r = mcpLoad && mcpLoad.name === 'memory' ? await require('./memory-mcp').panelAction(butler.homeDir, op)
+      : ext && ext.changed ? await mcpExtHost.restart(butler.homeDir, '加载扩展 MCP') : { ok: true };
+    if (!r || r.ok === false) console.error('[mcp-load]', (r && (r.message || r.error)) || 'failed');
+    sendUI('usage', { sid, usage: butler.usage() });
+    persist();
+  }
+
   async function runTurnEndCompact(compactReason) {
     appendButlerEvent(butler.name, 'compact_triggered', { source: 'onTurnEnd', reason: compactReason });
     let compacted;
@@ -349,11 +380,12 @@ function openPersona(homeDir, { newborn = false } = {}) {
     // 一轮结束必发(静音轮也发), "必须做的事"全挂这里, 不挂 onResult —— 后者静音轮会被掐:
     //   ① 心跳标记与冷却时间戳复位 ② 被静音吞掉/流被拆掉的那一轮补一条空 turn-result, 让渲染层撤占位气泡并放开 busy
     //      (正常轮不发, 免得重复 markUnread 点亮假未读) ③ 执行登记过的压缩(2026-10-09 挂在 onResult 上被静音吞过)
-    onTurnEnd: ({ interrupted, muted, torn, compactReason, held }) => {
+    onTurnEnd: ({ interrupted, muted, torn, compactReason, mcpLoad, held }) => {
       if (s.heartbeat_pending) { s.heartbeat_pending = false; s.last_heartbeat_ts = Date.now(); }
+      mcpFlood.turnEnd(s);   // MCP questions that waited out this turn go in now, merged (mcp-flood.js)
       if ((muted || torn) && !held) sendUI('turn-result', { sid, finalText: '', interrupted: false });
-      if (compactReason) runTurnEndCompact(compactReason).catch((e) => console.error('[compact] onTurnEnd', e && e.message));
-      // 模型又能正常回话了 → 上次没跑完的出生体验环节顺手补上(脱出消费循环再发, 免得与本轮收尾互等)
+      if (mcpLoad) runTurnEndMcpLoad(mcpLoad).catch((e) => console.error('[mcp-load] onTurnEnd', e && e.message));
+      else if (compactReason) runTurnEndCompact(compactReason).catch((e) => console.error('[compact] onTurnEnd', e && e.message));
       else if (!interrupted && !torn && !held && !butler._lastTurnError && !butler._authBlocked) setImmediate(() => resumeBirth(s));
     },
 
@@ -366,9 +398,9 @@ function openPersona(homeDir, { newborn = false } = {}) {
     // 心跳轮也要报: 401 期间人格是全哑的, 这时候瞒着用户没有任何好处。
     // kind 决定横幅给什么出口: 只有 oauth_expired 重登才真能修, 其余给重登按钮是把人往死路上指。
     // kind='cleared' 是反向信号 —— 人再发话已自愈解除挂起, 走 auth-ok 摘横幅。
-    onAuthExpired: ({ name, kind, mode, raw }) => {
+    onAuthExpired: ({ name, kind, mode, raw, conflicts }) => {
       console.error(`[access/${kind || 'unknown'}] ${name} ${kind === 'cleared' ? '挂起已解除 → 摘横幅' : `接入故障(mode=${mode}) · 原文=${JSON.stringify(raw || '')}`}`);
-      sendUI(kind === 'cleared' ? 'auth-ok' : 'auth-expired', { sid, name, kind, mode, raw });
+      sendUI(kind === 'cleared' ? 'auth-ok' : 'auth-expired', { sid, name, kind, mode, raw, conflicts, hint: kind === 'region' ? require('./chatgpt-errors').proxyHint('region', require('./proxy').current(), i18n.uiStrings(currentLocale()), butler.useProxy) : '' });   // hint: 地区被拒时按当前代理状态说怎么修
     },
     onRateLimit: ({ until, retryAfterMs, raw }) => {
       // rate-limit 全局暂停 idle-watch. 各人格独立记 rateLimitedUntil, 全局取 max.
@@ -400,7 +432,9 @@ function openPersona(homeDir, { newborn = false } = {}) {
           voiceSay.speak(speakBlock, { voice }).catch((e) => console.error('[voice-say]', e && e.message));
         }
       }
-      sendUI('turn-result', { sid, finalText: merged ? '' : cleanText, merged, interrupted, card, withPrev: !!withPrev });   // withPrev: 前一段也是回复, 屏上去灰(core/agent/util.js replyPlan)
+      // alone: a rewrite turn with nothing to join onto (the first reply was nothing but broken controls) — it never streamed, so the screen needs its own bubble
+      const alone = !merged && s.widgetGate.isRetry() && !!String(cleanText || '').trim();
+      sendUI('turn-result', { sid, finalText: merged ? '' : cleanText, merged, alone, interrupted, card, withPrev: !!withPrev });   // withPrev: the previous segment is also part of the reply, greyed on screen (core/agent/util.js replyPlan)
       maybeContinueTasks(s, { interrupted, sid });
     },
     // v0.0.23 · 关档前对话原话捕获数据源: butler doClearWithSediment 顶部调用, 单一真源 s.convo (拒双写)。
@@ -434,8 +468,11 @@ function openPersona(homeDir, { newborn = false } = {}) {
   try { factoryChanged = factory.hasChanges(butler.runFactorySync().stats); } catch (_) {}
   if (!newborn && (!hasHadAssistant || hasUnconsumedCtxLast(butler.memoryDir) || needsCapUpdate || factoryChanged)) {
     try {
-      const wakeBody = `(auto · first wake) ${butler.wakePhrase || `wake up ${butler.name}`}\n\n${butler.buildWakePayload()}`;
-      // 用户侧更新说明: buildWakePayload 里跑完出厂同步才知道这版到底改了什么, 只能在它之后贴。
+      // 走统一入口 startWake(compact.js), 不许另起 submit: 普通 submit 不挂 _waking, 紧跟着的原话
+      // 不等它, 跟唤醒并成一轮只答了唤醒(12-23 dev 测试丙重启后第一句没人理)。个人版上屏, 同清空后。
+      butler.startWake('startup', { mute: false });
+      // 用户侧更新说明: buildWakePayload 里跑完出厂同步才知道这版到底改了什么, 只能在它之后贴
+      // (startWake 同步建好正文才去跑, 所以贴在这里就是它之后)。
       // 走 system 消息不走 submit —— 给用户读的东西不该再烧一轮模型。
       // md:true 让渲染层把它当 markdown 整块渲染(system 气泡默认是纯文本小灰条, 一行路径
       // 既点不开也没人看见); kind 决定气泡样式 —— 这是张卡片, 不是分隔线。
@@ -443,8 +480,6 @@ function openPersona(homeDir, { newborn = false } = {}) {
         convo.push({ role: 'system', kind: 'update-note', md: true, text: butler._updateNoteMd, ts: Date.now() });
         butler._updateNoteMd = null;
       }
-      butler.submit(wakeBody, undefined, { sourceKind: 'auto', _bypassClearGate: true })
-        .catch((e) => console.error(`[cold-wake] ${butler.name} 首次唤醒 submit 失败: ${e && e.message}`));
     } catch (e) { console.error(`[cold-wake] ${butler.name} 构建唤醒失败: ${e && e.message}`); }
   } else if (!newborn) {
     // 没有唤醒轮可等 → 出生体验环节没做完的, 打开就补跑; 有唤醒轮的, 它正常回完时 onTurnEnd 会补
@@ -552,8 +587,10 @@ async function installPlugins(s) {
   if (s.tgPlugin)     { try { await s.tgPlugin.stop();     } catch (_) {}  s.tgPlugin = null; }
   if (s.bothubPlugin) { try { await s.bothubPlugin.stop(); } catch (_) {}  s.bothubPlugin = null; }
   if (s.linePlugin)   { try { await s.linePlugin.stop();   } catch (_) {}  s.linePlugin = null; }
+  if (s.agentBusPlugin) { try { await s.agentBusPlugin.stop(); } catch (_) {}  s.agentBusPlugin = null; }   // 不停的话热重装会多出一条长轮询
   if (s._bothubRetryTimer) { clearTimeout(s._bothubRetryTimer); s._bothubRetryTimer = null; s._bothubPending = null; }   // 热切换清挂起重试, 免旧闭包迟发戳
   // 起新
+  pluginReload.remember(s);   // 记下装的是哪份 plugins, 登记簿再被写时只有真变了才自动重装(plugin-reload.js)
   const entry = registry.getByDir(s.butler.homeDir);
   const plugins = (entry && entry.plugins) || {};
   // 盘上还是老三段的话在这里折成一张表(跑一次就写回, 老字段删掉)。
@@ -562,11 +599,11 @@ async function installPlugins(s) {
   // 每条独立进模型 = N 倍 tokens. 加 200ms debounce buffer: buf.length>3 打包成一条 submit; ≤3 逐条.
   // 打包路径: 单条 submit 里列出 N 条摘要 + 附件合并, 模型一次上下文里全看到, 自行判断处理.
   const submitTgOne = (record) => {
-    const preview = (record.text || '').slice(0, 200);
+    const preview = record.text || '';   // 原文整段给, 不截: 12-23 截 200 字把作者的长消息切掉了一大半
     const hasImg = Array.isArray(record.attachments) && record.attachments.length;
     const fileNote = record.file_path
       ? `\n📎 attachment saved: ${record.file_path}${hasImg ? ' (image attached to this message, viewable directly)' : ' (use Read tool to open)'}`
-      : '';
+      : (record.media_skipped ? `\n📎 they sent ${record.media_skipped} but it did not come through; ask them to resend it as a photo or a file under 15MB` : '');
     s.butler.submit(
       cfg.render('inbox/tg_single', {
         fromName: record.from_name || 'anon',
@@ -584,7 +621,7 @@ async function installPlugins(s) {
   const submitTgBatch = (records) => {
     const attachAll = [];
     const lines = records.map((r, i) => {
-      const preview = (r.text || '').slice(0, 150);
+      const preview = r.text || '';
       if (Array.isArray(r.attachments)) attachAll.push(...r.attachments);
       const fileNote = r.file_path ? ` 📎${r.file_path}` : '';
       return `${i + 1}. from @${r.from_name || 'anon'}(${r.from_id}) chat ${r.chat_id} update_id=${r.update_id}: ${preview}${fileNote}`;
@@ -867,12 +904,14 @@ async function installPlugins(s) {
   } else {
     s.butler.setOverlayPack(null);
   }
+  pluginReload.remember(s);   // ensureBuses 可能刚改写过盘上形状, 装完再记一次
 }
 
 // 管家用: 按引用(人格名/id/目录)打开人格 → 新标签。给渲染层推 persona-opened 事件加标签。
 function openPersonaByRef(ref) {
   const e = registry.resolveRef(ref);
   if (!e) return { ok: false, error: '未找到人格: ' + ref };
+  if (freeze.isFrozen(e.homeDir)) return { ok: false, frozen: true, error: new freeze.FrozenError(e.name).message };
   const s = openPersona(e.homeDir);
   const meta = metaOf(s);
   sendUI('persona-opened', { meta, activate: true });   // 有人明确要开这个人格 → 建标签并切过去
@@ -886,6 +925,7 @@ async function askPersona(targetRef, question, opts = {}) {
   if (!target) return { ok: false, error: '未找到人格 ' + targetRef };
   const backRef = opts.fromName || 'butler';
   // v0.0.25 mesh 化: 星型约束移除, 所有人格 ↔ 所有人格 直接互通 (2026-07-21 作者钦定)
+  if (freeze.isFrozen(target.homeDir)) return freeze.queue(target.homeDir, { kind: 'peer', from: backRef, text: question });
   let s = sessions.get(sidOf(target.homeDir));
   if (!s) { s = openPersona(target.homeDir); sendUI('persona-opened', { meta: metaOf(s) }); }
   const replyHint = target.isButler ? `ask_persona back to "${backRef}"` : 'ask_persona back to butler';
@@ -914,6 +954,7 @@ async function peerTalk(fromName, targetRef, message, opts = {}) {
   if (!target) return { ok: false, error: '未找到人格 ' + targetRef };
   if (from.id === target.id) return { ok: false, error: '不能和自己对话' };
   // v0.0.25 mesh 化: 授权检查移除 + 管家可作 talk_peer 目标, 所有人格 ↔ 所有人格 直接互通 (2026-07-21 作者钦定)
+  if (freeze.isFrozen(target.homeDir)) return freeze.queue(target.homeDir, { kind: 'peer', from: from.name, text: message });
   let s = sessions.get(sidOf(target.homeDir));
   if (!s) { s = openPersona(target.homeDir); sendUI('persona-opened', { meta: metaOf(s) }); }
   // #5 精简: 3 行硬信息. 抄送/UI 可见等运行时事实模型不需要每次重申(信任出生教育一次性告知)
@@ -969,9 +1010,37 @@ function flushPokeBuf(sid) {
 }
 
 // 单向投递: 立即返回, 不等人格干活。ref = 人格名/id/目录。
+// 记忆 MCP 的提问(memory-mcp.js ask_persona): 信封带问题编号, 人格用 send_message(channel=mcp, to=编号) 回答。
+// 人格不在线(记忆编辑冻结 · 标签页被关)当场报 persona_offline, 不排队不唤醒(12-12 20:38 定) —— 先过 mcpOnline。
+// 这一轮静音且允许不说话(12-12 18:44 定): 屏幕上只留 mcp-qa-note.js 写的一行「谁问了什么 → 已回答」
+async function deliverMcpQuestion({ persona: ref, text, rawText, from, qid, nudge }) {
+  const target = registry.resolveRef(ref);
+  if (!target) return { ok: false, error: 'unknown_persona' };
+  const s = sessions.get(sidOf(target.homeDir));
+  if (!s || freeze.isFrozen(target.homeDir)) return { ok: false, error: 'persona_offline' };
+  markActivity(s);
+  if (qid && !nudge) require('./mcp-qa-note').asked(s, qid);
+  mcpFlood.deliver(s, { qid, from, question: String(rawText || ''), envelope: text, nudge: !!nudge });   // merged into one turn (mcp-flood.js)
+  return { ok: true };
+}
+
+const mcpFlood = require('./mcp-flood').init({
+  sidOf: (s) => sidOf(s.butler.homeDir),
+  render: (n, v) => cfg.render(n, v),
+  submit: (s, text, rawText) => s.butler.submit(text, [], { sourceKind: 'inbox', rawText, _mute: true, _allowEmptyTurn: true }),
+});
+function mcpIdle(ref) { const t = registry.resolveRef(ref); const s = t && sessions.get(sidOf(t.homeDir)); return !s || mcpFlood.idle(s); }
+function mcpOnline(ref) {
+  const target = registry.resolveRef(ref);
+  if (!target) return { ok: false };
+  if (freeze.isFrozen(target.homeDir)) return { ok: false, reason: 'memory_editing' };
+  return sessions.get(sidOf(target.homeDir)) ? { ok: true } : { ok: false, reason: 'closed' };
+}
+
 async function pokePersona({ persona: ref, text, from }) {
   const target = registry.resolveRef(ref);
   if (!target) return { ok: false, code: 404, error: '未找到人格 ' + ref };
+  if (freeze.isFrozen(target.homeDir)) return { ...freeze.queue(target.homeDir, { kind: 'poke', from, text }), persona: target.name };
   const sid = sidOf(target.homeDir);
   let s = sessions.get(sid);
   const wasOpened = !s;
@@ -1105,6 +1174,7 @@ async function runOnboarding(s, name, extra, opts = {}) {
 }
 
 // 段② 体验环节。出生时跑一次; 模型报错停下的, 之后由 resumeBirth 补跑(只补这段, 知识早已灌好)。
+const BIRTH_DOOR_MS = 600000;   // 出生一轮实测 3~5 分钟; 超过 10 分钟就放原话进去, 宁可并进去也不让人干等
 async function runBirthExperience(s, name) {
   const dir = s.butler.memoryDir;
   const st = birth.readBirthState(dir) || {};
@@ -1119,7 +1189,9 @@ async function runBirthExperience(s, name) {
   // 拆消息只是多几次往返和等待, 并不会让模型更守序。
   const text = birth.buildExperienceText({ name, isButler: !!st.isButler, knowledgeCount: Number(st.learned) || 0, memoryDir: dir });
   sendUI('user-echo', { sid: s.sid, text });   // 出 user 气泡(像有人在跟它说话)
-  try { await s.butler.askOnce(text, undefined, { sourceKind: 'auto' }); }
+  s.convo.push({ role: 'user', text, ts: Date.now() });   // 也落盘: 不落的话重开窗口/往上翻时出生回复前面没有这段, 排队的原话还排在它前头
+  // holdDoor: 出生这一轮跑完之前用户说的话在门口等, 跑完再单独成一轮, 不并进出生作业(core/agent/compact.js)
+  try { await s.butler.holdDoor(s.butler.askOnce(text, undefined, { sourceKind: 'auto', _alone: true }), BIRTH_DOOR_MS); }
   catch (e) { return fail('askOnce: ' + (e && e.message)); }
   const done = (note) => { birth.writeBirthState(dir, { state: 'done', error: null }); if (s.butler) markOpenedToday(s.butler); console.log(`[birth] ${name} 出生完成${note}`); };
   // 用户按了停 = 他接手了, 不再拉回来上课
@@ -1135,7 +1207,8 @@ async function runBirthExperience(s, name) {
   console.log(`[birth] ${name} 体验环节缺 ${missing.length} 项, 补提一次`);
   const retry = birth.buildRetryText({ name, missing });
   sendUI('user-echo', { sid: s.sid, text: retry });
-  try { await s.butler.askOnce(retry, undefined, { sourceKind: 'auto' }); } catch (_) {}
+  s.convo.push({ role: 'user', text: retry, ts: Date.now() });
+  try { await s.butler.holdDoor(s.butler.askOnce(retry, undefined, { sourceKind: 'auto', _alone: true }), BIRTH_DOOR_MS); } catch (_) {}
   if (s.butler && !s.butler._lastTurnInterrupted && (s.butler._authBlocked || s.butler._lastTurnError)) return fail(s.butler._lastTurnError || 'access blocked');
   const still = birth.verifyBirthExperience(before, snap());
   done(still.length ? ` (补提后仍缺 ${still.length} 项, 不再追)` : ' (补提后全部落地)');
@@ -1293,39 +1366,33 @@ function reloadLocalPackages() {
   if (snap.key === _localPkgSeen) return;   // 内容没变就闭嘴(只动了 mtime 之类)
   _localPkgSeen = snap.key;
 
-  // 回给写这份文件的人格: 工具日志记着谁的调用参数里提到过插件目录(先按变了的文件名找, 再找碰过目录的), 十分钟内有效;
-  // 都找不到才退回最近说过话的那个 —— 目录全机共用, 只看谁最忙会把提醒发错人(12-07 老师写的插件唤醒了码上飞)。
-  const changed = [...snap.ok.filter((x) => !_localPkgFps.has(`${x.file}+${pkgFingerprint(x)}`)), ...snap.bad].map((x) => path.basename(x.file || ''));
+  // Tell whoever is editing it and whoever is using it (the author, 12-13), not the original author and not whoever touched the dir:
+  // editors = tool args named this dir + one of the changed file names in the last 10 min; users = plugin_open of one of the changed ids in the last 30 min.
+  const fresh = snap.ok.filter((x) => !_localPkgFps.has(`${x.file}+${pkgFingerprint(x)}`));
+  const changed = [...fresh, ...snap.bad].map((x) => path.basename(x.file || ''));
   _localPkgFps = new Set(snap.ok.map((x) => `${x.file}+${pkgFingerprint(x)}`));
-  const who = changed.reduce((w, f) => w || toolLog.recentLocalPkgWriter(f, 600000), null) || toolLog.recentLocalPkgWriter('', 600000);
-  // 只告诉写它的人格(作者 12-11): 查不到是谁写的(后台脚本 · 服务器下发)就谁都不叫醒, 只记日志 ——
-  // 以前退回发给最近活跃的那个, 老师后台反复重写一个包时一晚上把码上飞叫醒了十几次。插件的毛病另在 plugin_open 回执里告诉打开它的人。
-  const s = who ? [...sessions.values()].find((x) => x.butler && x.butler.name === who) || null : null;
-  if (!s) {
-    _localPkgLintSeen = new Set(snap.ok.filter((x) => (x.lint || []).length).map(lintKeyOf));   // 记成已看过, 别攒着下次塞给不相干的人
-    console.log(`[pkg-local] 变动 ${changed.join(', ') || '(无文件名)'}: 查不到写入的人格, 不通知`);
-    return;
-  }
-
-  const lines = [];
-  if (snap.ok.length) lines.push('Currently installed: ' + snap.ok.map((x) => `${x.type}.${x.id}@${x.version}`).join(' '));
-  for (const x of snap.bad) lines.push(`⚠ Cannot read ${path.basename(x.file)}: ${x.code} ${x.message}`);
-  // 配色体检: 只说**这次真变了的那份**。
-  // 🔴 血泪(2026-08-27 首次接线当场踩): 一开始报的是"目录里所有带毛病的", 结果人格收到 11 份的
-  // 投诉, 把 counter / approval-form / addition-drill 这些历史堆积全改了一遍 —— 那些不是它写的,
-  // 它却以为是自己的活。目录是全机共用的垃圾场, "目录里有脏的"和"你刚写了脏的"是两回事。
+  const to = toolLog.localPkgRecipients(packages.ensureLocalDir(paths.dataDir()), changed, fresh.map((x) => x.id))
+    .map((r) => ({ ...r, s: [...sessions.values()].find((x) => x.butler && x.butler.name === r.persona) })).filter((r) => r.s);
+  // 配色体检: 只说**这次真变了的那份** —— 目录是全机共用的垃圾场, "目录里有脏的"和"你刚写了脏的"是两回事(08-27 报了全目录, 人格把别人的 11 份全改了)。
   const dirty = snap.ok.filter((x) => (x.lint || []).length && !_localPkgLintSeen.has(lintKeyOf(x)));
-  for (const x of dirty) for (const msg of x.lint) lines.push(`🎨 ${x.type}.${x.id}: ${msg}`);
-  _localPkgLintSeen = new Set(snap.ok.filter((x) => (x.lint || []).length).map(lintKeyOf));
-  s.butler.submit([
+  _localPkgLintSeen = new Set(snap.ok.filter((x) => (x.lint || []).length).map(lintKeyOf));   // seen either way, so it never piles up for someone unrelated
+  if (!to.length) { console.log(`[pkg-local] 变动 ${changed.join(', ') || '(无文件名)'}: 没有在改或在用的人格, 不通知`); return; }
+  const flagged = dirty.flatMap((x) => x.lint.map((msg) => `🎨 ${x.type}.${x.id}: ${msg}`));
+  const unreadable = snap.bad.map((x) => `⚠ Cannot read ${path.basename(x.file)}: ${x.code} ${x.message}`);
+  for (const r of to) r.s.butler.submit((r.role === 'editor' ? [
     '(auto · packages.local changed, reinstalled)',
-    ...lines,
+    ...(snap.ok.length ? ['Currently installed: ' + snap.ok.map((x) => `${x.type}.${x.id}@${x.version}`).join(' ')] : []), ...unreadable, ...flagged,
     '',
     'Installed packages are effective immediately, no restart needed. To show one to the user, call plugin_open(id).',
     '⚠ Items above marked unreadable have a malformed structure; drop the file again after fixing, no restart needed.',
-    ...(dirty.length ? ['🎨 The flagged items are from **the file you just wrote** — fix them now before showing to the user: overwrite the file and it will auto-reinstall.'
+    ...(flagged.length ? ['🎨 The flagged items are from **the file you just wrote** — fix them now before showing to the user: overwrite the file and it will auto-reinstall.'
                       + ' ⚠️ Only touch the named file; do not modify other packages in the directory.'] : []),
-  ].join('\n'), undefined, { sourceKind: 'auto' })
+  ] : [
+    '(auto · a plugin you opened recently was just changed and reinstalled)',
+    'Changed: ' + fresh.map((x) => `${x.type}.${x.id}@${x.version}`).join(' '), ...flagged,
+    '',
+    'If the person is still using it, call plugin_open(id) again to show the new version. Do not edit the plugin file because of this note.',
+  ]).join('\n'), undefined, { sourceKind: 'auto' })
     .catch((e) => console.error('[pkg-local] 通知发不出去:', e && e.message));
 }
 
@@ -1339,7 +1406,9 @@ function watchLocalPackages(bootResult) {
   // 只有开机之后新写/改出来的才算它的活。
   _localPkgLintSeen = new Set(boot.ok.filter((x) => (x.lint || []).length).map(lintKeyOf));
   try {
-    fs.watch(dir, () => {
+    // recursive: 子目录是套件(core/packages.js)。套件目录里的库文件每写一次都会触发, 那些不算插件变动, 不能每次都重装全部插件
+    fs.watch(dir, { recursive: true }, (_ev, name) => {
+      if (name && /\.sqlite(-journal|-wal|-shm)?$/i.test(String(name))) return;
       // 写到一半读会看成坏 JSON。等它停手再读一次就好。
       if (_localPkgTimer) clearTimeout(_localPkgTimer);
       _localPkgTimer = setTimeout(() => { _localPkgTimer = null; reloadLocalPackages(); }, LOCAL_PKG_DEBOUNCE_MS);
@@ -1364,8 +1433,8 @@ async function showBootingWindow(homeDirs) {
   }
   const q = pendingMds
     ? `title=${encodeURIComponent('首次升级，正在迁移记忆…')}`
-      + `&sub=${encodeURIComponent(`要搬运 ${pendingMds} 条记忆，这一次会久一些（之后开机就快了）`)}`
-    : '';
+      + `&sub=${encodeURIComponent(`要搬运 ${pendingMds} 条记忆，这一次会久一些（之后开机就快了）`)}&`
+    : ''; const qf = `${q}font=${encodeURIComponent(require('./theme-ipc').fontCss())}`;   // the small window has no preload, so the font also goes through the query string
   try {
     const win = new BrowserWindow({
       width: 380, height: 96, show: false, frame: false, transparent: true,
@@ -1377,7 +1446,7 @@ async function showBootingWindow(homeDirs) {
       win.once('ready-to-show', res);
       setTimeout(res, 3000);   // 兜底: 首帧迟迟不来也别把整个启动卡在这
     });
-    win.loadFile(path.join(__dirname, 'renderer', 'booting.html'), q ? { search: q } : undefined);
+    win.loadFile(path.join(__dirname, 'renderer', 'booting.html'), { search: qf });
     await shown;
     if (!win.isDestroyed()) win.show();
     // show() 只是把窗口排进队列, 真正合成到屏幕要等 runloop 转一圈。返回后主线程下一毫秒
@@ -1390,7 +1459,7 @@ async function showBootingWindow(homeDirs) {
   }
 }
 
-function createWindow(st = require('./window-state').open(paths.controlDir(), 980, 780)) {   // 开在上次关掉时的位置和大小
+function createWindow(st = require('./window-state').open(paths.controlDir(), 1280, 820)) {   // 开在上次关掉时的位置和大小; 头一次开 1280×820(不超过主屏 90%)
   mainWin = new BrowserWindow({
     ...st.bounds, minWidth: 640, minHeight: 480, title: `全能管家 v${app.getVersion()}`, backgroundColor: windowBg(),
     // 版本号从这里递进去: preload 跑在沙箱里, 里面 require('./package.json') 会失败(静默落成 '?'), 标题就成了「v?」。
@@ -1404,7 +1473,7 @@ function createWindow(st = require('./window-state').open(paths.controlDir(), 98
     }
     return { action: 'deny' };
   });
-  // 关闭主窗口 = 彻底退出 butler (v3 · 2026-07-13). 弹确认: butler 是重量级后台服务,
+  // 关闭主窗口 / ⌘Q → tray.js onClose 决定问不问、进托盘还是退出(1.3). butler 是重量级后台服务,
   // 关窗会连带停 idle-watch / TG 长轮询 / bothub / 各人格 MCP 子进程. 会话已落盘, 重启后可续.
   // v0.0.22 (2026-07-20): 退出前让所有 dirty 人格逐个沉淀+clear (skipWake), 起来是全新会话跟"清空后重启"同构.
   let _confirmedQuit = false, _quitFlowRunning = false;   // 后者防信号重入: 第二个 SIGTERM 会开第二条退出链, 两条并发跑等于串行沉淀白做
@@ -1412,15 +1481,9 @@ function createWindow(st = require('./window-state').open(paths.controlDir(), 98
     if (_confirmedQuit) return;
     e.preventDefault();
     // 这条路从前一个字不写: 夜里有东西触发关窗、早上人点了取消, 日志里查不到任何痕迹(2026-10-12)
-    console.log(`[quit] 主窗收到 close → 弹确认框 · focused=${mainWin.isFocused()} visible=${mainWin.isVisible()}`);
-    const choice = dialog.showMessageBoxSync(mainWin, {
-      type: 'question', buttons: ['彻底退出', '取消'], defaultId: 1, cancelId: 1,
-      title: '退出 butler',
-      message: '关窗口 = 彻底退出 butler, 确定?',
-      detail: '所有插件(TG/bothub) 会停 · idle-watch 会停 · 各人格 MCP 子进程会收.\n退出前会让活跃人格沉淀手头活到图记忆(几秒钟).',
-    });
-    console.log(`[quit] 确认框结果: ${choice === 0 ? '彻底退出' : '取消'}`);
-    if (choice === 0) void runQuitFlow();
+    console.log(`[quit] 主窗收到 close · focused=${mainWin.isFocused()} visible=${mainWin.isVisible()}`);
+    // 0 退出 · 1 进托盘(已藏好) · 2 取消 —— × 设置 closeToTray 开着直接进托盘、否则问进托盘/退出, ⌘Q 问「确定退出?」(tray.js onClose, 12-12 定)
+    void require('./tray').onClose(mainWin).then((choice) => { if (choice === 0) void runQuitFlow(); });
   });
   // v0.0.22 退出流程: 收集 dirty → overlay 显示 → **串行**沉淀(并发会把首字延迟放大到全员超时, 见 quit-sediment.js) → 有失败弹选择 → mainWin.close 触发 before-quit kill 插件.
   // interactive=false: 走信号(SIGTERM/SIGINT)进来的, **现场没有人**。这条路上一个
@@ -1435,7 +1498,7 @@ function createWindow(st = require('./window-state').open(paths.controlDir(), 98
     appendButlerEvent(null, 'quit_start', { interactive, dirty: dirtyItems.map(x => x.name), running: items.filter(x => x.s.butler && x.s.butler.isRunning && x.s.butler.isRunning()).map(x => x.name) });
     if (dirtyItems.length === 0) { _confirmedQuit = true; mainWin && mainWin.close(); return; }
     const sendSed = (d) => { if (mainWin) mainWin.webContents.send('sediment', d); };
-    sendSed({ phase: 'show', personas: dirtyItems.map(x => ({ sid: x.sid, name: x.name })) });
+    sendSed({ phase: 'show', forceable: interactive, personas: dirtyItems.map(x => ({ sid: x.sid, name: x.name })) });
     const results = await sedimentSerially(dirtyItems, {
       reason: '退出 butler',
       onProgress: (x, r) => {
@@ -1446,7 +1509,9 @@ function createWindow(st = require('./window-state').open(paths.controlDir(), 98
       onAlive: (x, info) => sendSed({ phase: 'alive', sid: x.sid, ...info }),
     });
     const failed = results.filter(res => !res.r.ok);
-    if (failed.length > 0) {
+    const forced = results.some(res => res.r.forced);   // 存档途中就按了直接关闭: 用户已经答过, 不再弹通知问第二遍
+    if (forced) appendButlerEvent(null, 'quit_notice_exit', { choice: 'force_early', failed: failed.map(f => f.x.name) });
+    if (failed.length > 0 && !forced) {
       const detail = failed.map(f => `· ${f.x.name}: ${f.r.error || '未知错误'}`).join('\n');
       // 没人在现场 → 一个字都不通知(没人点得动), 如实写进日志然后退。活没丢: keepContextOnSedimentFail
       // 让上下文原样留着, 下次开起来还能再沉一次。
@@ -1480,7 +1545,7 @@ function createWindow(st = require('./window-state').open(paths.controlDir(), 98
       void runQuitFlow({ interactive: false });
     });
   }
-  relaunchApp = () => { if (_confirmedQuit) return; console.log('[quit] 重启 app'); app.relaunch(); void runQuitFlow(); };
+  quitConfirmed = () => _confirmedQuit; relaunchApp = () => { if (_confirmedQuit) return; console.log('[quit] 重启 app'); app.relaunch(); void runQuitFlow(); }; quitApp = () => { if (_confirmedQuit) return; console.log('[quit] 托盘「退出」→ 退出链'); void runQuitFlow(); };
   // v3: 关窗口 = 彻底退主进程. butler 是重量级后台(SDK 子进程 + idle-watch + TG polling), 后台常驻反直觉且耗额度.
   // 反 macOS 常规 (通常关窗口保后台), 但作者钦定简化派. 顺带清理: dock icon 消失 = 明确"没在跑".
   mainWin.on('closed', () => { mainWin = null; app.quit(); });
@@ -1540,6 +1605,21 @@ let pendingLoginFlight = null;   // 首登点了"连接 Claude" → 那次授权
 
 async function ensureClaudeAuth() {
   console.log('[auth] === ensureClaudeAuth 开始 ===');
+  // 有订阅人格而本机 Claude Code 设置文件里另有一把会盖过订阅登录的 key/协议开关 → 先记一行日志
+  // (只记文件+键名, 不记值), 免得日后症状发了("已登录却每轮报未登录")要靠人工翻文件才查到病根。
+  try {
+    const subPersonas = registry.list().filter((p) => p.accessMode !== 'api' && p.accessMode !== 'chatgpt');
+    if (subPersonas.length) {
+      const settingsConflict = require('../core/claude-settings-conflict');
+      const seen = new Set();
+      for (const p of subPersonas) for (const c of settingsConflict.detect(p.homeDir)) {
+        const sig = c.file + '|' + c.keys.join(',');
+        if (seen.has(sig)) continue;
+        seen.add(sig);
+        console.log(`[auth/settings-override] ${c.file} → ${c.keys.join(', ')}`);
+      }
+    }
+  } catch (e) { console.error('[auth/settings-override] 检测失败(继续):', e && e.message); }
   // 开源下载版没有 CC: 订阅那条路不存在, 弹「连接 Claude」只会把人引向死路。首启页只给配 key
   if (!(await require('../core/agent/util').ccAvailable())) { subAuthOk = false; console.log('[auth] 没装 CC SDK, 只走 API key, 不弹登录'); return false; }
   if (isClaudeLoggedIn()) { subAuthOk = true; console.log('[auth] 已登录, 跳过登录流程'); return true; }
@@ -1568,10 +1648,10 @@ async function ensureClaudeAuth() {
   // 没有横幅、没有取消、也没有去填 API Key 的入口, 只能杀进程。放后台跑、窗口照常开之后,
   // 「等授权」就从卡住启动降级成界面上的一条横幅, 于是根本不需要"取消"这个东西。
   //
-  // 🔴 走与"凭证失效自愈"完全同一条流程(reloginAndRecover, 不是裸 runClaudeLogin):
+  // 🔴 走与"凭证失效自愈"完全同一条流程(reloginAndRecover, 不是裸 claudeLogin.run):
   // ① 共享它的单飞锁, 不会和自愈撞出两个浏览器窗口 ② 成功后它会逐个重建人格子进程 ——
   // 那些进程是在授权还没完成时起的, 只在启动那刻读一次 keychain, 不重建的话登了也白登。
-  // 完成信号只认 runClaudeLogin 里那一套(等 CLI 自己退出), 别再另造第二套轮询判据:
+  // 完成信号只认 claude-login.js 里那一套(等 CLI 自己退出), 别再另造第二套轮询判据:
   // 轮询任何"凭证侧的状态"都会在用户还在浏览器里点的时候误判成功, 于是把 CLI 连同 CLI
   // 自己起的 localhost 回调服务器一起杀掉 —— isClaudeLoggedIn 栽过一次, 凭证指纹又栽过一次。
   pendingLoginFlight = reloginAndRecover();
@@ -1584,56 +1664,16 @@ async function ensureClaudeAuth() {
 // 通道刻意走【应用内横幅】而不是 TG —— 不是每个用户都配了 TG, 通知手段必须自足。
 let reloginInFlight = null;   // 全局单飞: 凭证是所有人格共用的, 一个坏必然全坏, 绝不能四个人格各弹一次浏览器
 
-// 走一遍 OAuth 登录。
-// 🔴 完成信号只能是【CLI 自己退出】+ 凭证指纹变了, 绝不能一看见指纹变就 kill。
-// 判据换代要问的是「用户什么都没做的时候, 它会不会自己变」—— 指纹会: CLI 一启动就拿
-// refreshToken 自刷一次 token, expiresAt 立刻变。2026-08-26 日志实测: 打开浏览器后
-// 1.1 秒就判成功并 kill, CLI 起的 localhost 回调服务器随之死, 用户在浏览器里点完授权
-// 没人接。前一代判据 isClaudeLoggedIn 也栽在同一件事上(只看凭证在不在), 换成指纹只是
-// 把假阳性从"本来就有凭证"挪到"自刷了一次", 病根没动。
-function runClaudeLogin(timeoutMs = 600000) {
-  return new Promise((resolve) => {
-    const before = readAuthStamp();
-    console.log(`[auth/relogin] 开始, 旧凭证指纹=${before}`);
-    const { spawn } = require('child_process');
-    let child;
-    try {
-      child = spawn(CLAUDE_BIN, ['auth', 'login', '--claudeai'], { stdio: ['ignore', 'pipe', 'pipe'] });
-      console.log(`[auth/relogin] child pid=${child.pid}`);
-    } catch (e) {
-      console.log(`[auth/relogin] spawn 失败: ${e && e.message}`);
-      return resolve({ ok: false, error: String(e && e.message) });
-    }
-    try {
-      child.stdout.on('data', (d) => console.log(`[auth/relogin][out] ${String(d).trim().slice(0, 300)}`));
-      child.stderr.on('data', (d) => console.log(`[auth/relogin][err] ${String(d).trim().slice(0, 300)}`));
-    } catch (_) {}
-    let done = false;
-    const finish = (v) => {
-      if (done) return; done = true;
-      try { clearTimeout(to); } catch (_) {}
-      try { child.kill(); } catch (_) {}
-      console.log(`[auth/relogin] 结束 ok=${v.ok} ${v.error || ''}`);
-      resolve(v);
-    };
-    child.on('error', (e) => finish({ ok: false, error: String(e && e.message) }));
-    // CLI 退出后再宽限一拍: 凭证落盘可能比进程退出稍晚
-    child.on('exit', (code) => setTimeout(() => {
-      const now = readAuthStamp();
-      const won = !!(now && now !== before);
-      if (won) subAuthOk = true;
-      finish(won ? { ok: true } : { ok: false, error: `登录未完成 (CLI exit ${code})` });
-    }, 1200));
-    const to = setTimeout(() => finish({ ok: false, error: '登录超时(10 分钟)' }), timeoutMs);
-  });
-}
+// 走一遍 OAuth 登录: 子进程、取消、重新打开都在 claude-login.js
+const claudeLogin = require('./claude-login').create({ bin: CLAUDE_BIN, readStamp: readAuthStamp });
 
 // 重登 + 让所有人格重新上路。单飞: 并发调用共享同一个 promise。
 function reloginAndRecover() {
   if (reloginInFlight) { console.log('[auth/relogin] 已在进行中, 共享同一次'); return reloginInFlight; }
   reloginInFlight = (async () => {
-    const r = await runClaudeLogin();
+    const r = await claudeLogin.run();
     if (!r.ok) return r;
+    subAuthOk = true;
     // 关键: 每个人格的 claude 子进程只在启动那刻读一次 keychain, 光换凭证它不重读 →
     // 必须逐个拆流重建, 否则登了也白登。replayAfterRelogin 内部做 teardown + 回放暂存消息。
     for (const s of sessions.values()) {
@@ -1660,7 +1700,7 @@ function attachPendingLoginBanner(flight) {
   push('auth-pending', { done: false });
   flight.then((r) => {
     if (r && r.ok) push('auth-ok', {});
-    else push('auth-pending', { done: true, error: (r && r.error) || '' });
+    else push('auth-pending', { done: true, error: (r && r.error) || '', why: callWhy('claudeLogin', r) });
   }).catch((e) => push('auth-pending', { done: true, error: String(e && e.message) }));
 }
 
@@ -1722,6 +1762,8 @@ app.whenReady().then(async () => {
     } catch (e) { console.error('[proxy] 应用失败:', e); }
     // 手顺包 · 必须早于 openPersona: 开人格那一刻就要往提示语里写"装了哪些手顺"
     watchLocalPackages(loadWorkflowPackages());
+    pluginReload.watch(); mcpExtHost.migrate();   // 通道热加载开始盯登记簿 · 扩展 MCP 目录空着就从 ~/.claude.json 复制一份(只读不改它)
+    require('../core/rules-update').start({ cfg, sessions, root: path.join(paths.controlDir(), 'rules-update'), app: paths.appVersion() });   // 规矩热更新: 30 秒后拉一次, 之后每 6 小时(rules-update.js)
     // 未登录 → 问一次要不要连 Claude。真去连的话授权在后台跑, 这里不等 —— 人格会先在无凭据状态起来,
     // 授权完成后 reloginAndRecover 逐个把它们重建掉。
     await ensureClaudeAuth();
@@ -1735,8 +1777,9 @@ app.whenReady().then(async () => {
     // 恢复上次打开的标签。🔴 一个人格都没有时**不兜底创建** —— 渲染层显示空状态屏, 让用户
     // 先接上 AI、顺手选好人格目录, 点了「创建初始人格」才真的建。详见 first-persona.js。
     const dirs = loadOpenTabs().filter((d) => { try { return fs.existsSync(d); } catch (_) { return false; } });
-    const { toOpen, entry: bEntry, memDir: bMemDir, newborn: butlerNewborn } =
+    const { toOpen: planned, entry: bEntry, memDir: bMemDir, newborn: butlerNewborn } =
       firstPersona.planStartup({ tabDirs: dirs, registry, paths, persona, appVersion: paths.appVersion() });
+    const toOpen = planned.filter((d) => !freeze.isFrozen(d));   // ones still being memory-edited at last quit: leave them frozen, main window shows "editing"
     // 启动提示小窗。openPersona 这一段是**同步阻塞**的(记忆迁移 + 出厂同步 + 起 SDK 子进程),
     // 主窗口又排在它后面, 所以老用户首次升级时点开图标是"没反应, 等半天窗口才出来"。
     // 先弹个小窗把话说在前头, 跑完再关。detectStart 只读文件, 拿它算出真要迁多少条, 文案才不是空话。
@@ -1758,7 +1801,7 @@ app.whenReady().then(async () => {
     }
     idleWatcher.start();   // spec §1: 每 30s 扫全体 sessions, T1/T2/T3 决策保活/压缩
     reminderCenter.start(); updateCheck.start(); require('../core/model-windows-remote').start();   // 每 30s 扫全部人格的提醒登记簿, 到点挂横幅; 启动 1 分钟后查一次新版
-    restartLocalApi();    // 本机戳醒 API (默认关; 登记簿 localApi.enabled 开了才起端口)
+    restartLocalApi();    /* local wake-up API (off by default; only opens a port once registry's localApi.enabled is on) */ require('./memory-mcp').init({ poke: pokePersona, deliver: deliverMcpQuestion, online: mcpOnline, idle: mcpIdle, envelope: (q) => cfg.render('inbox/mcp_question', { id: q.id, fromName: q.from || 'an external app', question: q.question }), log: pluginLog, onChange: () => require('./tray').refresh(), beforeChange: async (homeDir, op) => { const s = sessions.get(sidOf(homeDir)); if (s && s.butler) await s.butler.doClearWithSediment(op === 'revoke' ? '卸载记忆 MCP' : '加载记忆 MCP', 120000, { skipWake: true }); }, afterChange: async (homeDir) => { const s = sessions.get(sidOf(homeDir)); if (s && s.butler) s.butler.startWake('clear', { mute: true }); } }).sync(); require('./tray').init({ win: () => mainWin, quit: () => quitApp(), inSetup: () => registry.list().length === 0, mcpStatus: () => require('./memory-mcp').status(), strings: () => i18n.uiStrings(currentLocale()) });   // memory MCP (only starts a port once a persona is enabled, memory-mcp.js) + system tray (tray.js)
   } catch (e) {
     // 启动链任何一环抛异常, 若不接住 = promise 静默吞掉 → 没有窗口、进程僵在后台("窗口没了但进程还在")。
     // 接住 → 弹可见错误 + 退出, 用户至少知道炸在哪。
@@ -1768,12 +1811,15 @@ app.whenReady().then(async () => {
   }
 });
 // app 退出前: 收所有人格的托管子进程(TG+bothub), 根治孤儿。同步 kill(before-quit 不 await, 用 SIGTERM 兜底)。
-app.on('before-quit', () => {
+app.on('before-quit', (e) => {
   // 先于 close 出现 = app.quit 路(⌘Q / 系统注销关机 / 外部 quit 事件); 只有 close 没有它 = 有人点了 ×
+  // 还没确认就先拦下交给主窗确认框: 选了「进托盘」/「取消」时插件和巡检必须还活着, 真退出时 runQuitFlow 收尾后会再进来一次
+  if (!quitConfirmed() && mainWin && !mainWin.isDestroyed()) { e.preventDefault(); console.log('[quit] before-quit 未确认 → 交给确认框'); require('./tray').quitRequested(); mainWin.close(); return; }
   console.log('[quit] before-quit');
   idleWatcher.stop();
   try { localApiServer && localApiServer.stop(); } catch (_) {}
   try { dormantWake.stopAll(); } catch (_) {}
+  try { claudeLogin.cancel(); } catch (_) {}   // 正在等浏览器的 claude auth login: 不停它就成孤儿, 一直挂在后台
   for (const s of sessions.values()) {
     try { s.tgPlugin && s.tgPlugin.stop(); } catch (_) {}
     try { s.bothubPlugin && s.bothubPlugin.stop(); } catch (_) {}  try { s.channels && s.channels.stopAll(); } catch (_) {}
@@ -1785,7 +1831,7 @@ app.on('window-all-closed', () => {
   if (!startupDone) return;
   if (process.platform !== 'darwin') app.quit();
 });
-app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); else if (mainWin && !mainWin.isDestroyed() && !mainWin.isVisible()) require('./tray').showWindow(); });   // latter: clicking the Dock icon while hidden in the tray brings the main window back
 
 // —— IPC: 全部按 payload.sid 找到对应人格 ——
 const sessionFor = (sid) => sessions.get(sid);
@@ -1794,6 +1840,7 @@ const sessionFor = (sid) => sessions.get(sid);
 ipcMain.handle('list-sessions', async () => ({
   sessions: [...sessions.values()].map(metaOf),
   active: sessions.size ? [...sessions.keys()][0] : null,
+  frozen: registry.list().filter((p) => freeze.isFrozen(p.homeDir)).map((p) => ({ homeDir: p.homeDir, name: p.name, sid: sidOf(p.homeDir) })),
 }));
 
 // 登记簿里所有人格(供 ＋号 picker / 管理窗口用); 标记哪些已打开
@@ -1801,9 +1848,12 @@ ipcMain.handle('list-personas', async () => ({
   personas: registry.list().map((p) => ({
     id: p.id, name: p.name, avatar: p.avatar || '', homeDir: p.homeDir, isButler: !!p.isButler,
     wakePhrase: p.wakePhrase || '', model: p.model || '', plugins: p.plugins || {}, open: sessions.has(sidOf(p.homeDir)),
-    accessMode: p.accessMode === 'api' || p.accessMode === 'chatgpt' ? p.accessMode : 'subscription', credentialId: p.credentialId || '',
+    accessMode: p.accessMode === 'api' || p.accessMode === 'chatgpt' ? p.accessMode : 'subscription', credentialId: p.credentialId || '', useProxy: p.useProxy !== false,
     thinking: p.thinking || '', thinkingStyle: p.thinkingStyle || '',
     voice: p.voice || { enabled: false, voice: 'Tingting' },
+    // 人格管理的授权三档按这项画: 不带就永远画成默认, 跟顶栏「授权」按钮对不上(12-25 作者截图)。
+    // 已开的人格以运行时为准 —— 人格自己 cautious_mode 打开时也落了盘, 两边本该一致, 取运行时是防一处没写到
+    guardLevel: (() => { const G = require('../core/cautious-gate'); const s = sessions.get(sidOf(p.homeDir)); return s && s.butler ? G.levelOf(s.butler) : G.levelOfEntry(p); })(),
     // 状态: 已开人格的托管子进程实况(pid/exit); 未开=null
     pluginStatus: (() => {
       const s = sessions.get(sidOf(p.homeDir));
@@ -1815,7 +1865,7 @@ ipcMain.handle('list-personas', async () => ({
 ipcMain.handle('open-persona-ref', async (_e, { ref } = {}) => openPersonaByRef(ref));
 
 // —— prompt chips(输入框上方快捷按钮 · 每人格独立) ——
-// 出厂池是一次性脚手架: 点过即永久移出, 用完就空不兜底(作者 2026-08-08 定案)。
+// 点过留在原地只计数; 钉住的 AI 不换, 没钉的挂满 14 天没点由 AI 直接换(作者 2026-12-16)。
 const chipEntryOf = (sid) => {
   const s = sessions.get(sid);
   return (s && s.butler && registry.getByDir(s.butler.homeDir)) || null;
@@ -1835,6 +1885,20 @@ ipcMain.handle('chip-bump', async (_e, { sid, chipId } = {}) => {
   if (!entry) return { ok: false, chips: [] };
   const count = registry.bumpChip(entry.id, chipId);
   return { ok: true, count, chips: registry.resolveChips(entry.id) };
+});
+// 右键钉住 / 取消钉住。钉住的 AI 不换; 没钉的挂满 14 天没点由 AI 直接换(作者 2026-12-16)
+ipcMain.handle('chip-pin', async (_e, { sid, chipId, on } = {}) => {
+  const entry = chipEntryOf(sid);
+  if (!entry) return { ok: false, chips: [] };
+  const ok = registry.pinChip(entry.id, chipId, !!on);
+  return { ok, chips: registry.resolveChips(entry.id) };
+});
+// 右键删除: 用户自己删, 出厂的退休、自定义的从池里拿掉(作者 2026-12-16)
+ipcMain.handle('chip-delete', async (_e, { sid, chipId } = {}) => {
+  const entry = chipEntryOf(sid);
+  if (!entry) return { ok: false, chips: [] };
+  const ok = registry.deleteChip(entry.id, chipId);
+  return { ok, chips: registry.resolveChips(entry.id) };
 });
 
 // —— Local Poke API 开关 (进程级, 不属于任何人格) ——
@@ -1857,6 +1921,9 @@ ipcMain.handle('set-settings', async (_e, patch = {}) => {
   // 已经在跑的人格子进程不会重新继承 env, 老实告诉用户要重启才全生效。
   return { ok: true, settings: next, proxy: st, needsRestart: true };
 });
+// Claude 订阅登录 · key「测试」· 拉模型清单失败时给人看的那句(personal/call-errors.js), 按当前界面语言和代理状态拼
+function callWhy(kind, r) { return require('./call-errors')[kind](r, proxy.current(), i18n.uiStrings(currentLocale())); }
+
 ipcMain.handle('test-proxy', async (_e, patch = {}) => {
   const probe = { ...settings.read(), ...patch, proxy: { ...settings.read().proxy, ...(patch.proxy || {}) } };
   return proxy.test(probe);
@@ -1870,6 +1937,7 @@ require('../core/credentials').register({
   defaultName: () => i18n.uiStrings(currentLocale()).sys_cred_migrated_name,
   subLoggedIn: () => subAuthOk,
   openApiPersonas: () => registry.list().filter((p) => p.accessMode === 'api' && sessions.has(sidOf(p.homeDir))),
+  explain: (r) => callWhy('keyTest', r),   // 「测试」失败的原因 + 修法
 });
 
 require('../core/search-keys').register({ ipcMain, settings, secrets });   // 联网搜索引擎(用户自加、排序、禁用)
@@ -1919,12 +1987,17 @@ const assets = assetBridge.create({
     return r.canceled ? [] : r.filePaths;
   },
 });
-function commandCtx(sender) {
+// llm 原语借的是面板所在人格的模型: sid 由面板带来(personal/plugin-llm.js)
+const pluginLlm = require('./plugin-llm').create({ dialog, controlDir: paths.controlDir, uiPackages, strings: () => i18n.uiStrings(currentLocale()), locale: currentLocale, log: pluginLog, event: (...a) => appendButlerEvent(...a) }); const pluginNet = require('./plugin-net').create({ dialog, controlDir: paths.controlDir, uiPackages, strings: () => i18n.uiStrings(currentLocale()), locale: currentLocale, log: pluginLog });   // latter: web 原语连新网站先问人
+function commandCtx(sender, sid) {
   return {
+    llm: sid ? pluginLlm.forSession(sessions.get(sid), sender && BrowserWindow.fromWebContents(sender)) : undefined, netApprove: pluginNet.forWindow(sender && BrowserWindow.fromWebContents(sender)),   // web 原语: 包第一次连某个网站先弹框(personal/plugin-net.js)
     // record 原语: 由发命令的那个窗口代录(插件沙箱里没有麦克风)。人格的 plugin_call 没有窗口, 也调不到 record
     record: recordFor(sender || null),
     // pron 原语送去评测时读本包录的那段
     recordFile: (pkg, id) => recordBridge.readRecording(recordsDir(), pkg, id),
+    // record transcribe: 本机语音识别, 不给语种按界面语言(同 voice-transcribe: 自动判语种时日语常被认成韩语)
+    transcribe: (wav, lang) => voiceStt.transcribe(wav, lang || String(currentLocale() || '').slice(0, 2) || 'auto'),
     // asset 原语: pick 只有按钮(有窗口)才弹得出框; 人格的 plugin_call 没窗口, 登记时 pick 已设成只给人按
     asset: (pkg, op, args, decl) => {
       if (op === 'pick') _assetPickWin = (sender && BrowserWindow.fromWebContents(sender)) || null;
@@ -1964,8 +2037,8 @@ function pkgSecretStore() {
   const cipher = { available: secrets.available, encrypt: (t) => safeStorage.encryptString(t), decrypt: (b) => safeStorage.decryptString(b) };
   return (_pkgSecrets = new PkgSecrets(path.join(paths.controlDir(), 'pkg-secrets.bin'), cipher));
 }
-ipcMain.handle('run-command', async (_e, { name, args } = {}) => {
-  const r = await commands.run(name, args || {}, commandCtx(_e.sender));
+ipcMain.handle('run-command', async (_e, { name, args, sid } = {}) => {
+  const r = await commands.run(name, args || {}, commandCtx(_e.sender, sid ? sidOf(sid) : null));
   // 🔴 失败也要通知。原先是 `r.ok && ...` —— 命令失败时 AI 什么都收不到, 于是故障的样子是
   // 「面板不动 + 日志空白 + AI 不知情」, 三头都没有信号。2026-08-25 为此白查了一整轮。
   // 行业版(industry/app/main.js:258)一直是失败也报的, 这里是个人版落后了, 现在对齐。
@@ -2019,7 +2092,7 @@ ipcMain.handle('board-state-write', async (_e, { sid, removed } = {}) => {
 ipcMain.handle('list-model-options', async (_e, opt = {}) => opt.access === 'chatgpt' ? require('../core/chatgpt-auth').instance().listModelOptions(cfg.json('models/list').chatgpt || []) : modelOptions.listModelOptions({   // ChatGPT 订阅: 现拉这个账号的清单
   builtin: cfg.json('models/list').options || [],
   access: accessConfig(!!opt.useApi, null, opt.credentialId || ''),   // 换了凭据下拉就该重拉清单
-}));
+}).then((r) => (r && r.error ? { ...r, why: callWhy('modelList', r) } : r)));   // why: 没拉到的原因 + 修法, 跟在「清单从哪来」那行小字后面
 
 // 历史 sanitize: 老会话里可能落过带 <speak>/<break>/<prosody> 标签的脏文本, 加载时统一剥掉给 UI.
 const sanitizeForUi = (m) => (m && m.role === 'assistant' && m.text) ? { ...m, text: stripSsmlTags(m.text) } : m;
@@ -2048,14 +2121,28 @@ ipcMain.handle('history-page', async (_e, { sid, before, limit } = {}) => {
 ipcMain.handle('send-message', async (_e, payload = {}) => {
   const s = sessionFor(payload.sid);
   if (!s) return { ok: false, error: '标签无会话' };
+  if (s._birthRunning) sendUI('activity', { sid: s.sid, text: i18n.uiStrings(currentLocale()).birth_wait_note });   // 出生作业还没跑完: 这句在门口等, 告诉用户会第一个回
   const text = payload.text || '';
   const attachments = payload.attachments || [];
   // #9: 图片类落磁盘, convo 存路径元数据(不存 base64 免撑盘); img:count 保留供老 fallback 兼容
   const imgs = [];
   for (const a of attachments) {
     if ((a.mediaType || '').startsWith('image/')) {
-      try { const meta = saveImageAttachment(s.butler.homeDir, a); if (meta) imgs.push(meta); }
-      catch (e) { console.error('[#9 saveImage]', e && e.message); }
+      try {
+        const meta = saveImageAttachment(s.butler.homeDir, a);
+        if (meta) { imgs.push(meta); a.savedPath = path.join(s.butler.homeDir, meta.path); }
+      } catch (e) { console.error('[#9 saveImage]', e && e.message); }
+    } else if (a.sourcePath && !a.base64) {
+      // 盘上有原路径的(拖的 · 选的): 不复制, 原路径就是人格去读的地方(12-17 作者定)
+      try { a.savedPath = a.sourcePath; a.size = fs.statSync(a.sourcePath).size; delete a.sourcePath; }
+      catch (e) { console.error('[attach path]', e && e.message); }
+    } else {
+      // 粘贴来的没有原路径: 落盘。savedPath 一带上, core 那边就只给人格路径不给内容; 存盘失败则不带, 退回老办法照旧送内容
+      try {
+        a.savedPath = saveFileAttachment(s.butler.homeDir, a);
+        a.size = fs.statSync(a.savedPath).size;
+        delete a.base64;   // 已在盘上, 几十 MB 的 PDF 不必再跟着排队、重试一路带着
+      } catch (e) { console.error('[saveFile]', e && e.message); }
     }
   }
   const entry = { role: 'user', text, img: attachments.length, ts: Date.now() };
@@ -2148,6 +2235,7 @@ ipcMain.handle('open-persona', async () => {
     title: '选择人格目录(空目录=新建人格, 已有目录=续上)',
   });
   if (r.canceled || !r.filePaths || !r.filePaths.length) return { ok: false };
+  if (freeze.isFrozen(r.filePaths[0])) return { ok: false, frozen: true, error: new freeze.FrozenError().message };
   const s = openPersona(r.filePaths[0]);
   return { ok: true, meta: metaOf(s) };
 });
@@ -2238,6 +2326,22 @@ ipcMain.handle('create-persona-ui', async (_e, spec = {}) => {
 });
 
 // 管理 UI: 改人格(name / wakePhrase / isButler); 已打开的标签同步刷新元信息
+// 改授权档位: 顶栏「授权」按钮选档(level)或旧的开关(on)。人格自己降不了档, 只有这里和人格设置能降
+ipcMain.handle('guard-revoke', (_e, { sid, target } = {}) => {   // 顶栏「已授权」里撤销一条规则(core/guard-grants.js), target = 规则 id
+  const s = sessions.get(sid);
+  if (!s) return { ok: false };
+  const ok = require('../core/guard-grants').revoke(s.butler.memoryDir, target);
+  sendUI('persona-opened', { meta: metaOf(s) });
+  return { ok };
+});
+ipcMain.handle('guard-trusted', (_e, { model } = {}) => require('../core/model-windows-remote').guardTrusted(model || ''));
+ipcMain.handle('set-cautious', (_e, { sid, on, level } = {}) => {
+  const s = sessions.get(sid);
+  if (!s) return { ok: false, error: 'no such tab' };
+  const G = require('../core/cautious-gate');
+  if (level !== undefined) G.setLevel(s.butler, level); else G.setCautious(s.butler, !!on);   // level: 顶栏「授权」按钮直接选档(guard-grants.js); on=false = 回到默认档
+  return { ok: true, on: !!s.butler.cautious, level: G.levelOf(s.butler) };
+});
 ipcMain.handle('update-persona', async (_e, { id, patch } = {}) => {
   const cur = registry.get(id);
   if (!cur) return { ok: false, error: '无此人格' };
@@ -2257,6 +2361,24 @@ ipcMain.handle('update-persona', async (_e, { id, patch } = {}) => {
   if (cleanPatch.model !== undefined && (cleanPatch.model || '') !== (cur.model || '') && cleanPatch.thinking === undefined && cur.thinking) {
     next.thinking = ''; next.thinkingStyle = ''; cleanPatch.thinking = '';
   }
+  // 授权档位(谨慎 / 默认 / 不问): 换型号不再自动改回(12-25 三档改版), 旧的两个勾跟着写成同一档
+  if (cleanPatch.guardLevel !== undefined) {
+    const lv = require('../core/cautious-gate').LEVELS.includes(cleanPatch.guardLevel) ? cleanPatch.guardLevel : 'default';
+    Object.assign(next, { guardLevel: lv, cautious: lv === 'cautious', guardExempt: lv === 'none' }); cleanPatch.guardLevel = lv;
+  }
+  // 清空档不再抄进人格配置: 换型号也不写 compactTiers/compactTemplate 了 —— core/compact-templates.js
+  // 的 tiersFor 每次按当前 cfg.model 现算, 没有抄本就不会有"换了型号、档位还是旧那份"这种事故
+  // (2026-12-21: Grok 换 Opus 后档位没跟着换, 19 万 token 被老 Grok 档强制清空)。
+  // restoreCompactTemplate 仍留一个口子: 清掉人格手动改过的覆盖, 回到现算默认。
+  if (cleanPatch.restoreCompactTemplate) {
+    delete next.compactTiers;
+    delete next.compactTemplate;
+    delete next.compactHardcapSoftTok;
+    delete next.compactTierTightTok;
+    delete next.compactTierUrgentTok;
+    delete next.compactClearTok;
+  }
+  delete next.restoreCompactTemplate;
   registry.upsert(next);
   let modelSwitch = null;   // 模型热切换结果: null=这次没改模型 · {applied:false}=没切成, 界面要说清
   // 接入方式(订阅↔用key)改了 → 一定要重开这个人格。端点和凭据只活在 env, env 在 spawn 那刻
@@ -2273,12 +2395,13 @@ ipcMain.handle('update-persona', async (_e, { id, patch } = {}) => {
     if (cleanPatch.avatar !== undefined) s.butler.avatar = cleanPatch.avatar || null;
     if (cleanPatch.wakePhrase !== undefined) s.butler.wakePhrase = cleanPatch.wakePhrase;
     if (cleanPatch.isButler !== undefined) s.butler.isButler = !!cleanPatch.isButler;
+    if (cleanPatch.guardLevel !== undefined) { s.butler.guardLevel = cleanPatch.guardLevel; s.butler.cautious = cleanPatch.guardLevel === 'cautious'; sendUI('persona-opened', { meta: metaOf(s) }); }
     // 存进实例但**本轮不生效**: 下次建流(重开人格)时 buildEnv 才读它。写在这儿是为了
     // 万一先发生压缩重建流, 拿到的也是新选择, 而不是又跑回旧的。
     if (cleanPatch.accessMode !== undefined) {
       s.butler.accessMode = cleanPatch.accessMode === 'api' || cleanPatch.accessMode === 'chatgpt' ? cleanPatch.accessMode : 'subscription';
     }
-    if (cleanPatch.credentialId !== undefined) s.butler.credentialId = cleanPatch.credentialId || '';
+    if (cleanPatch.credentialId !== undefined) s.butler.credentialId = cleanPatch.credentialId || ''; if (cleanPatch.useProxy !== undefined && (cleanPatch.useProxy !== false) !== (cur.useProxy !== false)) { s.butler.useProxy = cleanPatch.useProxy !== false; console.log(`[proxy] ${s.butler.name} 改成${s.butler.useProxy ? '用代理' : '不用代理'} → 拆流, 下一句按新设置建`); s.butler.park().catch((e) => console.error('[proxy] park 失败:', e && e.message)); }   // 人格级代理: env 和 fetch 都在建流那刻定, 所以拆流(留会话)
     // 模型热切换: SDK 支持运行时改(setModel), 下一轮就生效, 不用关标签重开。
     // 切不动的情况(走网关时模型由网关定死 / 流还没起 / SDK 拒绝)会如实回报, 由界面告诉用户
     // "得重开才生效" —— 不能默默当成功, 否则用户以为换了、实际还在用旧模型烧旧价钱。
@@ -2337,6 +2460,14 @@ ipcMain.handle('restart-persona', async (_e, { id, patch } = {}) => {
     const cur = registry.get(id);
     const next = { ...cur, ...clean, id };
     if (clean.plugins) next.plugins = { ...(cur.plugins || {}), ...clean.plugins };
+    // 思考开关对型号强绑定(与 update-persona 同一处理, 那边注释: "写法、默认都随型号变"):
+    // 这条路换型号或换 key/接入方式都走得到, 调用方没一并交新开关就清掉回默认, 免得拿旧写法打新型号/新接入点。
+    const modelChanged = clean.model !== undefined && (clean.model || '') !== (cur.model || '');
+    const keyChanged = (clean.accessMode !== undefined && clean.accessMode !== (cur.accessMode || 'subscription'))
+      || (clean.credentialId !== undefined && clean.credentialId !== (cur.credentialId || ''));
+    if ((modelChanged || keyChanged) && clean.thinking === undefined && cur.thinking) {
+      next.thinking = ''; next.thinkingStyle = '';
+    }
     registry.upsert(next);
     broadcastRegistry();
   };
@@ -2353,7 +2484,6 @@ ipcMain.handle('restart-persona', async (_e, { id, patch } = {}) => {
     }
     if (!r.ok) return { ok: false, error: r.error || '沉淀失败' };
   }
-  const wasBlocked = !!s.butler._authBlocked;
   if (s.tgPlugin)     { try { await s.tgPlugin.stop();     } catch (_) {} }
   if (s.bothubPlugin) { try { await s.bothubPlugin.stop(); } catch (_) {} }  if (s.channels) { try { await s.channels.stopAll(); } catch (_) {} }
   if (s.linePlugin)   { try { await s.linePlugin.stop();   } catch (_) {} }
@@ -2362,8 +2492,9 @@ ipcMain.handle('restart-persona', async (_e, { id, patch } = {}) => {
   commit();                                // 旧会话已经没了, 这才轮到新配置落盘
   const s2 = openPersona(entry.homeDir);   // ensureEntry 重读 registry → 新 accessMode 进 env
   sendUI('persona-opened', { meta: metaOf(s2) });
-  // 挂起的是旧会话; 新会话没挂起, 不会再发「解除」—— 横幅得在这里摘, 否则修好了还挂着等下一句
-  if (wasBlocked) sendUI('auth-ok', {});
+  // 挂起的是旧会话; 新会话没挂起, 不会再发「解除」—— 横幅得在这里摘, 否则修好了还挂着等下一句。
+  // 只摘这个人格那条(别的人格的故障还在); 没挂起也摘: 故障有时没走到挂起那一步
+  sendUI('auth-ok', { sid });
   saveOpenTabs();
   return { ok: true, wasOpen: true };
 });
@@ -2389,120 +2520,8 @@ const dialogParent = (e) => {
   return (managerWin && !managerWin.isDestroyed()) ? managerWin : mainWin;
 };
 
-// 管理 UI: 把一个人格导出成一个文件(换台机器导进去就还是它)
-// 🔴 导出的是【记忆内容】不是【数据库文件】(作者 2026-08-19:「导出人格又不是备份数据库,
-//    是把记忆弄出来写个文件」)。所以这里只是一串 SELECT —— WAL 下读不阻塞写, 人格开着照导。
-//    不需要关标签(那是拿禁用功能躲并发), 也不需要 VACUUM 快照(那是在错的层级上打补丁)。
-ipcMain.handle('export-persona', async (_e, { id } = {}) => {
-  const p = registry.get(id);
-  if (!p) return { ok: false, error: '无此人格' };
-  const sOpen = sessions.get(sidOf(p.homeDir));
-  let ownStore = null;
-  try {
-    // 开着的人格先把会话状态落盘, 这样导出的是"到此刻为止"的它
-    if (sOpen) { try { sOpen.persist(); } catch (e) { console.error('[export] persist 失败:', e && e.message); } }
-    // 人格开着就用它自己那条连接读; 没开就自己开一个, 用完关掉(别把连接留在那)
-    let st = sOpen && sOpen.butler && sOpen.butler.memory && sOpen.butler.memory.store;
-    const memoryDir = persona.resolveMemoryDir(p.homeDir);
-    if (!st || typeof st.exportGraph !== 'function') {
-      st = null;
-      if (personaTransfer.hasV2Db(p.homeDir)) {
-        const { MemoryStoreV2 } = require('../core/memory-store-v2');
-        ownStore = new MemoryStoreV2(memoryDir);
-        st = ownStore;
-      }
-    }
-    const extraFiles = {};
-    let memory = null;
-    if (st) {
-      const graph = st.exportGraph();
-      // 相对路径从记忆目录推, 不写死 —— 记忆目录挪了位置这里自动跟着对
-      const rel = path.join(path.relative(p.homeDir, memoryDir), personaTransfer.MEMORY_EXPORT)
-        .split(path.sep).join('/');
-      extraFiles[rel] = Buffer.from(JSON.stringify(graph), 'utf8');
-      memory = { mode: 'graph', nodes: graph.nodes.length, edges: graph.edges.length,
-        pinned: graph.pinned.length, redlines: graph.redlines.length };
-    }
-    const buf = personaTransfer.packPersona(p.homeDir, p, { butlerVersion: paths.appVersion(), extraFiles, memory });
-    const r = await dialog.showSaveDialog(dialogParent(_e), {
-      title: '导出人格', defaultPath: personaTransfer.suggestFileName(p.name),
-      filters: [{ name: '人格包', extensions: ['butlerpersona'] }],
-    });
-    if (r.canceled || !r.filePath) return { ok: false, canceled: true };
-    fs.writeFileSync(r.filePath, buf);
-    const { stripped } = personaTransfer.stripCredentials(p);
-    return { ok: true, path: r.filePath, size: buf.length, stripped, memory };
-  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
-  finally { if (ownStore) { try { ownStore.close(); } catch (_) {} } }
-});
-
-// 管理 UI: 从文件导入一个人格。导入【必然是新建一个人格】(作者 2026-08-19:「导入肯定是新建
-// 人格啊, 本身就是新建才能导入」), 所以不存在往已有人格里合并记忆这条路。
-// 🔴 不走 createPersona: 那条路会灌出生礼物(MEMORY.md / persona.md 骨架)并跑一遍出生教育 ——
-//    而导进来的人格已经有完整身份和记忆, 再教一次等于把它的自我认知覆盖掉。
-//    这里做四件事: 落盘文本 · 新建库灌记忆 · 登记 · 通知界面。
-ipcMain.handle('import-persona', async (_e, { targetDir } = {}) => {
-  try {
-    const r = await dialog.showOpenDialog(dialogParent(_e), {
-      title: '导入人格', properties: ['openFile'],
-      filters: [{ name: '人格包', extensions: ['butlerpersona'] }],
-    });
-    if (r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
-    const { header, files } = personaTransfer.readPackage(fs.readFileSync(r.filePaths[0]));
-    const src = header.persona || {};
-    const baseName = String(src.name || '导入的人格').trim() || '导入的人格';
-    // 重名不覆盖, 改名并存 —— 用户可能就是想把同一个人格的两个时间点摆在一起对比。
-    // 🔴 发号必须【同时避开登记簿和磁盘】。只查登记簿会撞上孤儿目录: 删人格只删了登记项、
-    //    或上一次导入中途失败留了半个目录 —— 目录还在磁盘上, 于是算出同一个 id, 落盘时
-    //    撞"目标目录非空"卡死, 而且用户再点多少次都是同一个结果(2026-08-19 作者实机撞到)。
-    const taken = new Set(registry.list().map((x) => x.id));
-    const parent = paths.personasParent();
-    let id = registry.slug(baseName), n = 1;
-    while (taken.has(id) || fs.existsSync(path.join(parent, id))) {
-      n += 1; id = `${registry.slug(baseName)}-${n}`;
-    }
-    let name = baseName;
-    if (n > 1) name = `${baseName} (${n})`;
-    // 用户指定了目录就用他的(跟"创建人格"一个口径), 留空才按 id 自动放在 personas/ 下
-    const homeDir = path.resolve(String(targetDir || '').trim() || path.join(parent, id)); const bad = firstPersona.rejectInstallRoot(homeDir, paths, currentLocale()); if (bad) return bad;
-    personaTransfer.installFiles(files, homeDir);
-
-    // 记忆: 拿【本机 schema】新建一个空库, 把包里的记录灌进去。不是恢复一个数据库文件 ——
-    // 所以没有迁移这一步(库天生就是本机版), 也不会跟冷启动抢写锁(灌完就 close)。
-    const memRel = [...files.keys()].find((k) => k === personaTransfer.MEMORY_EXPORT
-      || k.endsWith(`/${personaTransfer.MEMORY_EXPORT}`));
-    let memory = null;
-    if (memRel) {
-      const { MemoryStoreV2 } = require('../core/memory-store-v2');
-      const store = new MemoryStoreV2(path.dirname(path.join(homeDir, memRel)));
-      try { memory = store.importGraph(JSON.parse(files.get(memRel).toString('utf8'))); }
-      finally { try { store.close(); } catch (_) {} }
-      // 记录清单是【传输格式】, 灌进库就没用了。留在人格目录里只会让人以为它是真源。
-      try { fs.unlinkSync(path.join(homeDir, memRel)); } catch (_) {}
-    }
-
-    const entry = registry.upsert({
-      id, name, homeDir,
-      avatar: src.avatar || undefined,
-      model: src.model || undefined,
-      chips: src.chips || undefined,
-      plugins: src.plugins || {},
-      // 🔴 isButler 一律 false: 管家全局唯一, 导进来就当管家会把本机原本的管家挤掉。
-      isButler: false,
-      // 导进来的人格没见过本机这一版的能力更新, 让它照常走升级补课(别假装已看过)
-      capabilitySeenVersion: '',
-    });
-    broadcastRegistry();
-    return { ok: true, id: entry.id, name: entry.name, homeDir, memory,
-      stripped: header.strippedCredentials || [],
-      exportedAt: header.exportedAt || '', fromVersion: header.butlerVersion || '' };
-  } catch (e) {
-    // 🔴 一定要落日志。原先只 return 给界面弹个 toast, 一闪而过 —— 作者 2026-08-19 撞上
-    //    导入失败时, 主进程日志里一个字都查不到, 只能靠猜。
-    console.error('[import] 导入人格失败:', (e && e.stack) || e);
-    return { ok: false, error: String((e && e.message) || e) };
-  }
-});
+// 管理 UI: 导出人格(选择窗 · 异步体积 · 流式分卷) / 从文件导入, 全在 persona-export-ipc.js
+require('./persona-export-ipc').init({ registry, sessions, sidOf, persona, paths, dialogParent, broadcastRegistry, firstPersona, currentLocale });
 
 // 管理 UI: 读某人格的 persona.md 全文 (供编辑面板显示; 首次没有则用当前骨架生成)
 ipcMain.handle('read-persona-md', async (_e, { id } = {}) => {
@@ -2570,10 +2589,10 @@ ipcMain.handle('open-settings-window', async (_e, { group } = {}) => {
 const { SEDIMENT_DEADLINE_MS, sedimentOne, sedimentSerially, noticeAndWait, beginQuit, endQuit, cancelQuit } = require('./quit-sediment');
 
 // 关闭标签: v0.0.22 先沉淀 dirty 手头活 → 再停插件/大脑 (会话文件留盘, 下次可续)。不许关到一个不剩。
-ipcMain.handle('close-session', async (_e, { sid } = {}) => {
+async function closeSession(sid, { allowLast = false } = {}) {   // allowLast: a persona going offline for memory-edit mode is allowed to be the last one
   const s = sessionFor(sid);
   if (!s) return { ok: false, error: '无此标签' };
-  if (sessions.size <= 1) return { ok: false, error: '至少保留一个标签' };
+  if (!allowLast && sessions.size <= 1) return { ok: false, error: '至少保留一个标签' };
   const name = (s.butler && s.butler.name) || '人格';
   const isDirty = !!(s.butler && s.butler.dirtySinceLastClear && s.butler.sessionId && s.butler._q);
   if (isDirty) {
@@ -2595,17 +2614,35 @@ ipcMain.handle('close-session', async (_e, { sid } = {}) => {
   if (s.linePlugin)   { try { await s.linePlugin.stop();   } catch (_) {} }
   try { await s.butler.dispose(); } catch (_) {}
   sessions.delete(sid);
+  sendUI('auth-ok', { sid });   // a closed persona can no longer recover or switch: take its access-fault banner down here
   saveOpenTabs();
   dormantWake.sync();   // 关了标签 = 回到没打开, 接着守它的收件通道
   return { ok: true, remaining: [...sessions.keys()] };
-});
+}
+ipcMain.handle('close-session', async (_e, { sid } = {}) => closeSession(sid));
 
 // ---- 认证失效: 用户点横幅上的"重新登录" ----
 // 会开浏览器走 OAuth; 完成后自动重建所有人格的子进程并回放暂存的消息, 不用重启 app。
+// 等浏览器期间: 重新打开登录页(停掉这次再起一次 CLI) · 取消(正在等的 relogin 返回 error:'cancelled')
+ipcMain.handle('claude-login-reopen', async () => claudeLogin.reopen());
+ipcMain.handle('claude-login-cancel', async () => claudeLogin.cancel());
 ipcMain.handle('relogin', async () => {
   try {
     const r = await reloginAndRecover();
     if (r.ok) sendUI('auth-ok', {});
+    return { ...r, why: callWhy('claudeLogin', r) };   // why: 失败原因 + 修法(带代理状态), 界面常驻显示
+  } catch (e) { return { ok: false, error: String(e && e.message) }; }
+});
+
+// ---- 接入故障: 用户点横幅上的"重试"(settings_override 这类, 不需要走 OAuth) ----
+// 跟重登同一套"拆流→重建"内核(replayAfterRelogin), 只是只对这一个人格做、不弹浏览器 ——
+// 用户已经自己把设置文件里那几行删掉了, 要的只是让子进程重新起一遍读到干净的环境变量。
+ipcMain.handle('access-retry', async (_e, { sid } = {}) => {
+  const s = sessions.get(sid);
+  if (!s) return { ok: false, error: 'no_session' };
+  try {
+    const r = await s.butler.replayAfterRelogin();
+    if (r.ok) sendUI('auth-ok', { sid });
     return r;
   } catch (e) { return { ok: false, error: String(e && e.message) }; }
 });

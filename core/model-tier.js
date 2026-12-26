@@ -116,15 +116,19 @@ async function listIds({ protocol, vendor, base_url, key, fetchImpl = fetch }) {
   const headers = { authorization: `Bearer ${key}` };
   if (isA) { headers['x-api-key'] = key; headers['anthropic-version'] = '2023-06-01'; }
   const res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(10000) });
-  if (!res.ok) return { ok: false, status: res.status, ids: [] };
+  if (!res.ok) return { ok: false, status: res.status, ids: [], detail: String(await Promise.resolve(res.text ? res.text() : '').catch(() => '')).slice(0, 200) };
   const j = await res.json();
   const rows = Array.isArray(j.data) ? j.data : (Array.isArray(j.models) ? j.models : (Array.isArray(j) ? j : []));
   return { ok: true, ids: rows.map((m) => String(m.id || m.name || '').replace(/^models\//, '')).filter(Boolean) };
 }
 
-// 失败归类成用户看得懂的几种: 认证 · 没额度 · 没这个模型 · 上游出错 · 连不上
+// 按出口 IP 拒绝的地区(OpenAI: unsupported_country_region_territory · Anthropic: 403 forbidden「Request not allowed」)
+const REGION_RE = /unsupported_country|region_territory|not available in your (country|region)|request not allowed/i;
+
+// 失败归类成用户看得懂的几种: 地区被拒 · 认证 · 没额度 · 没这个模型 · 上游出错 · 连不上
 function reasonOf(status, text) {
   const s = String(text || '').toLowerCase();
+  if (status === 403 && REGION_RE.test(s)) return 'region';
   if (status === 401 || status === 403) return 'auth';
   if (/modelnotopen|not activated/.test(s)) return 'not_open';
   if (status === 402 || /quota|insufficient|balance|余额|额度|billing|credit/.test(s)) return 'quota';
@@ -133,6 +137,12 @@ function reasonOf(status, text) {
   if (status >= 500) return 'upstream';
   return 'error';
 }
+
+// 拉清单抛了(DNS · 拒连 · 超时 · TLS) = 连不上, 跟「端点不给清单」分开说 —— 前者多半是代理问题
+const listIdsSafe = (o) => listIds(o).catch((e) => ({ ok: false, status: 0, ids: [], network: true, detail: String((e && e.message) || e).slice(0, 200) }));
+// 清单那一跳就 401/403 = key 不对(地区被拒除外); 别的失败才笼统说拉不到
+const listReason = (l) => (l.network ? 'network' : l.status === 403 && REGION_RE.test(l.detail || '') ? 'region'
+  : l.status === 401 || l.status === 403 ? 'auth' : 'list_failed');
 
 async function probe({ protocol, vendor, base_url, key, id, fetchImpl = fetch }) {
   const isA = protocol === 'anthropic';
@@ -162,9 +172,8 @@ async function pickForTier({ table, access, tier, fetchImpl = fetch }) {
   const t = tier || (table && table.defaultTier) || 'daily';
   const max = Number(table && table.maxProbe) || 3;
   const base_url = access.base_url || vendor.base_url || '';
-  const listed = await listIds({ protocol, vendor, base_url, key: access.key, fetchImpl }).catch(() => ({ ok: false, ids: [] }));
-  // 清单那一跳就 401/403 = key 不对, 直接这么说; 别的失败(端点不给清单、连不上)才笼统说拉不到
-  if (!listed.ok) return { ok: false, reason: listed.status === 401 || listed.status === 403 ? 'auth' : 'list_failed', status: listed.status, vendor: vendor.id, tier: t, tried: [] };
+  const listed = await listIdsSafe({ protocol, vendor, base_url, key: access.key, fetchImpl });
+  if (!listed.ok) return { ok: false, reason: listReason(listed), status: listed.status, detail: listed.detail, vendor: vendor.id, tier: t, tried: [] };
   const { usable, matched } = candidatesForTier(listed.ids, vendor, t);
   if (!usable.length) return { ok: false, reason: 'no_models', vendor: vendor.id, tier: t, tried: [] };
   const fallback = !matched.length;
@@ -183,8 +192,8 @@ async function pickManual({ table, access, id = '', fetchImpl = fetch }) {
   const vendor = vendorFor(table, access);
   const protocol = vendor.protocol || 'anthropic';
   const base_url = access.base_url || vendor.base_url || '';
-  const listed = await listIds({ protocol, vendor, base_url, key: access.key, fetchImpl }).catch(() => ({ ok: false, ids: [] }));
-  if (!listed.ok) return { ok: false, manual: true, reason: listed.status === 401 || listed.status === 403 ? 'auth' : 'list_failed', vendor: vendor.id, ids: [], tried: [] };
+  const listed = await listIdsSafe({ protocol, vendor, base_url, key: access.key, fetchImpl });
+  if (!listed.ok) return { ok: false, manual: true, reason: listReason(listed), status: listed.status, detail: listed.detail, vendor: vendor.id, ids: [], tried: [] };
   const ex = (vendor.exclude || []).map(rx);
   const ids = listed.ids.filter((x) => !ex.some((r) => r.test(x))).sort(byNewest);
   if (!id) return { ok: false, manual: true, reason: 'pick', vendor: vendor.id, ids, tried: [] };
@@ -193,4 +202,4 @@ async function pickManual({ table, access, id = '', fetchImpl = fetch }) {
     : { ok: false, manual: true, reason: r.reason, vendor: vendor.id, ids, tried: [r] };
 }
 
-module.exports = { pickManual, pickForTier, candidatesForTier, vendorFor, vendorByAddress, protocolOf, explicitProtocol, PROTOCOLS, personaModel, byNewest, reasonOf, listIds, probe, anthropicBase, openaiBase };
+module.exports = { pickManual, pickForTier, candidatesForTier, vendorFor, vendorByAddress, protocolOf, explicitProtocol, PROTOCOLS, personaModel, byNewest, reasonOf, listIds, listIdsSafe, listReason, REGION_RE, probe, anthropicBase, openaiBase };

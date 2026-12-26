@@ -143,7 +143,7 @@ const PACK_OPTS = { butlerVersion: '0.0.58', extraFiles: EXTRA, memory: { mode: 
 const pkg = T.packPersona(HOME, ENTRY, PACK_OPTS);
 ok(Buffer.isBuffer(pkg) && pkg.length > 0, '打出来是一个 Buffer');
 const { header, files: got } = T.readPackage(pkg);
-ok(header.format === 'butler-persona/2', '格式号写进了头部');
+ok(header.format === T.FORMAT, '格式号写进了头部');
 ok(header.butlerVersion === '0.0.58', '导出时的 butler 版本写进了头部');
 ok(header.persona.name === '测试人格', '人格信息在头部(导入前就能给用户看清是谁)');
 ok(header.memory && header.memory.nodes === 3, '记忆条数写进头部(导入前就能看出带了多少记忆)');
@@ -160,8 +160,9 @@ ok(fs.existsSync(path.join(DEST, '.claude/memory/_revisions/a.jsonl')), '子目�
 
 console.log('\n[同一人格导两次, 字节一致(便于比对/去重)]');
 const pkg2 = T.packPersona(HOME, ENTRY, PACK_OPTS);
-const h1 = T.readPackage(pkg).header, h2 = T.readPackage(pkg2).header;
-ok(h1.sha256 === h2.sha256, '内容校验和稳定(文件顺序是排过序的)');
+// /3 的校验和是包尾 32 字节(头部带导出时刻, 整包字节本来就不会一样)
+const tail32 = (b) => { const raw = zlib.gunzipSync(b); return raw.subarray(raw.length - 32).toString('hex'); };
+ok(tail32(pkg) === tail32(pkg2), '内容校验和稳定(文件顺序是排过序的)');
 
 console.log('\n[🔴 安全: 包是别的机器给的文件, 路径当不可信输入]');
 ok(T.checkRelPath('a/b.txt'), '正常相对路径放行');

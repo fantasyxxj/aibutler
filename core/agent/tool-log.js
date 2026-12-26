@@ -44,30 +44,55 @@ function write(rec) {
   } catch (e) { console.log(`[tool-log] 落盘失败: ${e.message}`); }
 }
 
-// 谁最近碰过本机插件目录(packages.local): 目录全机共用, 文件变了要把「已重装 / 配色有毛病」回给写它的那个人格,
-// 而不是此刻最忙的那个(12-07 老师改了插件, 提醒却唤醒了正在干活的码上飞)。只记参数里出现这个目录名的调用。
+// Who to tell when a file in the local plugin dir (packages.local) changes: whoever is editing it and whoever is using it,
+// never "whoever touched the dir" or "whoever is busiest" (the author, 12-13; 12-07 and 12-13 a teacher's plugin change woke 码上飞).
 const LOCAL_PKG = 'packages.local';
-const touches = [];   // { persona, t, text }, 最多留 50 条
-function noteTouch(agentName, input) {
-  const text = JSON.stringify(input || {});
+const touches = [];   // { persona, t, text } — tool calls whose args mention the plugin dir, last 50
+const opens = [];     // { persona, t, id } — plugin_open calls, last 50
+// The tool's arguments as plain text with every path written one way. JSON.stringify doubled each backslash,
+// so a Windows path (C:\\Users\\…\\packages.local) never matched the plain dir it was compared with and the
+// persona that edited a plugin never heard it broke it (12-15 review M2).
+const norm = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
+function flat(v) {
+  const out = [];
+  (function walk(x) {
+    if (typeof x === 'string') out.push(x);
+    else if (Array.isArray(x)) x.forEach(walk);
+    else if (x && typeof x === 'object') Object.values(x).forEach(walk);
+  })(v);
+  return norm(out.join('\n'));
+}
+function noteTouch(agentName, b) {
+  if (/plugin_open$/.test(b.name || '') && b.input && b.input.id) {
+    opens.push({ persona: agentName, t: Date.now(), id: String(b.input.id) });
+    if (opens.length > 50) opens.shift();
+  }
+  const text = flat(b.input);
   if (!text.includes(LOCAL_PKG)) return;
   touches.push({ persona: agentName, t: Date.now(), text });
   if (touches.length > 50) touches.shift();
 }
-/** withinMs 之内最近一个参数里提到 needle(空 = 只要碰过插件目录)的人格名, 没有回 null。 */
-function recentLocalPkgWriter(needle, withinMs) {
-  for (let i = touches.length - 1; i >= 0; i--) {
-    const x = touches[i];
-    if (Date.now() - x.t > withinMs) break;
-    if (!needle || x.text.includes(needle)) return x.persona;
+/** Recipients for a change in dir: editors (args named dir and one of the changed file names within editMs) and
+ *  users (plugin_open of one of ids within useMs). One entry per persona; editor wins over user. */
+function localPkgRecipients(dir, files, ids, editMs = 600000, useMs = 1800000) {
+  const now = Date.now();
+  const out = new Map();
+  // This machine's plugin dir, written the way the touch text is (forward slashes, lower case), and also
+  // as ~/… — another packages.local (a screenshot instance under /tmp) still does not count (12-13 rule).
+  const home = norm(require('os').homedir());
+  const d0 = norm(dir).replace(/\/+$/, '');
+  const dirs = [d0, d0.startsWith(home + '/') ? '~' + d0.slice(home.length) : null].filter(Boolean);
+  for (const x of touches) {
+    if (now - x.t <= editMs && dirs.some((d) => x.text.includes(d)) && files.some((f) => f && x.text.includes(norm(f)))) out.set(x.persona, 'editor');
   }
-  return null;
+  for (const x of opens) if (now - x.t <= useMs && ids.includes(x.id) && !out.has(x.persona)) out.set(x.persona, 'user');
+  return [...out].map(([persona, role]) => ({ persona, role }));
 }
 
 /** assistant 消息里的 tool_use 块 → 记下开头, 等结果。 */
 function start(agentName, b) {
   if (!b || !b.id) return;
-  noteTouch(agentName, b.input);
+  noteTouch(agentName, b);
   if (open.size >= MAX_OPEN) {   // 最老的那条等不到了: 照样留一行, 标明没有结果
     const [id, r] = open.entries().next().value;
     open.delete(id);
@@ -86,4 +111,4 @@ function finish(b) {
   write({ ...rest, result: cut(textOf(b.content)), error: !!b.is_error, ms: Date.now() - t0 });
 }
 
-module.exports = { start, finish, recentLocalPkgWriter, CAP, KEEP_DAYS };
+module.exports = { start, finish, localPkgRecipients, CAP, KEEP_DAYS };

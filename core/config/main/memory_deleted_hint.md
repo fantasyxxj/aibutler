@@ -1,0 +1,1 @@
+⚠️ Your owner deleted an entry like this one by hand on {{at}} (`{{slug}}`), on purpose. If you saved it again from old chat history or from what you remember, retire what you just wrote: `memory_upsert` with id=`{{mine}}` and status=`superseded`. Keep it only if the owner told you this again in the current conversation.

@@ -22,7 +22,8 @@ class CompactMixin {
         .map((t) => ({
           role: t.role,
           text: t.text.length > MAX_TEXT
-            ? t.text.slice(0, 800) + `\n…[original truncated · original length ${t.text.length}]…\n` + t.text.slice(-200)
+            // 写明是谁剪的: 12-15 有人格醒来看到这行, 以为附件"传给我时被截断"了, 反过来否认自己当时读完过
+            ? t.text.slice(0, 800) + `\n…[original truncated · original length ${t.text.length} · trimmed only for this wake recap; the message itself arrived complete · files the user attached are saved under attachments/ in your persona folder]…\n` + t.text.slice(-200)
             : t.text,
           ts: t.ts || 0,
         }));
@@ -279,12 +280,25 @@ class CompactMixin {
     return p;
   }
 
+  // 宿主自己发的一段自动轮(个人版出生教育)也要「跑完才放原话进来」: 跟 runAlone 同一道门, 只是门口等多久由调用方给 ——
+  // 出生那一轮实测 3~5 分钟, 默认 180 秒会提前放行, 原话又并进出生那一轮(12-25 haiku 4.5 因此把主人交代的规矩写进交接笔记没存)。
+  // p 自己发消息时要带 _alone, 否则它会在门口等自己。返回 p 原样(报错照旧抛给调用方)。
+  holdDoor(p, doorMs) {
+    if (this._waking) return p;
+    const held = Promise.resolve(p).catch(() => {}).finally(() => { if (this._waking === held) { this._waking = null; this._doorMs = 0; } });
+    this._waking = held; this._doorMs = doorMs || 0;
+    return p;
+  }
+
   // submit 入口调: 闲置回收过就先补一轮唤醒; 正在唤醒就等它。等不完也放行 —— 冷着答话也比答不上话好。
   async _awaitWake() {
+    // 接入故障挂起中: 唤醒轮是自动轮, 会被 submit 的挂起闸挡下且永不回 result, 原话就得干等 180 秒(12-25 拆流换代理时实测 3 分钟)。
+    // 先不补, 旗留着 —— 真消息进门会解除挂起, 唤醒等下一轮再补
+    if (this._authBlocked) return;
     if (this._parkedNeedsWake && !this._waking) { this._parkedNeedsWake = false; this.startWake('resume'); }
     if (!this._waking) return;
     this._wakeWaiters = (this._wakeWaiters || 0) + 1;
-    try { await withTimeout(this._waking, 180000, `等唤醒(${this.name})`); } catch (_) {}
+    try { await withTimeout(this._waking, this._doorMs || 180000, `等唤醒(${this.name})`); } catch (_) {}
     finally { this._wakeWaiters--; }
   }
 

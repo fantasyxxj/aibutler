@@ -1,5 +1,5 @@
 // 「ChatGPT 订阅」登录态: PKCE / state · 授权地址两种形态 · 本机回调走一整圈 · 续期时机与单飞 · 续期失败分两类 ·
-// 退出留注册 · 型号清单只留 visibility=list · 引擎那头拿 token / 续不上时的报错形状。不起 electron, 不连网。
+// 退出留注册 · 换账号重新注册 · 型号清单只留 visibility=list · 引擎那头拿 token / 续不上时的报错形状。不起 electron, 不连网。
 'use strict';
 const crypto = require('crypto');
 const http = require('http');
@@ -61,6 +61,7 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
   const posts = [];
   let scope = 'chatgpt.tokens.use.direct email offline_access openid profile resource.invoke';
   let nonceSeen = '';
+  let who = { sub: 'user-1', email: 'me@example.com' };   // 授权页上登的是谁
   const fetchImpl = async (url, init = {}) => {
     url = String(url);
     if (url === o.JWKS_URL) return json(200, { keys: [jwk] });
@@ -69,7 +70,7 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
       posts.push(f);
       if (f.grant_type === 'authorization_code') {
         return json(200, { access_token: 'AT1', refresh_token: 'RT1', expires_in: 3600, scope, token_type: 'Bearer',
-          id_token: signJwt({ iss: o.ISSUER, aud: f.client_id, sub: 'user-1', email: 'me@example.com', nonce: nonceSeen, exp: Math.floor(Date.now() / 1000) + 600 }) });
+          id_token: signJwt({ iss: o.ISSUER, aud: f.client_id, sub: who.sub, email: who.email, nonce: nonceSeen, exp: Math.floor(Date.now() / 1000) + 600 }) });
       }
       if (f.grant_type === 'refresh_token') {
         await new Promise((r) => setTimeout(r, 30));
@@ -189,7 +190,7 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
   eq((await r5).error, 'access_denied', '用户拒绝: 停下, 不换 token');
 
   console.log('\n[换完 token 存不进去]');
-  // 12-11 测试者: 个人版接线只给了 secrets.get, 存 token 那步抛错 → 浏览器那页被掐断, 看着像「拒绝连接」
+  // 12-11 tester's note: the personal wiring only exposed secrets.get, so the token-save step throws → the browser page gets cut off, which looks like "connection refused"
   const realSet = sec.set; sec.set = undefined;
   let failPage = null;
   const r6 = await auth.login({ openExternal: async (url) => {
@@ -200,6 +201,64 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
   await new Promise((res) => setTimeout(res, 50));
   eq(r6.ok, false, '存不进去: 登录算失败');
   eq(failPage && failPage.status, 400, '浏览器那页收到失败页, 不是连接被掐断');
+
+  console.log('\n[换账号]');
+  scope = 'chatgpt.tokens.use.direct email offline_access openid profile resource.invoke';
+  const host0 = JSON.parse(sec.m.chatgpt_oauth).ext_agent_host_id;
+  const revokesBefore = posts.filter((p) => p.revoke).length;
+  who = { sub: 'user-2', email: 'other@example.com' };
+  let swq = null;
+  const r7 = await auth.switchAccount({ openExternal: async (url) => {
+    swq = Object.fromEntries(new URL(url).searchParams); nonceSeen = swq.nonce;
+    hit(`${swq.redirect_uri}?code=C5&state=${swq.state}&client_id=oaiapp_456`);
+  } });
+  eq([swq.client_id, 'agent_name_hint' in swq, 'login_hint' in swq, 'id_token_hint' in swq, swq.ext_agent_host_id],
+    ['dynamic_agent_client', true, false, false, host0], '换账号: 按第一次登录注册, 不带上个账号的 hint, 本机 host id 不变');
+  eq(posts.filter((p) => p.revoke).length - revokesBefore, 1, '换账号: 先吊销原账号的会话');
+  eq([r7.ok, r7.email, r7.revoked], [true, 'other@example.com', true], '换成另一个账号一次登上');
+  const sw = JSON.parse(sec.m.chatgpt_oauth);
+  eq([sw.client_id, sw.subject, sw.email, sw.plan_enabled], ['oaiapp_456', 'user-2', 'other@example.com', true], '存的是新账号和新注册');
+  eq([auth.status().signedIn, auth.status().email, auth.usable()], [true, 'other@example.com', true], '状态: 新账号已登录可用');
+
+  console.log('\n[换回用过的账号: 用原来的注册, 不新增应用]');
+  eq(auth.status().accounts, [{ id: 'oaiapp_123', email: 'me@example.com', current: false }, { id: 'oaiapp_456', email: 'other@example.com', current: true }], '用过的两个账号都记着, 标出当前这个');
+  ok(!JSON.stringify(JSON.parse(sec.m.chatgpt_oauth_accounts)).match(/RT|AT/), '用过的账号清单里没有 token');
+  who = { sub: 'user-1', email: 'me@example.com' };
+  let bq = null;
+  const r8 = await auth.switchAccount({ account: 'oaiapp_123', openExternal: async (url) => {
+    bq = Object.fromEntries(new URL(url).searchParams); nonceSeen = bq.nonce;
+    hit(`${bq.redirect_uri}?code=C6&state=${bq.state}`);
+  } });
+  eq([bq.client_id, 'agent_name_hint' in bq, bq.login_hint, bq.ext_agent_host_id], ['oaiapp_123', false, 'me@example.com', host0], '选老账号: 用它原来的 client_id 再授权, 不带 agent_name_hint(不注册新应用)');
+  eq([r8.ok, r8.email, JSON.parse(sec.m.chatgpt_oauth).client_id], [true, 'me@example.com', 'oaiapp_123'], '换回老账号一次登上');
+  eq(auth.status().accounts.map((x) => [x.id, x.current]), [['oaiapp_456', false], ['oaiapp_123', true]], '清单还是两个, 没多出来');
+  eq((await auth.switchAccount({ account: 'oaiapp_nope', openExternal: async () => {} })).error, 'unknown_account', '不认识的账号 id: 不退出, 直接报错');
+  eq(auth.status().signedIn, true, '报错时原登录还在');
+
+  console.log('\n[等浏览器时: 重新打开 · 取消]');
+  eq([auth.cancelLogin().ok, auth.reopenLogin(() => {}).ok], [false, false], '没在等浏览器: 取消 / 重新打开都不做事');
+  const opens = [];
+  const pend = auth.login({ openExternal: async (url) => { opens.push(url); } });
+  await new Promise((res) => setTimeout(res, 30));
+  eq(auth.status().loggingIn, true, '点了登录: 在等浏览器');
+  eq(auth.reopenLogin((url) => { opens.push(url); }).ok, true, '重新打开登录页');
+  eq([opens.length, opens[0] === opens[1]], [2, true], '再开的是同一个授权页(state 不变, 浏览器回来照样认)');
+  const cbPort = new URL(new URL(opens[0]).searchParams.get('redirect_uri')).port;
+  eq(auth.cancelLogin().ok, true, '点取消');
+  eq((await pend).error, 'cancelled', '等着的登录立刻返回 cancelled');
+  eq(auth.status().loggingIn, false, '不再显示「在等浏览器」');
+  const refused = await new Promise((res) => http.get(`http://127.0.0.1:${cbPort}/auth/callback`, () => res(false)).on('error', () => res(true)));
+  eq(refused, true, '本机回调口已关');
+  eq([auth.status().signedIn, auth.status().email], [true, 'me@example.com'], '普通登录取消: 原来的登录不受影响');
+  const pend2 = auth.switchAccount({ openExternal: async () => {} });
+  await new Promise((res) => setTimeout(res, 30));
+  auth.cancelLogin();
+  eq((await pend2).error, 'cancelled', '换账号中途取消');
+  const back = JSON.parse(sec.m.chatgpt_oauth);
+  eq([back.client_id, back.email, 'refresh_token' in back], ['oaiapp_123', 'me@example.com', false], '换回原账号的注册(已退出, 再点登录按原账号授权、不新增应用)');
+  // 1.3 之前登的: 只有 chatgpt_oauth, 没有清单 → 读的时候把它算进去
+  const old = fakeSecrets(); old.m.chatgpt_oauth = JSON.stringify({ client_id: 'oaiapp_old', subject: 'user-9', email: 'old@example.com', refresh_token: 'R' });
+  eq(create({ secrets: old, settings: fakeSettings(), fetchImpl, log: () => {} }).status().accounts, [{ id: 'oaiapp_old', email: 'old@example.com', current: true }], '老版本留下的登录也算一个用过的账号');
 
   console.log('\n[接入方式 chatgpt 的接线]');
   const env = require('../core/agent/env');

@@ -94,6 +94,12 @@ class GraphMixin {
           if (n.claim !== undefined && prev.claim !== n.claim && n.claim_provisional === undefined) {
             this.db.run('UPDATE nodes SET claim_provisional = 0 WHERE id = ?', [id]);
           }
+          // 进出「作废」= 它的边该换地方了: 作废 → 转给接替者(没有就拆掉), 复活 → 原样还回来。
+          // 收在写路径上不靠调用方记得调: 判作废、退休、编辑模式改状态、拆分都从这里过(edge-journal.js)。
+          const sup = (s) => (s || 'active') === 'superseded';
+          if (n.status !== undefined && sup(prev.status) !== sup(n.status) && !opts.noReconcile) {
+            require('./edge-journal').reconcile(this, id, { actor: opts.actor || '' });
+          }
         }
       }
       return id;
@@ -187,6 +193,8 @@ class GraphMixin {
       `SELECT n.id, n.slug, n.claim FROM edges e JOIN nodes n ON n.id = e.src
         WHERE e.dst = ? AND e.rel = 'supersedes'`, [id]);
   }
+  // 1.3 作废转边: 按这条记忆现在的状态把它的原边摆好, 牵连到的链上节点一起(edge-journal.js)。回报移了几条、并了几条…
+  reconcileEdges(id, opts = {}) { return require('./edge-journal').reconcile(this, id, opts); }
 
 }
 

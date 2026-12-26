@@ -108,8 +108,35 @@ const mk = (sid, name, running, extra = {}) => ({
     const i18n = fs.readFileSync(path.join(__dirname, 'i18n-quit.js'), 'utf8');
     const locales = ['zh-CN', 'zh-TW', 'en', 'ja'];
     ok(locales.every(l => i18n.includes(`add('${l}'`)), '四种界面语言都给了文案');
-    const keys = ['sediment_writing', 'sediment_notice_title', 'sediment_btn_wait', 'sediment_btn_force'];
+    const keys = ['sediment_writing', 'sediment_notice_title', 'sediment_btn_wait', 'sediment_btn_force', 'sediment_in_line', 'sediment_waited'];
     ok(keys.every(k => (i18n.match(new RegExp(k, 'g')) || []).length === 4), '每个键四种语言都不缺');
+  }
+
+  console.log('\n[8] 🔴 存档途中就按直接关闭: 不再等当前这个, 后面排队的也不开始(12-25)');
+  {
+    // 假人格: doClearWithSediment 永不返回 = 一直等模型第一个字
+    const calls = [];
+    const hang = (name) => ({ sid: name, name, s: { butler: {
+      dirtySinceLastClear: true, sessionId: 'x', _q: {}, isRunning: () => true,
+      doClearWithSediment: () => { calls.push(name); return new Promise(() => {}); },
+    } } });
+    const items = [hang('甲'), hang('乙'), hang('丙')];
+    const progress = [];
+    const p = QS.sedimentSerially(items, { onProgress: (x, r) => progress.push([x.name, r]) });
+    await tick(40);
+    answerQuitNotice('force');
+    const out = await p;
+    ok(out.length === 3 && out.every(o => o.r.forced && !o.r.ok), '三个都报 forced, 退出链不再干等');
+    ok(calls.length === 1 && calls[0] === '甲', '只有排第一的那个开过头, 排队的没被拉去跑');
+    ok(progress.length === 3, '每个人格的结果都报给了遮罩');
+  }
+
+  console.log('\n[9] 🔴 内务轮(体检 · 存档提醒 · 每天开口)不标有活要存');
+  {
+    const iw = fs.readFileSync(path.join(__dirname, '..', 'core', 'idle-watcher.js'), 'utf8');
+    ok((iw.match(/_housekeeping: true/g) || []).length === 3, 'idle-watcher 三处内务轮都带 _housekeeping');
+    const st = fs.readFileSync(path.join(__dirname, '..', 'core', 'agent', 'stream.js'), 'utf8');
+    ok(/if \(!opts\._housekeeping\) this\.dirtySinceLastClear = true/.test(st), 'stream.js 置脏标记前看 _housekeeping');
   }
 
   console.log(`\n${fail ? '❌' : '✅'} test-quit-notice: ${pass} pass / ${fail} fail`);

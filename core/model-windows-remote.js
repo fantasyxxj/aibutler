@@ -40,9 +40,12 @@ function clean(raw) {
   for (const [name, e] of Object.entries(raw.models)) {
     if (!e || typeof e !== 'object') continue;
     const input = ok(e.input) ? e.input : (ok(e.context) && ok(e.output) && e.context > e.output ? e.context - e.output : 0);
-    if (ok(input)) models[name.toLowerCase()] = { ...e, input };
+    const efforts = Array.isArray(e.efforts) ? e.efforts.filter((x) => typeof x === 'string' && x) : null;
+    if (ok(input)) models[name.toLowerCase()] = { ...e, input, ...(efforts && efforts.length ? { efforts } : {}) };
+    else if (efforts && efforts.length) models[name.toLowerCase()] = { efforts };
   }
-  return Object.keys(models).length ? { updated: String(raw.updated || ''), models } : null;
+  const trusted = Array.isArray(raw.guard_trusted) ? raw.guard_trusted.filter((x) => typeof x === 'string' && x).map((x) => x.toLowerCase()) : null;
+  return Object.keys(models).length ? { updated: String(raw.updated || ''), models, ...(trusted ? { trusted } : {}) } : null;
 }
 
 function init(opts = {}) {
@@ -86,13 +89,56 @@ function start() {
 
 function stop() { if (timer) clearInterval(timer); timer = null; }
 
-// Max input tokens for a model name (protocol prefix already stripped by the caller), or 0.
-// A dated snapshot (`gpt-5.2-2026-01-15`) falls back to its base name.
-function lookup(name) {
-  if (!table || !name) return 0;
-  const n = String(name).toLowerCase();
-  const e = table.models[n] || table.models[n.replace(/-\d{4}-\d{2}-\d{2}$/, '')];
-  return e ? e.input : 0;
+// 规范化: 去掉协议前缀 / 日期快照后缀, 转小写。不截短 —— 截短是下面 entryLoose 才做的事。
+function normalize(name) {
+  let n = String(name || '').toLowerCase().replace(/^(deepseek|openai|compat|anthropic|chatgpt)\//, '');
+  n = n.replace(/-\d{4}-\d{2}-\d{2}$/, '');
+  return n;
 }
 
-module.exports = { init, start, stop, refresh, lookup, clean, URLS };
+// Max input tokens for a model name (protocol prefix already stripped by the caller), or 0.
+// A dated snapshot (`gpt-5.2-2026-01-15`) falls back to its base name.
+// 🔴 只认完整名字, 不逐段截短往下匹配: 窗口查错型号的后果是误清空/误按旧窗口保留, 不能靠"名字像"去猜
+// (eg. `gpt-5.4-nano-turbo` 截短会假装是 `gpt-5.4-nano`, 窗口对不上就全错)。截短匹配只留给 entryLoose
+// (reasoning 用), 那边查不到顶多拿不到推理档参数, 引擎有内置兜底, 代价小得多。
+function entry(name) {
+  if (!table || !name) return null;
+  const n = normalize(name);
+  return (n && table.models[n]) || null;
+}
+
+// 允许逐段截短往下匹配的版本, 只给 reasoning() 用。
+function entryLoose(name) {
+  if (!table || !name) return null;
+  let n = normalize(name);
+  while (n) {
+    if (table.models[n]) return table.models[n];
+    const i = n.lastIndexOf('-');
+    if (i < 0) break;
+    n = n.slice(0, i);
+  }
+  return null;
+}
+
+function lookup(name) {
+  const e = entry(name);
+  return e && e.input ? e.input : 0;
+}
+
+// 官网表里这个型号认的推理档，从低到高。没有就 null，引擎用内置兜底。截短匹配在这里是安全的:
+// 查不到只是拿不到这份推理档参数，不会像窗口那样把清空/保留的判定对到另一个型号头上。
+function reasoning(name) {
+  const e = entryLoose(name);
+  return e && Array.isArray(e.efforts) && e.efforts.length ? e.efforts : null;
+}
+
+// 撤不回动作的豁免能留给哪些型号(core/baseline-guard.js): 表里 guard_trusted 列的型号名前缀。
+// 表没拉到就用出厂这两项; 表里给了就以表为准, 改名单不用发版。
+const TRUSTED_DEFAULT = ['claude-opus-', 'claude-fable-'];
+function guardTrusted(name) {
+  const n = normalize(name).replace(/\[[^\]]*\]$/, '');
+  if (!n) return false;
+  return ((table && table.trusted) || TRUSTED_DEFAULT).some((pre) => n.startsWith(pre));
+}
+
+module.exports = { init, start, stop, refresh, lookup, reasoning, guardTrusted, clean, URLS };

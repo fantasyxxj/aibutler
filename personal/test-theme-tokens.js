@@ -10,12 +10,12 @@ const css = R('theme.css');
 const li = css.indexOf('@media (prefers-color-scheme: light)');
 ok(li > 0, 'theme.css 有浅色媒体查询');
 const dark = vars(css.slice(0, li)), light = vars(css.slice(li));
-const colorKeys = Object.keys(dark).filter((k) => !k.startsWith('--radius') && !/^['"]/.test(dark[k]));   // 圆角与文字串(如 --tool-done-label)不分深浅
+const colorKeys = Object.keys(dark).filter((k) => !k.startsWith('--radius') && !k.startsWith('--font') && !/^['"]/.test(dark[k]));   // radii · fonts · string literals (e.g. --tool-done-label) don't vary by light/dark
 ok(colorKeys.every((k) => k in light), '🔴 深色里每个颜色 token 浅色都有一份(缺了浅色下就落回深色值)');
 
 // 引用了没定义的变量不报错, 只是取不到值 —— sediment 卡片原先写 var(--fg) 就是这样一直落在兜底色上
 const defined = new Set(Object.keys(dark));
-for (const f of ['style.css', 'settings.html', 'manager.js', 'settings-ui.js', 'renderer.js', 'image-save.js', 'hub-firstrun.js', 'tips.js', 'empty-state.js', 'persona-card.js', 'persona-card.css', 'edit-tabs.js', 'channel-cards.js']) {
+for (const f of ['style.css', 'settings.html', 'manager.js', 'settings-ui.js', 'renderer.js', 'image-save.js', 'hub-firstrun.js', 'tips.js', 'empty-state.js', 'quit-card.js', 'persona-card.js', 'persona-card.css', 'edit-tabs.js', 'channel-cards.js']) {
   const used = [...R(f).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '').matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]);
   const bad = [...new Set(used.filter((v) => !defined.has(v)))];
   ok(!bad.length, `${f} 引用的变量都在 theme.css 里定义` + (bad.length ? ': 缺 ' + bad.join(' ') : ''));

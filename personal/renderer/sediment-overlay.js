@@ -50,7 +50,16 @@
       actions.classList.add('hidden');
       titleEl.textContent = t('sediment_title');
       subEl.textContent = t('sediment_sub');
-      for (const p of (d.personas || [])) list.appendChild(row(p.sid, p.name));
+      // 存档是一个接一个来的: 第一个之外都还没开始, 不写明的话一排沙漏看着就是全卡死(12-25 小高 1.2.7)
+      (d.personas || []).forEach((p, i) => {
+        list.appendChild(row(p.sid, p.name));
+        if (i > 0) setNote(p.sid, t('sediment_in_line'));
+      });
+      // 关闭这条路一开始就给出口: 等不等是用户的事, 不该非要等到有人失败才让按
+      if (d.forceable) {
+        document.getElementById('sedimentWait').classList.add('hidden');
+        actions.classList.remove('hidden');
+      }
       overlay.classList.remove('hidden');
     } else if (d.phase === 'progress') {
       const li = list.querySelector(`li[data-sid="${d.sid}"]`);
@@ -58,9 +67,9 @@
       li.querySelector('.sediment-icon').textContent = ICON[d.status] || '？';
       if (d.status === 'done') setNote(d.sid, '');
     } else if (d.phase === 'alive') {
-      // 排队等自己那一轮的人, 在遮罩上和卡住的人长得一样 —— 把"还剩几个"一起写出来
-      const queued = d.queued > 0 ? ` · ${t('sediment_queued', { n: d.queued })}` : '';
-      setNote(d.sid, note(d) + queued);
+      // 秒数一直在跳, 才看得出它在等而不是死了; 排队的那几行自己写着「排队中」
+      const waited = d.waited > 0 ? ` · ${t('sediment_waited', { n: Math.round(d.waited / 1000) })}` : '';
+      setNote(d.sid, note(d) + waited);
     } else if (d.phase === 'notice') {
       const busy = (d.busy || []).length;
       titleEl.textContent = t('sediment_notice_title');
@@ -72,6 +81,7 @@
         li.querySelector('.sediment-note').textContent = f.error || '';
         list.appendChild(li);
       }
+      document.getElementById('sedimentWait').classList.remove('hidden');
       actions.classList.remove('hidden');
       overlay.classList.remove('hidden');
     } else if (d.phase === 'notice-alive') {

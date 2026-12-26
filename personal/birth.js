@@ -172,7 +172,7 @@ function verifyBirthExperience(before, after) {
     missing.push('- **Your own first memory has not been saved yet** (the last step of item ①) — `memory_upsert` a node that belongs to you; what it says and what id it gets are both yours to decide.');
   }
   if (!anyTouched(before, after)) {
-    missing.push('- **No memory has been reinforced by you yet** (the touch step in item ①) — the one that genuinely just helped you work something out, `memory_touch` it.');
+    missing.push('- **No memory has been reinforced by you yet** (the touch step in item ①) — the one that genuinely just helped you work something out, pass it as `used=\'<slug>\'` on your next `memory_query`.');
   }
   if (after.mdBytes <= before.mdBytes) {
     missing.push('- **The "🔥 Current task" section of `MEMORY.md` is still the factory placeholder** (item ②) — that section is already in the file, you do not need to create it; use Edit to replace the `(empty for now)` under it with your real state right now.');

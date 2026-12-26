@@ -48,8 +48,8 @@ function registerPluginTools(agent, { tool, z, D }) {
     }
   );
   const labelText = (l) => (l && typeof l === 'object' ? (l[displayLang()] || Object.values(l)[0] || '') : String(l || ''));
-  // 面板打开后助手怎么说, 只看包自己的声明 await_result(作者 12-11), 不去数面板里有没有回传按钮。
-  // 两种都不补按钮: 会回传的, 结果由面板送回; 不回传的, 打开就完。
+  // What the assistant should say once a panel is open depends only on the package's own await_result declaration (the author, 12-11) — not on counting whether the panel has a report-back button.
+  // Neither case gets extra buttons added: for ones that report back, the result is sent by the panel; for ones that don't, opening it is the end.
   function panelReplyHint(p) {
     if (p && p.awaitResult) return 'The panel is your reply, and it reports back: when they finish, the result comes to you as a message, so wait for it and carry on from there. If they unpin it without sending anything, you are told that too — ask once if it matters, otherwise let it go. One short sentence at most, no buttons.';
     return 'The panel is your reply, and it does not report back: opening it is the whole job, nothing comes to you from it. One short sentence at most, no buttons.';
@@ -59,16 +59,23 @@ function registerPluginTools(agent, { tool, z, D }) {
     D.plugin_open,
     looseShape(z, { id: z.string().describe('plugin id (from plugin_find). A single-page plugin\'s starting field values go right after it, e.g. plugin_open(id=…, name=…, price=…) — the person sees them filled in and can edit them'),
       pin: z.boolean().optional().describe('override where it goes: true = pin to the always-on board, false = inline in the conversation. Omit to use the plugin\'s own default.'),
+      full: z.boolean().optional().describe('true = open full screen over the conversation area (the conversation moves to a right-hand column) — for a plugin the person will work in for a while. Omit to use the plugin\'s own default.'),
+      reload: z.boolean().optional().describe('true = if this plugin is already open, rebuild it so a newly changed version of the plugin takes effect (it starts fresh). Omit normally: an open plugin keeps running and just receives the new values.'),
       params: paramsField(z) }),
     async (input) => {
-      const { id, pin } = input;
-      const args = gather(input, ['id', 'pin']);
+      const { id, pin, full, reload } = input;
+      const args = gather(input, ['id', 'pin', 'full', 'reload']);
       const p = pluginCatalog.get(id, displayLang());
       if (!p) return { content: [{ type: 'text', text: `⚠️ No plugin with id "${id}" is installed · run plugin_find first` }] };
       // 摆法默认由包自己声明(display), 显式 pin 压过它 —— 用户开口要求钉/不钉时不必去改包。
       // 手顺包(workflow)没有第二种摆法, 显式参数对它无效。
       let entry = (pin === undefined || p.kind !== 'ui') ? p.entry
         : (pin ? `{{pin:${p.id}|ui=${p.id}}}` : `{{ui:${p.id}}}`);
+      // 全屏(工作台)只有界面包有; 全屏一定是钉着的, 不论 pin 写了什么
+      if (full === true && p.kind === 'ui') entry = `{{pin:${p.id}|ui=${p.id}|full}}`;
+      else if (full === false && p.kind === 'ui') entry = entry.replace('|full}}', '}}');
+      // 重载只对钉着的界面包有意义(对话流里的每次都是新的)
+      if (reload === true && p.kind === 'ui' && entry.startsWith('{{pin:')) entry = entry.replace(/}}$/, '|reload}}');
       if (args) entry = pluginCatalog.withOpenArgs(entry, p.kind, args);
       const tail = `(${p.title} · ${p.kind === 'ui' ? 'single-page, runs in sandbox' : `${p.pages} screens, screen transitions bypass you so pressing it any number of times costs nothing`})`;
       // 渲染这一步不经过模型的嘴: 复读一行机器生成的标记要花一轮 token, 而且拦不住它顺手"优化"措辞 ——
@@ -77,9 +84,9 @@ function registerPluginTools(agent, { tool, z, D }) {
         // 手顺包画出来的是入口按钮(按了才展开第一屏), 说成"界面已打开"人格就会叫用户去填一个还不存在的画面。
         const shown = entry.startsWith('{{cmd:')
           ? `A "${p.title}" button has been placed in the conversation, just above your reply — the steps open when the user presses it.\n`
-          : `The UI for "${p.title}" has been ${entry.startsWith('{{pin:') ? 'pinned to the always-on board' : 'rendered into the conversation'} — the user can see it right now.\n`;
-        // 面板就是这一轮的回复(作者 11-20); 旁边的按钮只许做面板做不到的事, 不重复面板自己的按钮(作者 12-11)。
-        // 哪些按钮会回来找人格, 照宿主自己的通知判法数(行业版按 op 判), 不替哪个插件写特例。
+          : `The UI for "${p.title}" has been ${entry.startsWith('{{pin:') ? (/\|full(\||}})/.test(entry) ? 'opened full screen (the conversation moved to the right-hand column)' : 'pinned to the always-on board') : 'rendered into the conversation'} — the user can see it right now.\n`;
+        // The panel is this turn's reply (the author, 11-20); buttons placed beside it may only do things the panel itself can't, never duplicating the panel's own buttons (the author, 12-11).
+        // Which buttons will come back to the persona is counted the host's own way (the industry edition judges by op) — no special case is written here for any particular plugin.
         const say = entry.startsWith('{{cmd:')
           ? 'That button is your reply: at most one sentence asking the user to press it — no other buttons, no question.'
           : panelReplyHint(p);
@@ -87,7 +94,7 @@ function registerPluginTools(agent, { tool, z, D }) {
           `✅ ${shown}`
           + `🔴 Do NOT copy \`${entry}\` into your reply — every copy creates one more identical UI panel.\n`
           + `${say}\n\n${tail}`
-          + (p.lint && p.lint.length ? `\n\n⚠ Known problems in this plugin's file (fix them only if you wrote it):\n${p.lint.map((x) => `- ${x}`).join('\n')}` : '') }] };
+          + (p.lint && p.lint.length ? `\n\n⚠ Known problems in this plugin's file (fix them if you are the one changing this plugin; otherwise mention them only if they get in the person's way):\n${p.lint.map((x) => `- ${x}`).join('\n')}` : '') }] };
       }
       return { content: [{ type: 'text', text:
         `Copy the following line **exactly** into your reply — the user clicks it to enter. Do not rewrite or manually assemble the syntax:\n\n${entry}\n\n${tail}` }] };

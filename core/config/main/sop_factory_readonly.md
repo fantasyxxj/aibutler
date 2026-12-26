@@ -1,0 +1,1 @@
+⚠️ Not saved: `{{slug}}` is a factory SOP and you cannot change it. The owner can adjust it in the memory window's SOP tab — that saves their own copy and leaves the factory one as it is. If the procedure needs to change, tell them what and why.

@@ -35,13 +35,7 @@ class WakeMixin {
     else this._turnsSinceMemoryOp++;
     try {
       const c = cfg.json('main/memory_nudge');
-      // 情绪词那格维持原样: 只要碰过记忆(哪怕只是查一下)就不啰嗦。
-      if (this._turnMemoryOps === 0) {
-        const hit = (c.patterns || []).find((p) => this._turnUserText.includes(p));
-        if (hit) { this._memoryNudge = hit; return; }
-      }
-      // 第三格: 平静的技术讨论。没有情绪词所以撞不上 patterns, 没查网所以够不着 force_sediment,
-      // 于是讨论了一整程、定了好几件事, 一条提醒都不会有 —— 这里按"连续几轮一条都没写进库"补上。
+      // 只按行为数: 连续几轮一条都没写进库。不拿原话的字面判断对方是不是在纠正或定规矩(作者 12-23)。
       const th = Number(c.streak_threshold) || 0;
       if (c.streak_enabled !== false && th > 0 && this._turnsSinceMemoryOp >= th) {
         this._memoryNudgeStreak = this._turnsSinceMemoryOp;
@@ -209,42 +203,21 @@ class WakeMixin {
   // 取出待注入的提醒(一次性)。只在真人回合注入 —— 别插进心跳/唤醒/沉淀那些 auto 轮。
   _takeMemoryNudge(sourceKind) {
     if (!HAS_EXTERNAL_TEXT(sourceKind)) return '';
-    return this._vagueHeardNote() + this._takeMemoryNudgeInner();
-  }
-
-  // 相手の言葉に「うまく・大事に・何か」の類があれば、その回合の頭で「具体的に何を・いつ」を問わせる。
-  // haiku は曖昧な規則を保存すらせず「心がけます」で終える(10-15 dev v7: 4 件中 3 件、upsert 0 回)ので、
-  // 保存時の閂だけでは届かない。語表は保存閂と同じ main/memory_vague_claim.json の said。
-  _vagueHeardNote() {
-    const said = typeof this._turnUserText === 'string' ? this._turnUserText.toLowerCase() : '';
-    if (!said) return '';
-    try {
-      const V = cfg.json('main/memory_vague_claim');
-      const word = (V.said || []).find((w) => said.includes(w.toLowerCase()));
-      if (word) return cfg.render('main/memory_vague_heard', { word }) + '\n\n';
-      // 逆向き: 数字・引用のある言い切りに「念のため確認」を重ね、前の規則の語を混ぜる(10-15 dev v8)。
-      return new RegExp(V.concrete).test(said) ? cfg.text('main/memory_clear_heard') + '\n\n' : '';
-    } catch (_) { return ''; }
+    return this._takeMemoryNudgeInner();
   }
 
   _takeMemoryNudgeInner() {
-    const hit = this._memoryNudge;
     const streak = this._memoryNudgeStreak;
     const unsaved = this._memoryNudgeUnsaved;
-    this._memoryNudge = null;
     this._memoryNudgeStreak = 0;
     this._memoryNudgeUnsaved = null;
-    if (!hit && !streak && !unsaved) return '';
+    if (!streak && !unsaved) return '';
     try {
       const c = cfg.json('main/memory_nudge');
       if (unsaved) {
         console.log(`[nudge] ${this.name} 注入记忆提醒 (退回后没补存 ${unsaved.length} 条)`);
         const list = unsaved.map(([id, claim]) => `- ${id}: ${claim}`).join('\n');
         return String(c.unsaved_template || '').replace('{list}', list) + '\n\n';
-      }
-      if (hit) {
-        console.log(`[nudge] ${this.name} 注入记忆提醒 (命中「${hit}」)`);
-        return String(c.template || '').replace('{hit}', hit) + '\n\n';
       }
       // 送出去才清零 —— 否则下一轮计数仍在阈值上, 会每轮都发。
       this._turnsSinceMemoryOp = 0;
@@ -290,6 +263,13 @@ class WakeMixin {
         + (out.stats.reclaimed.length ? ` · 认领漏标 ${out.stats.reclaimed.length}` : ''));
       try { out.choreCount = this._enqueueUpgradeChores(out.stats, paths.appVersion()); }
       catch (e) { console.error(`[chores] ${this.name} 升级任务投递失败: ${e && e.message}`); }
+      // 1.3 存量作废记忆补一次转边(先整库备份, 跑过记 meta 不再跑): 程序做, 不派给人格
+      try {
+        const se = require('../memory-v2/supersede-edges'), log = (m) => console.log(`${m} (${this.name})`);
+        se.upgradeSupersedeEdges(this.memory.store, { log });
+        se.sweepSupersededEdges(this.memory.store, { log });   // 出厂同步刚补的边可能落在作废的出厂节点上
+      }
+      catch (e) { console.error(`[supersede-edges] ${this.name} 存量转边失败: ${e && e.message}`); }
     } catch (e) { console.error(`[factory] ${this.name} 出厂同步失败: ${e && e.message}`); }
     return (this._factorySync = out);
   }
@@ -300,8 +280,7 @@ class WakeMixin {
     const chores = factory.loadFactoryChores({ isButler: this.isButler, packs: this.overlayPacks })
       .map((c) => ({ ...c, version }));
 
-    // 引擎自检 · 快查表超配额。判据是 audit.over 而不是"这次有没有条目被挡" —— 老库本来就
-    // 超标的时候, 这一版恰好没带 pinned 类出厂条目就不派活, 等于永远轮不到收拾。
+    // 引擎自检 · 规矩超配额。判据是 audit.over 而不是"这次有没有条目被挡": 老库本来就超标时, 这一版恰好没带规矩类出厂条目就永远轮不到收拾。
     try {
       const audit = typeof this.memory.pinnedAudit === 'function' ? this.memory.pinnedAudit() : null;
       if (audit && audit.over > 0) {
@@ -320,8 +299,9 @@ class WakeMixin {
       }
     } catch (e) { console.error(`[chores] ${this.name} pinned 自检失败: ${e && e.message}`); }
 
-    // 引擎自检 · 命题卫生。**这一条必须是自检而不是出厂包里的静态清单**: 每个人格库里脏多少条
-    // 完全不同(有的刚出生一条都没有), 静态文案没法写数字, 而"你有一些脏命题"这种说法没人会去动。
+    // 引擎自检 · 拦不住的红线交人格自己归类(规矩 / 正则红线 / 动作钩子 / 普通记忆); 查不到就不派
+    try { const rl = require('../redline-guard').unenforceableRedlines(this.memory).slice(0, 30); if (rl.length) { const tpl = cfg.json('main/chores_builtin').redline_triage; const vars = { n: rl.length, quota: (this.memory.pinnedAudit && this.memory.pinnedAudit() || {}).quota || 10, list: rl.map((r) => `- \`${r.slug}\` — ${String(r.claim || r.title || '').slice(0, 90)}`).join('\n') }; chores.push({ key: `redline_triage@${version}`, version, title: cfg.fill(tpl.title, vars), detail: cfg.fill(tpl.detail, vars) }); } } catch (e) { console.error(`[chores] ${this.name} 红线归类自检失败: ${e && e.message}`); }
+    // 引擎自检 · 命题卫生。**这一条必须是自检而不是出厂包里的静态清单**: 每个人格库里脏多少条完全不同, 静态文案没法写数字。
     // 判据取 datedHot 不取总数: 冷门节点的烂命题不影响检索, 把长尾算进来只会让人一看就放弃。
     try {
       const hy = typeof st.claimHygiene === 'function' ? st.claimHygiene() : null;
@@ -387,7 +367,6 @@ class WakeMixin {
       }
     } catch (e) { console.error(`[wake] ${this.name} ctx_last 读失败: ${e && e.message}`); }
     // 手上还欠着的任务 —— 紧跟语境之后, 因为它和 ctx_last 回答的是同一个问题:「我刚才在干嘛」。
-    //
     // 🔴 这一段是"清单活过压缩"(作者 2026-09-25) 的另一半。只把清单留在盘上是不够的: 清空之后
     // 新会话对这些任务毫无记忆, 那才是老代码宁可整份清掉的原因。念给它听, 那个理由就不成立了。
     // 顺带堵掉落盘引入的新风险 —— 万一混进一条连它自己都不认的任务, 老办法(重启清掉)已经失效,
@@ -406,6 +385,7 @@ class WakeMixin {
           + `推不动的用 \`task(op='update', id=…, blocked='在等谁的什么')\`, 光在回话里说"我在等你"没有任何地方读得到。`);
       }
     } catch (e) { console.error(`[wake] ${this.name} 任务清单注入失败: ${e && e.message}`); }
+    try { const rb = require('../reminders').wakeBlock(this.memoryDir); if (rb) parts.push(rb); } catch (e) { console.error(`[wake] ${this.name} 提醒登记簿注入失败: ${e && e.message}`); }
     // 升级补课: 装的 butler 比这个人格知道的新 → 把中间每一版的"你多了什么"注进正文。
     // 放在铁律之前: 它是"这次开机才有的一次性事件", 错过就没了; 铁律天天有。
     try {

@@ -114,8 +114,9 @@ for (const lc of memLang.LANGS) {
     ok(t.includes('/tmp/probe/.claude/memory/persona.md'), `${tag}: persona.md 给的是绝对路径`);
     ok(t.includes('🔥 Current task') && t.includes('(empty for now)'),
        `${tag}: 引用的是 MEMORY.md 骨架里真实的节名与占位符`);
-    ok(['memory_hot', 'memory_query', 'memory_touch', 'memory_upsert', 'memory_admin'].every((x) => t.includes(x)),
-       `${tag}: 五个工具名一个没丢`);
+    // 个人版 读正文/标用过/看最近活跃 并进了 memory_query(12-23 5 并 3), 体验文案按参数教
+    ok(['memory_query', 'used=', 'memory_upsert', 'memory_admin'].every((x) => t.includes(x)) && !/memory_(hot|touch|section)/.test(t),
+       `${tag}: 记忆工具名一个没丢, 也没教已并掉的三个`);
   }
 }
 memLang.setLang('en');
@@ -136,7 +137,7 @@ ok(g.pinnedAll().some((m) => m.id === 'user_my_domain'), '领域被灌成节点(
 // 真正的判据: 它能不能"想得起来" —— 用新生儿真会用的查法(空格分关键词)去查, 而不是用节点标题去查。
 // 检索按空格切词后做匹配, 所以整句话原样传进去几乎命中不了 —— 这条限制知识包里也教了。
 for (const [q, want] of [
-  ['pinned 常驻', 'reference_pinned_is_resident_every_session'],
+  ['规矩 常驻', 'reference_pinned_is_resident_every_session'],
   ['上下文 清空', 'feedback_context_is_disposable_memory_is_storage'],
   ['记忆 冲突', 'reference_classify_the_conflict_before_judging_it'],
   ['领域', 'user_my_domain'],
@@ -229,7 +230,7 @@ const strayMd = fs.readdirSync(TMP2).filter((f) => f.endsWith('.md') && f !== 'M
 ok(strayMd.length === 0, 'v2 下不落节点 .md' + (strayMd.length ? ' — 多出: ' + strayMd.join(',') : ''));
 // 拆细了之后还召不召得回来 —— 拆分的意义就在这: 查"要不要标 pinned"该命中那一条, 不是一个大块
 for (const [q, want] of [
-  ['pinned 常驻', 'reference_pinned_is_resident_every_session'],
+  ['规矩 常驻', 'reference_pinned_is_resident_every_session'],
   ['被质疑 依据', 'feedback_weigh_the_challenge_before_yielding'],
   ['插话 改道', 'feedback_interrupt_is_either_redirect_or_supplement'],
   ['单向 异步', 'reference_cross_persona_messaging_is_one_way_async'],
@@ -270,8 +271,8 @@ ok(/actually do|run real tools/.test(expLeaf), '体验文案要求真调工具')
 ok(/`Edit`|Edit\//.test(expLeaf) && /`Read`|Read /.test(expLeaf),
    'MEMORY.md 那步是动手改文件(而且要求改完重读确认)');
 ok(/Don't ask.*should I do|just do it/.test(expLeaf), '明说不必先请示(那头没人实时答)');
-ok(/memory_hot/.test(expLeaf) && /memory_query/.test(expLeaf) && /memory_upsert/.test(expLeaf)
-   && /memory_touch/.test(expLeaf) && /op='doctor'/.test(expLeaf), '六步覆盖了读/查/沉/强化/体检');
+ok(/memory_query/.test(expLeaf) && /memory_upsert/.test(expLeaf)
+   && /used=/.test(expLeaf) && /op='doctor'/.test(expLeaf), '六步覆盖了读/查/沉/强化/体检');
 
 console.log('\n=== 工具覆盖: 每个注册工具都得让 AI 知道 ===');
 const D = require('../core/config/tools/descriptions.json');
@@ -293,14 +294,17 @@ for (const [re, label] of [
 
 console.log('\n=== 课文写的默认值必须和代码一致 ===');
 const mainSrc = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8');
-// 压缩门槛 2026-08-13 从 main.js 搬进 compact-gate.js (主程序与 test-idle-watcher 共用一份, 免抄两遍漂移)
-const gateSrc = require('./kernel-src').readSrc('compact-gate.js');
 // 保活那两个默认值 2026-09-04 随 idle-watcher 整体搬进 core(两版共用一份调度层)
 const idleSrc = require('./kernel-src').readSrc('idle-watcher.js');
+// 清空档 2026-12-21 从「按型号挑一份绝对 token 模板」改成「按窗口比例现算」(compact-templates.js) ——
+// compactHardcapSoftTok / COMPACT_HARDCAP_SOFT_TOK 常量已删, 没人再读。现在守的是
+// core/config/main/compact_templates.json 里的默认比例表(提醒 15%/30%/45%, 清空 80%),
+// 可调的是 compactTiers(人格自定义档位覆盖, 不写就按型号现算)。
+const templatesConfigSrc = fs.readFileSync(path.join(__dirname, '../core/config/main/compact_templates.json'), 'utf8');
 for (const [field, src, re, expect] of [
   ['keepaliveRatio', idleSrc, /const ratio\s*=\s*Number\(cfg\.keepaliveRatio\)\s*\|\|\s*([\d.]+)/, '1.2'],
   ['keepaliveMaxTimes', idleSrc, /KEEPALIVE_MAX_TIMES\s*=\s*(\d+)/, '10'],
-  ['compactHardcapSoftTok', gateSrc, /COMPACT_HARDCAP_SOFT_TOK\s*=\s*([\d_]+)/, '150_000'],
+  ['compactTiers', templatesConfigSrc, /"default":\s*(\{[^}]*\})/, '{ "remind": [0.15, 0.3, 0.45], "clear": 0.8 }'],
 ]) {
   const m = src.match(re);
   ok(m && m[1] === expect, `${field} 默认值仍是 ${expect}` + (m ? ' — 实际 ' + m[1] : ' — 没匹配到'));
@@ -356,7 +360,7 @@ console.log('\n=== 教的工具调用必须真存在 ===');
   // 而漏解析的工具在下面的幽灵检查里等于"不存在", 教错它的参数没人拦得住。
   // memory_admin 的参数平铺(agent/flat-args.js), schema 写成 opsShape(z, OPS): 顶层只有 op,
   // 各 op 的参数对着下面的 OP_PARAMS 核。
-  for (const m of toolSrc.matchAll(/tool\('(\w+)',\s*D\.\w+,(?:\s*\/\/[^\n]*)*\s*(?:(?:looseShape\(z,\s*)?\{(.*?)\}\)?|opsShape\(z,\s*\w+\))\s*,\s*async/gs)) {
+  for (const m of toolSrc.matchAll(/tool\('(\w+)',\s*D\.\w+,(?:\s*\/\/[^\n]*)*\s*(?:(?:looseShape\(z,\s*)?\{(.*?)\}\)?|opsShape\(z,\s*\w+\))\s*,\s*(?:\w+\()?async/gs)) {
     schema.set(m[1], m[2] === undefined ? new Set(['op']) : new Set([...m[2].matchAll(/(\w+)\s*:\s*z\./g)].map((x) => x[1])));
   }
   ok(schema.size >= 7 && schema.has('memory_admin'), `从源码解析出 ${schema.size} 个记忆工具的参数表`);

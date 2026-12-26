@@ -1,0 +1,4 @@
+{
+  "_note": "用户反应必填开关(core/memory-v2/reaction-gate.js): 真人回合首次 memory_query 要带 reaction, 漏填打回一次, 每回合记一条到 <memoryDir>/reactions.jsonl。12-22 先只在个人版验证, 行业版 / 教育版 / 企业版各有一份覆盖关掉。",
+  "enabled": true
+}

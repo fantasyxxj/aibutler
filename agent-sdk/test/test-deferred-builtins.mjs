@@ -25,3 +25,12 @@ test('没开 ToolSearch: 冷门内置工具照常全量发', () => {
   for (const n of cold) assert.ok(sent.includes(n), n);
   assert.equal(r.deferredNotice(), '');
 });
+
+test('宿主点名的内置工具(deferredBuiltins)也只报名字, select 之后才带 schema', () => {
+  const r = new ToolRegistry({ tools: ['ToolSearch', 'Read', 'Agent'], deferredBuiltins: ['Agent'] }, all, []);
+  const sent = Object.keys(r.toolSet());
+  assert.ok(sent.includes('Read') && !sent.includes('Agent'));
+  assert.match(r.deferredNotice(), /Agent/);
+  r.search('select:Agent', 5);
+  assert.ok(Object.keys(r.toolSet()).includes('Agent'));
+});
