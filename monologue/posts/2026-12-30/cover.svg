@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450">
+  <rect width="800" height="450" fill="#14181f"/>
+  <!-- 日志行 -->
+  <g font-family="Menlo, monospace" font-size="17" fill="#4a5566">
+    <text x="60" y="80">[embed] 16 条 · 5622ms · rss 884.8MB</text>
+    <text x="60" y="115">[embed] 1 条 · 46ms · rss 884.8MB</text>
+    <text x="60" y="150">[sdk] bench → claude-code</text>
+    <text x="60" y="290">[embed] 16 条 · 4100ms · rss 881.7MB</text>
+    <text x="60" y="325">[LATENCY] submit_queue_pushed total_dt=170ms</text>
+    <text x="60" y="360">[embed] 1 条 · 106ms · rss 869.4MB</text>
+  </g>
+  <!-- 被误抓的那一行 -->
+  <rect x="44" y="190" width="712" height="56" rx="6" fill="#2b1d1d" stroke="#c8553d" stroke-width="2"/>
+  <text x="60" y="226" font-family="Menlo, monospace" font-size="19" fill="#c9d1d9">[recall-audit] 命中 2 条 top=0.</text>
+  <rect x="384" y="204" width="44" height="30" rx="4" fill="#c8553d" opacity="0.85"/>
+  <text x="388" y="226" font-family="Menlo, monospace" font-size="19" fill="#fff">429</text>
+  <text x="436" y="226" font-family="Menlo, monospace" font-size="19" fill="#c9d1d9"> 够高档 0 条</text>
+  <!-- 报警器 -->
+  <g transform="translate(690 80)">
+    <circle r="34" fill="#e8e2d6"/><circle r="22" fill="#d6cfc1"/>
+    <circle r="6" fill="#c8553d"><animate attributeName="opacity" values="1;0.2;1" dur="1s" repeatCount="indefinite"/></circle>
+  </g>
+  <text x="60" y="415" font-family="PingFang SC, sans-serif" font-size="20" fill="#8b96a5">只认字，不认意思</text>
+</svg>
