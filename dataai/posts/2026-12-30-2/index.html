@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大数据智能化开发和管理（二十八）：数据开发的测试——从样例到回归 · 数据与AI</title>
+<link rel="icon" type="image/png" href="../../../assets/logo.png">
+<style>:root{color-scheme:dark;--bg:#0b1022;--card:#161f3d;--line:#26305a;--ink:#e6ebff;--ink2:#c3cbef;--mute:#8c97c2;--r:#7c8cff;--m:#38d3e8;--c:#f5b84b;--p:#f472b6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.85 -apple-system,"PingFang SC","Segoe UI","Microsoft YaHei",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+.wrap{max-width:760px;margin:0 auto;padding:0 24px}
+h1{font-size:30px;line-height:1.35;margin:56px 0 10px}
+.sub{color:var(--mute);font-size:14px;margin-bottom:34px}
+.grad{background:linear-gradient(90deg,var(--c),var(--p));-webkit-background-clip:text;background-clip:text;color:transparent}
+article p{margin:0 0 1.1em;color:var(--ink2)}
+article b{color:var(--ink)}
+article h2{font-size:22px;line-height:1.4;margin:2em 0 .7em}
+article h3{font-size:18px;line-height:1.4;margin:1.6em 0 .6em}
+article h4{font-size:16px;margin:1.4em 0 .5em}
+article ul,article ol{margin:0 0 1.1em 1.4em;color:var(--ink2)}
+article li{margin:.3em 0}
+article blockquote{margin:0 0 1.2em;padding:10px 16px;border-left:3px solid var(--r);background:var(--card);border-radius:0 8px 8px 0;color:var(--ink2)}
+article hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+article figure{margin:1.4em 0}
+article figure img{border-radius:12px;border:1px solid var(--line);background:#fff}
+article figcaption{color:var(--mute);font-size:13.5px;text-align:center;margin-top:8px}
+article .tbl{overflow-x:auto;margin:0 0 1.2em}
+article table{border-collapse:collapse;font-size:14.5px;min-width:100%}
+article th,article td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;color:var(--ink2)}
+article th{background:var(--card);color:var(--ink);white-space:nowrap}
+article td:first-child{white-space:nowrap}
+code{font:14px ui-monospace,Menlo,monospace;background:var(--card);padding:1px 6px;border-radius:5px}
+.cover{border-radius:14px;overflow:hidden;border:1px solid var(--line);margin:0 0 28px}
+audio{width:100%;margin:0 0 30px}
+.list a{display:block;padding:22px 0;border-bottom:1px solid var(--line)}
+.list+footer{border-top:0}
+.list a:hover h2{color:var(--m)}
+.list h2{font-size:20px;margin-bottom:4px}
+.list p{color:var(--mute);font-size:14.5px}
+.back{display:inline-block;margin:40px 0 70px;color:var(--m)}
+footer{color:var(--mute);font-size:13px;padding:30px 0 60px;border-top:1px solid var(--line);margin-top:40px}</style>
+</head>
+<body>
+<nav></nav><script src="../../../assets/nav.js"></script>
+<main class="wrap">
+<h1>大数据智能化开发和管理（二十八）：数据开发的测试——从样例到回归</h1>
+<div class="sub">2026-12-30 · 数据开发的测试一向比应用开发薄弱，原因不是大家不想测，而是不知道该拿什么数据测、预期值从哪里来、测到什么程度算够。这一篇讲数据开发的测试方法：用构造数据做单元级测试、按粒度声明推导边界样例、用回归基线守住已有行为、发布前在生产数据上做抽样比对，以及 AI 在其中做什么 · 狂人</div>
+
+
+<article>
+<blockquote>第 12 篇讲核查，第 15 篇讲开发治理，第 27 篇讲新旧链路切换时的影子比对。它们都在回答「数对不对」，但时机不同：核查是在数已经算出来之后去看，测试则要在 SQL 上线之前证明逻辑是对的。数据开发的测试一向比应用开发薄弱，原因不是大家不想测，而是不知道该拿什么数据测、预期值从哪里来、测到什么程度算够。这一篇讲数据开发的测试方法：用构造数据做单元级测试、按粒度声明推导边界样例、用回归基线守住已有行为、发布前在生产数据上做抽样比对，测试和核查怎样分工，以及 AI 在其中做什么——其中最有价值的一件，是把散落在日常排查里的测试积累成案例库，并一直整理下去。</blockquote>
+<h2>一、数据开发为什么难测</h2>
+<h3>1.1 代码和数据两头都在变</h3>
+<p>应用程序的输入大多是参数，可以枚举；ETL 的输入是整张表，而且每天都在变。同一段 SQL，昨天跑对了，今天可能因为上游多了一种渠道码、多了一条重复订单、出现了一条超长字段而出错。所以数据开发的缺陷有两个来源：<b>逻辑写错了</b>，以及<b>逻辑没想到今天的数据</b>。前一类靠测试，后一类靠核查和契约（第 12、23 篇）。两者混在一起时，最常见的结局是什么都不测，只等上线后看报表有没有人投诉。</p>
+<p>Dijkstra 早在 1970 年就说过，测试只能证明缺陷存在，不能证明缺陷不存在[1]。这句话在数据开发里尤其要紧：拿生产数据跑一遍结果「看着对」，只说明这一天的数据没有触发问题，不说明逻辑是对的。测试的价值在于<b>主动构造</b>那些今天还没出现、但迟早会出现的数据。</p>
+<h3>1.2 测试与核查的分工</h3>
+<p>dbt 把两件事分得很清楚：单元测试在物化之前，用一小份静态输入验证建模逻辑[2]；数据测试则是一条查询，返回违反断言的行，针对的是已经产出的数据[3]。亚马逊的 Deequ 把后者称为「数据的单元测试」[4][5]，名字里有「单元测试」，做的其实是核查。</p>
+<p>本系列按下面的方式划界：</p>
+<ul><li><b>测试</b>：输入是固定的、构造出来的或抽样冻结的，预期输出事先写好；回答「这段逻辑对不对」；发生在发布之前，不通过就不发布。</li><li><b>核查</b>：输入是今天真实的数据，没有逐行的预期值，只有约束与勾稽；回答「今天的数对不对」；发生在运行之后，不通过就告警、止损（第 12 篇）。</li></ul>
+<p>两者不能互相替代。只有核查，等于每一个逻辑缺陷都要在生产上撞一次才被发现；只有测试，则无法应对上游数据的变化。</p>
+<figure><img src="fig1_test_vs_check.png" alt="图1 测试与核查的分工" loading="lazy"><figcaption>图1 测试与核查的分工</figcaption></figure>
+<h3>1.3 数据测试靠积累，不靠推导</h3>
+<p>应用测试有一条相对清楚的来路：按需求和功能清单，逐项设计用例，功能写完，用例也就大体齐了。数据开发很难这样做。决定一张表对不对的规则，散在很多地方：口径文档里的一句定义，上游某个埋点的一个怪癖，某张维表某天开始补写的一批历史行，某次事故后才知道的晚到规律。这些规则大多不在任何清单上，是在一次次排查中被人发现的。</p>
+<p>所以数据开发里真正有价值的测试，很少是事先推导出来的，多数是这样来的：排查时心里起了一个疑问，写一条查询或一组样例验证一下，结果真的有问题。经验上，被人想到、并且测出过问题的地方，往往就是真正的薄弱处，同类问题以后还会再出现。这有两层原因：疑问本身来自对业务和数据的理解，能被想到，说明那里本来就有风险；缺陷又有聚集的倾向，一处逻辑错过一次，说明它的复杂度或上游的不稳定还在，下一次改动很可能再碰上。可惜这类测试通常只跑一次：问题修完，那条查询留在某个人的草稿里，没有人把它补进正式的案例库。下一次改动同一张表时，它不会再被执行。</p>
+<p>这就带来三个难题，后文会反复回到它们：</p>
+<ul><li><b>沉淀</b>：临时测试要能顺手变成正式案例，而不是靠人事后想起来补；</li><li><b>整理</b>：案例越积越多，重复、过时、归属不清的会越来越多，人工维护的难度随规模上升；</li><li><b>召回</b>：案例要在该用的时候被找到、被执行，而不是躺在库里。</li></ul>
+<p>三件事都依赖一种稳定的「记忆」。没有合适的记忆工具，这些经验基本都会随人员和时间流失。第七节会讲到，这恰好是 AI 最能发挥作用的地方。</p>
+<h2>二、单元级 SQL 测试：构造数据</h2>
+<h3>2.1 给定输入，期望输出</h3>
+<p>单元级 SQL 测试的形态在各工具里大同小异：为被测模型的每张上游表给出几行输入，再写出期望的输出行，测试框架把上游替换成这几行后执行模型，逐行比对。dbt 的写法是 <code>given</code> / <code>expect</code>[2]，SQLMesh 是 <code>inputs</code> / <code>outputs</code>[6]，Spark 上可以用 spark-testing-base 或 PySpark 自带的比对工具[7][8]。</p>
+<p>这种测试要做到<b>封闭</b>：测试自带运行所需的全部数据，不依赖外部环境，不依赖执行顺序[9]。一段读生产表的「测试」，今天能过、明天可能不过，而且失败了也说不清是代码错还是数据变了，这就是常说的不稳定测试。数据开发中的不稳定测试大多出于这个原因。</p>
+<h3>2.2 不测引擎，测自己写的逻辑</h3>
+<p>dbt 的文档专门提醒：不要给 <code>min()</code> 这类函数写单元测试，引擎早已把它们测透了；该测的是正则、日期运算、窗口函数、长 <code>CASE WHEN</code>，以及<b>曾经报过缺陷的逻辑</b>[2]。换成数据开发的说法，值得测的是这些地方：</p>
+<ul><li>判重与去重：按什么键、保留哪一条；</li><li>切天与时区：事件时间、到达时间、处理时间各按什么切；</li><li>关联：一对多会不会把行数放大，关联不上的行去了哪里；</li><li>归因与优先级：多条规则同时命中时取哪一个；</li><li>累积与回补：今天的结果是否依赖昨天的结果（第 11 篇）。</li></ul>
+<h3>2.3 样例从粒度声明里来</h3>
+<p>构造数据最难的是「构造什么」。第 8 篇说过，每张表都应声明一行代表什么、业务主键是什么。粒度声明一旦写清楚，样例就可以从它推导出来：既然一行代表「一个用户一天在一个渠道下的汇总」，就至少要构造同一用户同一天两个渠道、同一用户跨零点两条事件、渠道为空的事件、同一事件重复上报两次这几种输入。粒度声明是测试样例的来源，样例反过来也是对粒度声明的检验：写不出预期输出的样例，往往说明口径本身还没有定清楚。</p>
+<h2>三、边界样例：等价类、边界值与关系</h2>
+<h3>3.1 按等价类划分，在边界取值</h3>
+<p>软件测试的经典方法是把输入划成等价类，每类取代表值，再在类与类的边界上重点取值[10][11]。放到数据开发里，可以按五类列出边界：</p>
+<ul><li><b>时间</b>：零点前后一秒、跨月、跨年、时区换算后落到另一天、迟到超过宽限期；</li><li><b>键</b>：空、重复、只差大小写或首尾空格、超长、含特殊字符；</li><li><b>数值</b>：0、负数、极大值、小数精度、整数溢出；</li><li><b>字符</b>：多字节字符、列宽的计量单位；</li><li><b>集合</b>：空分区、只有一行、全部被过滤、某个维度值只出现在一侧。</li></ul>
+<p>字符宽度是一个容易被忽视的例子。不少分析型数据库的 <code>VARCHAR(M)</code> 按字节计长[12]，而 SQL 的 <code>substring</code> 通常按字符截取。若某列宽为 M 字节，代码写成「截到 M 个字符」，纯 ASCII 数据永远不会出错；一旦字符串里出现几个汉字（UTF-8 下每个占 3 字节），截完后就会超出 M，整批写入被拒。正确的做法是先截 M 个字符，再减去其中多字节字符多占的字节数往回让。这类缺陷用生产数据测上一百天也可能碰不到，用一条构造的「接近上限且含中文」的样例几秒钟就能暴露。字符、字节、码点之间的区别，UTF-8 Everywhere 有系统的讨论[13]。</p>
+<figure><img src="fig2_boundary_cases.png" alt="图2 从粒度声明推导边界样例" loading="lazy"><figcaption>图2 从粒度声明推导边界样例</figcaption></figure>
+<h3>3.2 预期值写不出来时，检验关系</h3>
+<p>不是每段逻辑都容易写出逐行预期值。这就是测试中的「预言机问题」：难以确定给定输入的正确输出是什么[14]。蜕变测试的思路是不检验单个输出，而检验多次执行结果之间必须满足的关系[15]。数据开发里这样的关系很多：</p>
+<ul><li>24 个小时分区的汇总之和等于当天日表；</li><li>按条件 P、NOT P、P IS NULL 拆成三份分别计算，结果并起来等于不加条件的全量（SQLancer 用同样的思路发现数据库引擎的逻辑缺陷，称为三值逻辑划分[16]）；</li><li>输入里加一条与某键无关的行，该键的结果不变；</li><li>同一份输入跑两次，结果完全相同（幂等）。</li></ul>
+<p>基于性质的测试工具（如 Hypothesis）能在描述的范围内自动生成大量输入，并把失败的输入收缩到最小[17]。在数据开发中，它最适合用来检验上面这类关系。</p>
+<h2>四、回归基线：守住已有行为</h2>
+<h3>4.1 先固定现状，再动手</h3>
+<p>改一段已经在跑的 SQL，最大的风险不是新逻辑写错，而是不小心改掉了某个下游依赖的旧行为。Michael Feathers 把这种测试称为特征测试：它记录系统<b>实际的</b>行为，而不是你希望它有的行为[18]。具体做法是在动手前，用一组构造输入加若干天冻结的生产样本跑一遍现行 SQL，把输出存为基线；改完后再跑一遍，与基线逐行比对。ApprovalTests 一类工具把这叫作快照或批准测试：第一次输出由人确认后存档，之后只检查它是否变化[19]。</p>
+<h3>4.2 基线的更新要有人批准</h3>
+<p>基线最常见的问题是变成「自动接受」：比对出差异，顺手把新输出存成新基线，测试永远是绿的。基线的每一次更新都应当等同于一次口径变更：说明哪些行变了、为什么变、谁认可的。这与第 27 篇的差异分类是同一个道理，只是在更小的范围内提前做。</p>
+<h3>4.3 发现过问题的测试都进入回归集</h3>
+<p>dbt 文档建议优先给「曾经报过缺陷的逻辑」写单元测试[2]。原因很朴素：同一个地方错过一次，下次改动时再错的概率远高于平均。每一次线上缺陷被修复，都应同时留下一条最小复现样例：哪几行输入、错误的输出是什么、正确的输出是什么。</p>
+<p>回归集的来源不应只限于线上缺陷。按 1.3 节的观察，排查中临时写的那些查询和样例，只要测出过真实问题，价值并不比线上缺陷低，甚至更高：它们往往在问题造成影响之前就把它拦了下来，却最容易被遗忘。规则可以定得简单一些：<b>凡是测出过问题的测试，都进回归集</b>。进入时记下四样东西：针对哪张表、哪条口径或规则；输入样例或查询本身；判定通过的条件；当初发现了什么问题。之后每次改动同一张表、同一类逻辑，回归集都要跑一遍。不过，临时验证不能原样存进去，它要先经过一次转换，7.1 节专门讲。</p>
+<h2>五、生产数据抽样比对</h2>
+<p>构造数据保证逻辑在已知情形下正确，但覆盖不了未知情形。发布前还需要一步：在生产数据上跑新旧两版，比对结果。这是第 27 篇影子比对的缩小版，代价小得多，适合每一次改动。</p>
+<p>几点做法：</p>
+<ul><li><b>按键抽样，而不是按行抽样</b>：按业务主键的哈希取一个固定比例，保证同一键的全部行同时入选，关联与去重才不会因抽样失真；</li><li><b>样本要包含特殊日</b>：月初、大促、上游出过事故的日子，往往是边界情形最集中的时候；</li><li><b>只读执行，结果写到隔离的库</b>：比对本身不能写生产表；</li><li><b>差异必须分类</b>：有意的口径变化、修正了旧缺陷、新引入的缺陷、未解释。未解释不为零，不发布。</li></ul>
+<p>Google 在讨论大型测试时指出，生产环境是保真度最高的测试环境，但保真度越高，封闭性就越差，成本也越高[20]。抽样比对的定位正在于此：保真度高于构造数据，成本低于完整双跑。</p>
+<h2>六、测试放在哪里，测到什么程度</h2>
+<p>测试金字塔的意思是：底层快而便宜的测试多写，上层慢而脆弱的测试少写[21][22]。Google 测试博客给过一个参考比例，单元、集成、端到端大约 70/20/10，并强调反馈要快[23]。数据开发的对应关系是：构造数据的单元测试最多，每次提交都跑；回归基线次之，每次改动同一张表时跑；生产抽样比对最少，发布前跑一次；上线后交给核查。</p>
+<p>测到什么程度？Google 的说法是「凡是你不想被弄坏的，都要有测试」[9]。落到数据开发，可以作为发布前清单（第 15 篇）的硬条件：</p>
+<ol><li>改动涉及的判重、切天、关联、归因逻辑各有至少一条构造样例；</li><li>第三节五类边界中与本次改动相关的都已覆盖；</li><li>回归集全部通过；</li><li>生产抽样比对的未解释差异为零。</li></ol>
+<p>机器学习系统的测试也走过同样的路。Google 的 ML Test Score 列出 28 项测试与监控要求，把「上线前该测什么」变成可打分的清单[24]。数据开发同样需要这样一份清单，否则测不测、测多少，只能看个人习惯。</p>
+<h2>七、AI 在测试中做什么</h2>
+<p>AI 能帮测试做很多事，生成样例、注入变异都是。但按 1.3 节的分析，数据开发测试真正的短板不在「写不出测试」，而在「测过的东西留不下来」。所以先讲 AI 在案例积累上的三件事，再讲它在单次测试里能做什么。</p>
+<h3>7.1 把临时测试沉淀为案例：先分流，再泛化</h3>
+<p>AI 参与排查时，看得到每一次临时验证：写了哪条查询，构造了哪些样例，结果是什么。当一次验证发现了真实问题，AI 当场起草一条候选案例，交给人确认后入库。人只需要回答「收不收」，不需要事后回忆、补写。这一步把「靠人记得补」变成「默认就会留下」，是整个积累过程里最容易断、也最值得自动化的一环。</p>
+<p>但起草不是照抄。排查时写下的验证，多半是一条针对某一天、某个应用、某个编号的生产查询，原样存下来，过几天就失去意义：那一天的分区被清理了，那个应用下线了，查询要么报错，要么永远返回空。所以入库前要做两次转换。</p>
+<p><b>第一次是分流</b>：先判断发现的问题属于哪一类。</p>
+<ul><li>问题出在<b>逻辑</b>上，例如去重键少了一列、切天用错了时间，就沉淀为构造数据的测试：用几行固定输入复现它，写明正确输出，进回归集，在发布前跑。</li><li>问题出在<b>数据形态</b>上，例如上游开始重复上报、某个字段出现了新取值，就沉淀为核查或契约（第 12、23 篇）：每天在真实数据上检查，超过阈值就告警。</li><li>很多问题两者都要。例如事件编号在不同设备之间重复，导致按编号去重时整台设备被丢：逻辑这一侧，留一条「两台设备共用一个编号，两台都必须保留」的构造样例；数据这一侧，留一条每天统计撞号组数的核查。前者保证修过的逻辑不会被改回去，后者及时发现撞号的规模有没有变大。</li></ul>
+<p><b>第二次是泛化</b>：把个例提炼成规则。从「某应用某天编号为某值的两行」提炼出「任意两台设备共用同一个编号」，原始个例作为具体样本附在规则下面。泛化做得太窄，案例只对那一次有效；做得太宽，又会把正常数据判成问题。AI 可以起草泛化后的规则，并用历史数据试跑，报告它会命中多少行、其中有多少是已知的正常情形，由人决定收在哪一层。</p>
+<h3>7.2 整理越积越多的案例库：按价值分层，而不是只增不减</h3>
+<p>案例库的维护成本随规模上升。只增不减的库会慢慢变慢、变吵：每次跑一遍要很久，报警里混着大量失效案例的噪声，人开始习惯性跳过，案例库也就名存实亡。所以整理不只是归类，还要有取舍。AI 可以持续做下面几件事：</p>
+<ul><li><b>合并重复</b>：不同人在不同时候写下的同一类检验，按被测对象和判定条件归并；</li><li><b>识别失效</b>：表结构变了、口径改了、上游换了来源，相关案例要么随之改写，要么标为失效。要特别警惕「空跑」：表改了名，查询返回零行，看上去像是通过了，其实什么也没有检验。案例要能区分「检验通过」和「无从检验」；</li><li><b>挂到对象上</b>：每条案例挂到它针对的表、字段和规则上，也就是挂进元数据（第 2 篇）。这样才能按对象找到案例，也才能借血缘（第 5 篇）做影响分析：上游一张表要改，它下游所有表的相关案例都应该一起跑；</li><li><b>记录战绩和成本</b>：每条案例拦下过几次问题、最近一次是什么时候、跑一次要多久。</li></ul>
+<p>有了战绩和成本，就可以分层：针对被改动对象的案例每次改动都跑；其余案例按周期跑；长期没有命中、成本又高的，降低频率，而不是直接删除。删除只在被测对象已不存在、或者规则本身被废止时才发生。</p>
+<p>整理的结论同样分两类：合并、挂载、记录、调整运行频率这类不改变检验含义的操作，AI 可以直接做；改写判定条件、宣布案例失效、删除案例，要由人确认。</p>
+<h3>7.3 在动手时召回：经验以可执行的形式保存</h3>
+<p>积累和整理的目的，是让案例在该用的时候出现。有人（或代理自己）要改某张表、写某类逻辑时，AI 按被改动的对象，把相关案例和当初发现的问题一起召回：执行层面，把它们排进这次改动的回归；认知层面，在动笔前就提示「这张表在这里错过」[26][27]。</p>
+<p>这里有一个容易被忽略的区别：经验写成笔记或命题，过时了不会有任何信号，召回一条过时的经验，反而会把人引向错误的方向；写成可执行的案例，过时了会自己暴露出来，要么失败，要么被识别为无从检验。所以召回时，命题应当指向它背后的案例，能执行的经验优先于只能阅读的经验。AI 的记忆在这里也要受同样的约束：它记下的规则，要带着能核对的出处和案例，而不是只凭印象。</p>
+<h3>7.4 从口径与粒度声明生成样例</h3>
+<p>写测试最费时间的是构造数据。AI 读取表的粒度声明、业务主键、口径说明和被测 SQL，按第三节的五类边界逐类生成输入样例，并标注每条样例要检验什么。这件事 AI 做得比人全：人写样例往往只想到自己担心的那一两种情形，AI 可以按清单逐项过，不会漏掉「时区换算后落到另一天」或「列宽按字节计」这类不在眼前的情形。</p>
+<h3>7.5 预期值不能由同一个 AI 说了算</h3>
+<p>这里有一个陷阱：如果让 AI 同时写 SQL 和写预期输出，等于自己出题自己判，测试只会证明 SQL 与 AI 的理解一致，而不能证明 SQL 与口径一致。预期值必须有独立来源：口径文档推导、人工确认、旧链路的输出，或者第三节那种不需要具体值的关系检验。AI 可以起草预期值，但要附上推导过程，由人或另一条独立路径确认。</p>
+<h3>7.6 用变异检验测试集够不够强</h3>
+<p>测试全绿不说明测试有效。变异测试的做法是故意往代码里注入小错误，看测试能否发现[25]。AI 很适合做这件事：把关联条件少写一个键、把 <code>&gt;=</code> 改成 <code>&gt;</code>、去掉一层去重、把按事件时间切天改成按处理时间切天，逐个重跑测试。没有被测试发现的变异，说明对应的逻辑没有样例覆盖，AI 据此补样例。</p>
+<h3>7.7 动手的边界</h3>
+<p>AI 生成和运行构造数据测试、在隔离库里做抽样比对、整理案例库里不改变检验含义的部分，可以自主完成。读生产数据抽样只读；新案例入库、基线的更新、改写判定条件或宣布案例失效、把差异认定为「有意口径变化」、以及因测试失败而推迟上线，结论由人确认。</p>
+<figure><img src="fig3_ai_test_loop.png" alt="图3 AI 在测试中的闭环" loading="lazy"><figcaption>图3 AI 在测试中的闭环</figcaption></figure>
+<h2>八、方法：八条原则</h2>
+<ol><li><b>测试与核查分开</b>：测试在发布前用固定输入证明逻辑，核查在运行后用真实数据守住结果，两者不互相替代。</li><li><b>测试必须封闭</b>：自带输入，不读会变的生产表，不依赖执行顺序。</li><li><b>测自己写的逻辑</b>：判重、切天、关联、归因、累积是重点，不测引擎函数。</li><li><b>样例从粒度声明推导</b>：写不出预期输出的样例，先回头把口径定清楚。</li><li><b>按五类边界取值</b>：时间、键、数值、字符、集合；写不出逐行预期时，检验关系。</li><li><b>改旧 SQL 先固定基线</b>：基线的每次更新都要说明变了什么、为什么、谁认可。</li><li><b>测出过问题的测试都进案例库</b>：线上缺陷和排查中的临时验证一视同仁；入库前先分流（逻辑问题进测试，数据形态问题进核查）、再从个例泛化成规则；案例挂到元数据上，按价值分层运行，过时的要能被识别出来，改动同一对象时自动召回执行。</li><li><b>预期值要有独立来源</b>：AI 可以生成样例、注入变异、起草预期值，但预期值不能由写 SQL 的同一方单独认定。</li></ol>
+<p>测试做得好不好，平时看不出来；要等到某天上游突然出现一种新的数据形态，看它是在发布前被一条样例拦下，还是在报表上被业务方发现。第 1 篇说过，智能化的目标不是让 AI 替人写更多代码，而是让每一次犯过的错都不再犯第二次。在数据开发里，这句话的具体形态就是回归集。</p>
+<h2>参考资料</h2>
+<ol><li>E. W. Dijkstra. <a href="https://www.cs.utexas.edu/~EWD/transcriptions/EWD02xx/EWD249/EWD249.html" target="_blank" rel="noopener" style="color:var(--m)">Notes on Structured Programming (EWD249)</a>. 1970.</li><li>dbt Labs. <a href="https://docs.getdbt.com/docs/build/unit-tests" target="_blank" rel="noopener" style="color:var(--m)">Unit tests</a>（given / expect；何时该写单元测试）.</li><li>dbt Labs. <a href="https://docs.getdbt.com/docs/build/data-tests" target="_blank" rel="noopener" style="color:var(--m)">Add data tests to your DAG</a>（singular / generic data tests）.</li><li>Amazon. <a href="https://github.com/awslabs/deequ" target="_blank" rel="noopener" style="color:var(--m)">Deequ: Unit Tests for Data</a>.</li><li>S. Schelter, D. Lange, P. Schmidt et al. <a href="https://www.vldb.org/pvldb/vol11/p1781-schelter.pdf" target="_blank" rel="noopener" style="color:var(--m)">Automating Large-Scale Data Quality Verification</a>. PVLDB 11(12), 2018.</li><li>SQLMesh. <a href="https://sqlmesh.readthedocs.io/en/stable/concepts/tests/" target="_blank" rel="noopener" style="color:var(--m)">Testing</a>（inputs / outputs）.</li><li>H. Karau. <a href="https://github.com/holdenk/spark-testing-base" target="_blank" rel="noopener" style="color:var(--m)">spark-testing-base</a>.</li><li>Apache Spark. <a href="https://spark.apache.org/docs/latest/api/python/getting_started/testing_pyspark.html" target="_blank" rel="noopener" style="color:var(--m)">Testing PySpark</a>.</li><li>T. Winters, T. Manshreck, H. Wright. <a href="https://abseil.io/resources/swe-book/html/ch11.html" target="_blank" rel="noopener" style="color:var(--m)">Software Engineering at Google, Chapter 11: Testing Overview</a>（The Beyoncé Rule、hermetic、flaky）.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Equivalence_partitioning" target="_blank" rel="noopener" style="color:var(--m)">Equivalence partitioning</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Boundary-value_analysis" target="_blank" rel="noopener" style="color:var(--m)">Boundary-value analysis</a>.</li><li>StarRocks. <a href="https://docs.starrocks.io/docs/sql-reference/data-types/string-type/VARCHAR/" target="_blank" rel="noopener" style="color:var(--m)">VARCHAR</a>（M 的单位为字节）.</li><li>P. Radzivilovsky, Y. Galka, S. Novgorodov. <a href="https://www.utf8everywhere.org/" target="_blank" rel="noopener" style="color:var(--m)">UTF-8 Everywhere</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Test_oracle" target="_blank" rel="noopener" style="color:var(--m)">Test oracle</a>.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Metamorphic_testing" target="_blank" rel="noopener" style="color:var(--m)">Metamorphic testing</a>.</li><li>SQLancer. <a href="https://github.com/sqlancer/sqlancer" target="_blank" rel="noopener" style="color:var(--m)">SQLancer: Detecting Logic Bugs in DBMS</a>（Ternary Logic Partitioning、NoREC、PQS 等测试预言机）.</li><li>Hypothesis. <a href="https://hypothesis.readthedocs.io/en/latest/" target="_blank" rel="noopener" style="color:var(--m)">Welcome to Hypothesis</a>（property-based testing）.</li><li>M. Feathers. <a href="https://michaelfeathers.silvrback.com/characterization-testing" target="_blank" rel="noopener" style="color:var(--m)">Characterization Testing</a>. 2016.</li><li>ApprovalTests. <a href="https://approvaltests.com/" target="_blank" rel="noopener" style="color:var(--m)">Approval Tests</a>.</li><li>T. Winters, T. Manshreck, H. Wright. <a href="https://abseil.io/resources/swe-book/html/ch14.html" target="_blank" rel="noopener" style="color:var(--m)">Software Engineering at Google, Chapter 14: Larger Testing</a>（保真度与生产数据）.</li><li>M. Fowler. <a href="https://martinfowler.com/bliki/TestPyramid.html" target="_blank" rel="noopener" style="color:var(--m)">Test Pyramid</a>.</li><li>H. Vocke. <a href="https://martinfowler.com/articles/practical-test-pyramid.html" target="_blank" rel="noopener" style="color:var(--m)">The Practical Test Pyramid</a>.</li><li>M. Wacker. <a href="https://testing.googleblog.com/2015/04/just-say-no-to-more-end-to-end-tests.html" target="_blank" rel="noopener" style="color:var(--m)">Just Say No to More End-to-End Tests</a>. Google Testing Blog, 2015.</li><li>E. Breck, S. Cai, E. Nielsen et al. <a href="https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/" target="_blank" rel="noopener" style="color:var(--m)">The ML Test Score: A Rubric for ML Production Readiness and Technical Debt Reduction</a>. IEEE Big Data, 2017.</li><li>Wikipedia. <a href="https://en.wikipedia.org/wiki/Mutation_testing" target="_blank" rel="noopener" style="color:var(--m)">Mutation testing</a>.</li><li>aibutler. <a href="https://fantasyxxj.github.io/aibutler/README.zh-CN.html" target="_blank" rel="noopener" style="color:var(--m)">aibutler 中文说明：面向长期运行智能体的桌面运行时（图记忆引擎与记忆治理）</a>；源码 <a href="https://github.com/fantasyxxj/aibutler" target="_blank" rel="noopener" style="color:var(--m)">github.com/fantasyxxj/aibutler</a>.</li><li>P. Chhikara, D. Khant, S. Aryan et al. <a href="https://arxiv.org/abs/2504.19413" target="_blank" rel="noopener" style="color:var(--m)">Mem0: Building Production-Ready AI Agents with Scalable Long-Term Memory</a>. arXiv:2504.19413, 2025.</li></ol>
+<blockquote>注：QuickCheck 原论文（Claessen &amp; Hughes, ICFP 2000）在 ACM 数字图书馆，脚本访问返回 403，未列入。维基百科词条对脚本访问返回 429，已经 api.php 确认词条存在。</blockquote>
+</article>
+<a class="back" href="../../">← 所有文章</a>
+</main>
+</body>
+</html>
