@@ -67,7 +67,7 @@ class GraphMixin {
     const now = todayLocal();
     const FIELDS = ['slug', 'title', 'claim', 'keywords', 'anchors', 'projects', 'translations', 'body', 'body_i18n',
       'type', 'importance', 'status',
-      'scope', 'provenance', 'is_factory', 'exit_criteria', 'review_due', 'created', 'last_used', 'use_count',
+      'scope', 'provenance', 'is_factory', 'exit_criteria', 'review_due', 'happened', 'created', 'last_used', 'use_count',
       'claim_provisional'];
 
     if (id) {
@@ -111,7 +111,7 @@ class GraphMixin {
       type: n.type || '', importance: n.importance || 'med',
       status: n.status || 'active', scope: n.scope || '',
       provenance: n.provenance || 'local', is_factory: n.is_factory ? 1 : 0,
-      exit_criteria: n.exit_criteria || '', review_due: n.review_due || '',
+      exit_criteria: n.exit_criteria || '', review_due: n.review_due || '', happened: n.happened || '',
       created: n.created || now, last_used: n.last_used || now,
       use_count: n.use_count != null ? n.use_count : 1,
       claim_provisional: n.claim_provisional != null ? n.claim_provisional : 0,
@@ -119,13 +119,13 @@ class GraphMixin {
     this.db.run(
       `INSERT INTO nodes(slug,title,claim,keywords,anchors,projects,translations,body,body_i18n,
                          type,importance,status,scope,
-                         provenance,is_factory,exit_criteria,review_due,created,last_used,use_count,
+                         provenance,is_factory,exit_criteria,review_due,happened,created,last_used,use_count,
                          claim_provisional)
-       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [vals.slug, vals.title, vals.claim, vals.keywords, vals.anchors, vals.projects, vals.translations,
        vals.body, vals.body_i18n, vals.type, vals.importance,
        vals.status, vals.scope, vals.provenance, vals.is_factory, vals.exit_criteria,
-       vals.review_due, vals.created, vals.last_used, vals.use_count, vals.claim_provisional]);
+       vals.review_due, vals.happened, vals.created, vals.last_used, vals.use_count, vals.claim_provisional]);
     const nid = this.db.get('SELECT last_insert_rowid() AS id').id;
     this.addHistory({ node_id: nid, op: 'create', field: 'claim', before: '', after: vals.claim, actor: opts.actor || '' });
     return nid;

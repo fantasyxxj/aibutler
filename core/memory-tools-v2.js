@@ -21,26 +21,13 @@
 // 装机版改这些文案不用重新打包, 见 config-loader 的覆盖层。
 const { cfg } = require('./host'); const { sectionWithGuard } = require('./memory-session-guard');
 
-const DEFAULT_DESC = {
-  // 🔴 常驻说明只写【什么时候该想起这个工具】。怎么传参、有什么坑一律不写在这儿 ——
-  //    常驻是每一轮都在付钱, 而真正需要那些细节的时刻只占极少数轮。细则作为 reference_tool_*
-  //    条目发在出厂知识里, 用到的那一刻按工具名 memory_query 现查。
-  //    (作者 2026-09-07:「所有说明要都精炼, 不管代码给的还是哪里给的。唯一可以详细说的,
-  //     只有在记忆里面」)
-  memory_query: 'Reach for this first — prior knowledge, past mistakes, an established position. Each hit carries its claim, so you know what a node asserts without opening it. open = read a node in full · used = the ones you actually relied on · no query = what has been active lately.',
-  memory_upsert: 'Learned something you did not already know → store it now as one falsifiable claim. Shape, dedupe gate and id naming: memory_query "memory_upsert".',
-  memory_section: 'Read a node\'s full body, and the base_hash you need before editing it: memory_query "memory_section".',
-  memory_write: 'Edit the body of a memory node in place (not a file: MEMORY.md / persona.md are files, use Edit). It may only shrink, never grow: memory_query "memory_write".',
-  memory_touch: 'You actually relied on a memory to decide or answer. Skimming does not count.',
-  memory_hot: 'What has been active lately. Use it when memory_query cannot find the words — not as a wake-up ritual.',
-  // 冷门的十七件并成一把。每件的参数表由工具自己在报错里给, 细则 memory_query "memory_admin"。
-  // 🔴 十七个 op 必须逐个点名, 不许用「weeding/pinning/…」这类概括词打包 —— 这不是一个工具,
-  //    是十七个工具共用一个入口。合并前每个工具名天天摆在工具面上, 光是那个名字就够让人格
-  //    想起"还有这回事"(memory_doctor → 体检, checkup-gate.js 整套戳人机制的前提正是这句);
-  //    并进 op 之后名字消失, 概括词替代不了。op 名本身就是触发条件, 不是参数细则, 所以列在
-  //    这里合规且必要; 每个 op 的用法另有 reference_tool_memory_admin_<op> 出厂条目。
-  memory_admin: 'Nineteen ops on the memory store itself; pass op alone to get its params. doctor = health checkup on the store · ack_problem = stop doctor reporting one kind of problem for now · conflict_scan · conflict_settle · arbitrate = record which claim wins · superseded = look up old, replaced claims (history only) · split · link · neighbors · timeline · revisions · rules · set_rule · set_importance · redlines · set_redline · semantic · chores · chore_done.',
-};
+// memory_* 工具的常驻说明(desc)和每个参数的说明(params)住在 core/config/main/memory_tool_text.json,
+// 随规矩热更新下发, 改文字只改那里。🔴 常驻说明只写【什么时候该想起这个工具】, 怎么传参、有什么坑写进出厂知识
+// 的 reference_tool_* 条目(常驻每一轮都在付钱); 冷门的 op 要在 memory_admin 说明里逐个点名, op 名本身就是触发条件,
+// 每件的参数表由工具自己在报错里给, 细则 memory_query "memory_admin"。
+const toolText = () => cfg.json('main/memory_tool_text');
+const P_ = (k) => { const t = (toolText().params || {})[k]; if (typeof t !== 'string') throw new Error(`memory_tool_text.json 缺参数说明 ${k}`); return t; };
+const defaultDesc = () => ({ ...(toolText().desc || {}) });
 
 // 保留这个导出名给既有调用方/测试; 真值来自 memory-tuning.json, 这里只是启动时的快照。
 // 判决点用 T().pre_query_threshold 现取, 所以热改配置对挡门同样生效。
@@ -66,14 +53,14 @@ function sourceOf(g, id) {
 }
 
 function renderHit(r, src = '') {
-  const mark = r.status === 'superseded' ? ' ⛔superseded' : '';
+  const mark = r.status === 'superseded' ? ' ⛔superseded' : (r.status === 'done' ? ' ✔done' : '');
   const pin = r.pinned ? ' [rule]' : '';
   // 🔴 中档必须当面写出"不确定"三个字, 不能只给个 0.31 让我自己悟。
   // 分档如果只体现为一个小数, 我读的时候仍然会把所有返回项一视同仁地当依据 ——
   // 那三分档就退化成了一列没人看的元数据。
   const tier = r.tier === 'med' ? ' ⚠️uncertain' : (r.tier === 'high' ? '' : ' ·weak');
   const srcMark = src === 'owner' ? ' 👤owner-set' : (src === 'factory' ? ' 🏭factory-default' : '');
-  const head = `[${r.score} ${r.via}${tier}]${mark}${provMark(r)}${pin}${srcMark} #${r.id} ${r.slug || ''}`;
+  const head = `[${r.score} ${r.via}${tier}]${mark}${provMark(r)}${pin}${srcMark} #${r.id} ${r.slug || ''}${r._time || ''}`;
   const over = (r.overturned_by || []).length
     ? `\n    ⛔ superseded by → ${r.overturned_by.map((o) => `${o.slug}: ${o.claim}`).join(' / ')}`
     : '';
@@ -83,13 +70,24 @@ function renderHit(r, src = '') {
   // 🔴 标注在这里露出来才有用: 它要在【正要照着这条动手】那一刻提醒「这条只在那几个项目里验过」。
   // 刻意只陈述事实不下判断 —— 它是参考不是闸, 同一条结论在别的项目成立与否得当场自己判。
   const prj = r.projects ? `\n    ↳ 验于: ${r.projects}` : '';
-  return `${head}\n    ${r.claim || '(no claim)'}${anc}${prj}${over}`;
+  return `${head}\n    ${r.claim || '(no claim)'}${anc}${prj}${over}${r._prev || ''}`;
+}
+
+// 12-30 实验: 命题被改写过的, 命中行由程序带出改过几次 + 最早一版 + 上一版 —— 模型答「以前 / 一开始」时不会自己去调 revisions
+function prevLine(g, id) {
+  const rows = (g && g.store && g.store.historyOf ? g.store.historyOf(id, 100) : [])
+    .filter((h) => h.field === 'claim' && h.op !== 'create' && h.before && h.before !== h.after);
+  if (!rows.length) return '';
+  const cut = (t) => { t = String(t); return t.length > 160 ? t.slice(0, 160) + '…' : t; };
+  const last = rows[0], first = rows[rows.length - 1], day = (h) => String(h.at || '').slice(0, 10);
+  const firstPart = rows.length > 1 ? ` first: ${cut(first.before)} (until ${day(first)}) ·` : '';
+  return `\n    ↳ earlier wordings of this claim (${rows.length} rewrite${rows.length > 1 ? 's' : ''}); where they conflict with the claim above, the claim above wins; what it no longer mentions may still hold:${firstPart} last: ${cut(last.before)} (until ${day(last)})`;
 }
 
 // 兜底条目: 够不上闭嘴线, 但仍摆出来让 AI 自己判。渲染压到一行 —— 它的定位是线索不是依据,
 // 占的篇幅必须明显小于正经命中, 否则读起来会和够格的条目一样重。
 function renderWeak(r) {
-  const mark = r.status === 'superseded' ? ' ⛔superseded' : '';
+  const mark = r.status === 'superseded' ? ' ⛔superseded' : (r.status === 'done' ? ' ✔done' : '');
   const pin = r.pinned ? ' [rule]' : '';
   return `  ○ [${r.via} ${r.confidence}]${mark}${provMark(r)}${pin} #${r.id} ${r.slug || ''} — ${r.claim || '(no claim)'}`;
 }
@@ -160,8 +158,18 @@ const repeatNoteFor = (agent) => (g, ids, a) => { if (!agent || (a && a.correcte
 } catch (e) { console.error('[cheatsheet-repeat] 记账失败(不影响沉淀):', e && e.message); } };
 const aspectsCfg = () => { try { return { cap: 12, hop_k: 3, hop_floor: 0.1, ...cfg.json('main/memory_aspects') }; } catch (_) { return { enabled: false }; } };
 
+// 新命题是不是「旧命题几乎原样 + 又续上一截别的」: 旧命题的词 ≥60% 还在, 且新增的词 ≥8 个(汉字假名按半个算)
+function claimWords(t) { return String(t).toLowerCase().match(/[a-z0-9]+|[\u3040-\u30ff\u4e00-\u9fff]/g) || []; }
+function appendedOnto(oldC, newC) {
+  const o = claimWords(oldC); if (o.length < 4) return false;
+  const oset = new Set(o); const nw = claimWords(newC); const nset = new Set(nw);
+  if (o.filter((w) => nset.has(w)).length / o.length < 0.6) return false;
+  const added = nw.filter((w) => !oset.has(w)).reduce((n, w) => n + (/[\u3040-\u9fff]/.test(w) ? 0.5 : 1), 0);
+  return added >= 8;
+}
+
 function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () => {}, agent = null }) {
-  const D = { ...DEFAULT_DESC, ...descriptions };
+  const D = { ...defaultDesc(), ...descriptions };
   const repeatNote = repeatNoteFor(agent);
   // 「同一件事只有一条」: 新命题抄了连着的主人教的要求才退回问一次(core/memory-v2/same-thing.js)
   // 候选再加上本回合 memory_query 够格查到的: 库里原有的 project 不一定连着那几条要求(11-30 ab15 deepseek 更新时照抄, 候选为空)
@@ -206,17 +214,14 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
   };
 
   const memQuery = tool('memory_query', D.memory_query,
-    { query: z.string().optional().describe('keywords, space-separated; leave it out to see what has been active lately'),
-      open: z.string().optional().describe("node slug(s) to read in full, with the base_hash you need to edit it; space-separated"),
-      used: z.string().optional().describe('node slug(s) you actually relied on to decide or answer (skimming does not count); space-separated. Add it to your next query instead of calling just for this'),
-      force: z.boolean().optional().describe('with open: resend a body already opened this session'),
-      k: z.number().optional().describe('number of results (default 8)'),
-      hops: z.number().optional().describe('graph diffusion hops (default 2; 0 = flat only)'),
+    { query: z.string().optional().describe(P_('memory_query.query')),
+      open: z.string().optional().describe(P_('memory_query.open')),
+      used: z.string().optional().describe(P_('memory_query.used')),
+      force: z.boolean().optional().describe(P_('memory_query.force')),
+      k: z.number().optional().describe(P_('memory_query.k')),
+      hops: z.number().optional().describe(P_('memory_query.hops')),
       // 用户反应(core/memory-v2/reaction-gate.js): 真人回合首查必填, 每回合最多打回一次
-      reaction: z.string().optional().describe('required on your first memory_query after the person writes: how they took your previous reply. '
-        + 'ok = they accept it · neutral = a new question, instruction or information, no verdict on your reply · '
-        + 'corrected = they say you got something wrong or missed it · unhappy = they are displeased with how you did '
-        + '(unclear, going in circles, brushing them off, swearing at you) · none = you have not replied to them yet') },
+      reaction: z.string().optional().describe(P_('memory_query.reaction')) },
     async ({ query, k, hops, reaction, open, used, force }) => {
       { const held = require('./memory-v2/reaction-gate').check(agent, reaction, cfg); if (held) return txt(held); }
       // 读正文 / 标用过 / 看最近活跃 并进这里(作者 12-23 定 5 并 3): 各段按 用过 → 正文 → 检索 的顺序拼在一起
@@ -286,33 +291,27 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
           + QO.weak_tail
         : '';
       const srcs = cfg.json('main/memory_owner_first').enabled ? new Set() : null;
-      const hit = (r) => { if (!srcs) return renderHit(r); const s = sourceOf(g, r.id); if (s) srcs.add(s); return renderHit(r, s); };
+      const hit = (r) => { r = { ...r, _prev: prevLine(g, r.id), _time: require('./memory-v2/recall-time').recallTime(g, r.id, r.happened, QO) }; if (!srcs) return renderHit(r); const s = sourceOf(g, r.id); if (s) srcs.add(s); return renderHit(r, s); };
       const card = cheatsheetBlock(g, query, rows, QO, onHit, srcs);
+      const RS = require('./memory-v2/rule-slots');   // 做法位: 调参表 rule_slots 条; 已排进前 3 的不重复列
+      const ruleBlock = RS.ruleSlotBlock(RS.ruleSlots(g, query, new Set(rows.slice(0, 3).map((r) => r.id))), cfg.render('main/memory_rule_slots', {}));
       const head = rows.length
         ? `top-${rows.length} for "${query}":\n${rows.map(hit).join('\n')}`
         : cfg.fill(QO.no_solid, { query });
       const ownerLine = srcs && srcs.has('owner') && srcs.has('factory') && QO.owner_first ? QO.owner_first : '';
-      return txt(`${require('./memory-v2/cheatsheet-offer').offer({ g, rows, cfg, sourceKind: agent && agent._turnSourceKind })}${card}${head}${ownerLine}${suspectLine}${weakLine}`);
+      return txt(`${require('./memory-v2/cheatsheet-offer').offer({ g, rows, cfg, sourceKind: agent && agent._turnSourceKind })}${card}${ruleBlock}${head}${ownerLine}${suspectLine}${weakLine}`);
   }
 
   const memUpsert = tool('memory_upsert', D.memory_upsert,
-    { id: z.string().describe('node slug (lowercase_underscore), starting with the type as prefix: user_ / feedback_ / reference_ / project_. Updates if it exists, creates if not. A corrected value (a date, time or amount) is an update: keep the existing id even when the id contains the old value.'),
+    { id: z.string().describe(P_('memory_upsert.id')),
       title: z.string().optional(),
       // string 不用 enum: enum 填错只回一句"不在列表里", 24 次 type='task' 都没看到「待办去 task」那句(10-14 dev)
       // 12-05 老师 188 条 user 里 151 条是成绩·弱点·某天的事: 旧写法「user = who this person is (… habits)」把弱点读成了 user,
       // 且 type 选填时按名字前缀推。离线对照(scripts/wip/probe-memory-type.js, 20 条 × 2 轮): haiku 12-13 → 18-19, deepseek flash 9-13 → 20
       // 同日改边界: 「下周还成立吗」只分得出 project, 分不出 feedback; 目标带日期归 project; 「怎么给他看」归 feedback; 家人算 user。
       // 复跑: haiku 19 ×4, deepseek flash 20 ×2(现稿 19/20 · 20/20)
-      type: z.string().optional().describe('required when creating. Pick by what it is about: '
-          + 'user = lasting facts about this person and their life — identity, background, family, likes and dislikes, health, their own routines '
-          + '(allergic to peanuts · studies 9–11 every morning) · '
-          + 'feedback = how you should do your work, as someone taught or corrected it, including how they want things shown to them (furigana on every kanji) · '
-          + 'reference = a checked fact about the world or a system · '
-          + 'project = anything about the person or the work that holds only for now or for one day: a score or result, what was practised or asked that day, '
-          + 'their current weak point or level, progress, a goal or plan with a date (needs exit_criteria; close it when done). '
-          + 'Before choosing user or reference, ask: will this certainly still be true next week? If not, it is project — a score or weak point is about the person but it changes. '
-          + 'A to-do is not a type here — put it on the `task` tool.'),
-      importance: z.enum(['high', 'med', 'low']).optional().describe('rules are not here — a rule (resident in every session) is memory_admin(op=set_rule)'),
+      type: z.string().optional().describe(P_('memory_upsert.type')),
+      importance: z.enum(['high', 'med', 'low']).optional().describe(P_('memory_upsert.importance')),
       // 🔴 claim 保持**必填**, 而且是刻意的: 改正文时被迫把命题复述一遍, 正好逼出"这次改动之后
       // 这句还准吗"那一问 —— #1433 那次(正文已被推翻而命题行仍以旧口径出现在每次检索里)就是
       // 没人问这一句造成的。自定义 error 是为了让漏传时看见的是这一问, 而不是一句类型错误。
@@ -320,46 +319,33 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
       claim: z.string({ error: 'What claim are you saving? State it now — after editing the body the old claim is often no longer accurate, '
         + 'and search results only surface the claim line. It must be one falsifiable assertion that still holds when the body is deleted. '
         + 'If you only want to edit the body and leave the claim unchanged, pass the current claim back as-is.' })
-        .describe('🔴 claim: one falsifiable assertion that still holds when the body is deleted — resolve every reference, '
-          + 'spell out every enumeration, then cut only what that test does not need. Write only what they said or what you checked: '
-          + 'a "fine / ok" approves your last reply, it is not a new rule. Refer to the person by name or "the user", never a guessed he/she (他/她). '
-          + 'Full criteria: memory_query "命题 判据"'),
+        .describe(P_('memory_upsert.claim')),
       // 🔴 2026-10-11 行业版调教实测: 只写「会被什么词查到」时, 人格把教它那一次的例子词原样铺进去
       // (値段 田中さん 再来週の金曜), 换个说法重启后四条规则一条都查不回来。所以要点明「例子只是其中一种」。
-      keywords: z.string().optional().describe('space-separated, required when creating. The words someone will say the NEXT time this applies, '
-        + 'in their language AND in English (you search in either) — today\'s example is only one of them: cover at least two different situations and the verb forms '
-        + '(変えたい 直したい 見直したい), plus the kind-of-task words you would search with; drop names and numbers that belong only to this one case. '
-        // 1.2.0 方面词: memory_query 会顺着命中记忆的 keywords 再查一轮(aspect-recall.js), 用途词写在这里才连得过去
-        + 'Also add the tasks where this must come to mind though nobody names it (a peanut allergy → restaurant takeaway snacks party).'),
-      anchors: z.string().optional().describe('if the claim is about code/config, provide path:line here (space-separated for multiple), '
-        + 'e.g. "core/index-guard.js:42". Shown alongside search results so verification is one read, '
-        + 'not a fresh grep. Code moves, so this is a hint not a guarantee; search nearby if it no longer matches.'),
+      keywords: z.string().optional().describe(P_('memory_upsert.keywords')),
+      anchors: z.string().optional().describe(P_('memory_upsert.anchors')),
       // 🔴 describe 每轮全价注入(#2450), 所以只留一句定义。为什么是多值、空值什么意思,
       // 这些写在 schema 注释和记忆里, 不占每轮的钱。
-      projects: z.string().optional().describe('which projects this was verified in, space-separated. Multi-value; omit if unsure.'),
-      body: z.string().optional().describe('body markdown, at most about 950 tokens. ⚠️ passing it replaces the whole body; omit it to leave the body untouched.'),
-      base_hash: z.string().optional().describe('required only to overwrite an existing body: the hash from memory_query(open=…).'),
+      projects: z.string().optional().describe(P_('memory_upsert.projects')),
+      body: z.string().optional().describe(P_('memory_upsert.body')),
+      base_hash: z.string().optional().describe(P_('memory_upsert.base_hash')),
       // 字符串而非数组: 带 z.array 的参数会让模型的 tool 入参整个丢成 {}(记忆 #1305, 88k 次普查)
       // 1.2.0 新建还是改老条的判据放在这: 填 links 那一刻老条就在眼前(11-30 老师副本: 查到老要求只当「相关」连上, 照样另建)
-      links: z.string().optional().describe('slugs of related nodes to connect, space-separated; required when creating, '
-        + 'and taken from the results of a memory_query you ran earlier in this same turn. "none" is accepted only when every result '
-        + 'of that query is marked ⚠️uncertain or ·weak; if any unmarked result came back, link the closest of those. '
-        + 'First check whether one of them already is this thing — the same requirement said again, added to, changed or corrected: '
-        + 'then do not create, update that one (id=its slug; corrected=… if they corrected you). Create only for a different requirement.'),
-      exit_criteria: z.string().optional().describe('project_* only, and required there: what counts as done.'),
-      scope: z.string().optional().describe('where this rule applies. Narrower scope wins on conflict.'),
-      review_due: z.string().optional().describe('project_* only: review-by date YYYY-MM-DD'),
-      provisional: z.number().optional().describe('0=verified (default) · 2=provisional. Unsure → 2, better than not storing it.'),
-      status: z.enum(['active', 'superseded']).optional().describe('validity. Replacing it with a new conclusion → memory_admin(op=arbitrate), not this field; this one is for retirement with no replacement.'),
-      confirm_new: z.boolean().optional().describe('confirm this is a new angle that must be created (bypasses the dedupe gate)'),
+      links: z.string().optional().describe(P_('memory_upsert.links')),
+      exit_criteria: z.string().optional().describe(P_('memory_upsert.exit_criteria')),
+      scope: z.string().optional().describe(P_('memory_upsert.scope')),
+      review_due: z.string().optional().describe(P_('memory_upsert.review_due')), timeline: z.string().optional().describe(P_('memory_upsert.timeline')),
+      provisional: z.number().optional().describe(P_('memory_upsert.provisional')),
+      status: z.enum(['active', 'done', 'superseded']).optional().describe(P_('memory_upsert.status')),
+      confirm_new: z.boolean().optional().describe(P_('memory_upsert.confirm_new')),
       // 1.2.0 错题账(core/rule-ledger.js): 判「在纠正我」归助手, 记账 / 数次数 / 挂钩子归程序
-      corrected: z.string().optional().describe('they just corrected you on this → one line: what you did wrong'),
-      hook: z.string().optional().describe("only when a save receipt asks for it: '<tool>:<regex>', or 'none'") },
+      corrected: z.string().optional().describe(P_('memory_upsert.corrected')),
+      hook: z.string().optional().describe(P_('memory_upsert.hook')) },
     trackUnsaved(async (a) => {
       { const sg = require('./sop/library').upsertGate(G(), a, (agent && agent.memoryDir) || G().dir); if (sg) return txt(sg); if (a.type === 'sop') delete a.type; }   // 1.3 SOP: a new one goes to the owner for review first (draft + confirmation card); once the owner has approved it, edits go through as usual (core/sop/library.js)
       if (a.type && !['feedback', 'reference', 'project', 'user', 'cheatsheet'].includes(a.type)) {
-        return txt(`⚠️ Not saved: type '${a.type}' does not exist — it is feedback / reference / project / user / cheatsheet.`
-          + (/task|todo|remind/i.test(a.type) ? ' A to-do goes on the `task` tool; something due at a time goes on `reminder`.' : ''));
+        return txt(`⚠️ Not saved: type '${a.type}' does not exist — it is user / reference / feedback / project, as the \`type\` parameter describes.`
+          + (/task|todo|remind/i.test(a.type) ? ' Something to do is not a memory: at a time → `reminder`; later → the todo board; the job in hand → `task`.' : ''));
       }
       const g = G();
       carryCorrected(g, a);
@@ -457,11 +443,26 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
       }
       // 🔴 force_overwrite 刻意不暴露成工具参数: 给了口子, 被闸拦下时就会直接绕过去, 闸即废。
       // AI 永远有正路(memory_section 读一遍); 那开关只留给程序调用方(factory-sync/知识包下发)。
+      // 新记法(12-28): 只有 project 留历史; 别的类型只记现在成立的, 时间线一律不收
+      const prevId = g.resolve(a.id); const prev = prevId ? g.store.node(prevId) : null;
+      const effType = a.type || (prev && prev.type) || ((String(a.id).match(/^(user|feedback|reference|project)_/) || [])[1]) || '';
+      let tlNote = '';
+      if (a.timeline && effType !== 'project') {
+        tlNote = `\n\n⚠️ timeline not saved: only a project has steps. What happened to someone is a fact about them — store it as its own node: what is true now, with the date it happened if it happened once. If this is the user's own effort moving forward step by step, memory_admin(op='promote', id='${a.id}', claim='<where it stands now>', exit_criteria='<what counts as done>') first.`;
+        a.timeline = undefined;
+      }
+      // 往老事实后面续写另一件事 = 打包(12-28 exp3: 「打广告」那条被续上「批发商答应」)。程序判得出「旧的几乎原样留着 + 明显变长」, 就当场退回
+      if (prev && prev.claim && a.claim && (effType === 'user' || effType === 'reference') && appendedOnto(String(prev.claim), String(a.claim))) {
+        return txt(`⚠️ not saved: the new claim keeps the old one and adds more after it — that packs a second thing into this memory.\n`
+          + `   old: ${head(String(prev.claim), 200)}\n   new: ${head(String(a.claim), 240)}\n`
+          + `Leave ${a.id} as it is (or change only its own value), and store the added part as a node of its own with memory_upsert. `
+          + `If the whole of it really is one statement, say it as one sentence in new words.`);
+      }
       const r = g.upsert({ slug: a.id, title: a.title, type: a.type, importance: a.importance,
         claim: a.claim, keywords: a.keywords, anchors: a.anchors, projects: a.projects, body: a.body,
         base_hash: a.base_hash, links: noLinks ? undefined : splitIds(a.links),
         exit_criteria: a.exit_criteria, scope: a.scope, review_due: a.review_due,
-        provisional: a.provisional, status: a.status });
+        provisional: a.provisional, status: a.status, timeline: a.timeline });
       // 改一个老节点就是用上了它 —— 复核作业里我反复"查出来 → 改它的 claim", 全程不 touch,
       // 于是成绩单把一整轮有效检索记成了失败。只对更新记功, 新建没有前置召回可归。
       if (!r.is_new) { try { g.store.markRecallUsed(r.id); } catch (e) { /* 记账坏了不该挡沉淀 */ } }
@@ -469,6 +470,15 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
       if (!r.is_new) repeatNote(g, [r.id], a);
       { const b = turnBag(); if (b) { if (r.is_new) b.created.add(r.id); if (a.corrected) b.fixed.add(r.id);
         if (a.corrected) for (const [k, v] of [...b.corrected]) if (v === a.corrected) b.corrected.delete(k); } }   // 记上账了, 同回合再存这条不再补
+      let shapeNote = '';
+      if (!r.is_new && prev && prev.claim && String(prev.claim).trim() !== String(a.claim || '').trim() && (effType === 'user' || effType === 'reference')) {
+        shapeNote = `\n\n↔ claim rewritten\n   before: ${head(String(prev.claim), 220)}\n   now:    ${head(String(a.claim || ''), 220)}\n`
+          + `Check two things: ① did you add something that can change on its own (another fact — not a new value of the same one, nor the answer to a question it held)? Take that part back out and store it as its own node. `
+          + `② was the old claim wrong or no longer true (then you are done), or an earlier step of something the user is pushing forward themselves (looking for a place → found one → signed)? `
+          + `Then memory_admin(op='promote', id='${r.slug}', claim='<where it stands now>', exit_criteria='<what counts as done>') — the old versions become its history.`;
+      } else if (r.is_new && effType === 'project') {
+        shapeNote = `\n\nCheck: do the user or you take part in this as it unfolds? If not, it is not a project — retire this with status='superseded' and store it again under the type whose description fits it.`;
+      }
       const st = g.stats();
       // 新しい作法(feedback)を書いた直後に「来月これを見て使えるか・推測で埋めた所は無いか」を自問させる。
       // 常駐に書くだけでは haiku は一度も問わず、自分で補った規則を保存した(10-14 dev: 雨の日 →「割引か一品」)。
@@ -492,9 +502,9 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
         } catch (_) { /* 提示坏了不该挡沉淀 */ }
       }
       return txt(`✅ saved to memory: #${r.id} ${r.slug}${r.is_new ? ' (new)' : ' (updated)'}\n` +
-        `   ${a.claim}\ngraph: ${st.nodes} nodes/${st.edges} edges/${st.pinned} rules/${st.redlines} redlines` +
+        `   ${a.claim}${r.timeline ? `\n   🕒 timeline +${r.timeline.added.length}${r.timeline.bad.length ? ` · ⚠️ not saved, need "YYYY-MM-DD | what happened" with an absolute date: ${r.timeline.bad.join(' / ')}` : ''}` : ''}\ngraph: ${st.nodes} nodes/${st.edges} edges/${st.pinned} rules/${st.redlines} redlines` +
         (coachingOn() && (r.notes || []).length
-          ? `\n\n${msg('notes_head')}` + r.notes.map((n) => `\n\n${n}`).join('') : '') + check + dup + deletedNote(g, a, r) + supersedeNote(g, a, r, dupIds) + ledgerNote(g, a, r, (agent && agent.model) || '') + afterReply());
+          ? `\n\n${msg('notes_head')}` + r.notes.map((n) => `\n\n${n}`).join('') : '') + tlNote + shapeNote + check + dup + deletedNote(g, a, r) + supersedeNote(g, a, r, dupIds) + ledgerNote(g, a, r, (agent && agent.model) || '') + afterReply());
     }),
     { alwaysLoad: true, searchHint: 'save to memory graph' });
 
@@ -505,22 +515,22 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
   const sectionRun = async ({ node, id, ids, force }) => sectionWithGuard(agent, (n) => G().wholeBody(n), [node, id, ids].filter(Boolean).join(' '), force);
   const memSection = tool('memory_section', D.memory_section,
     // node 可选 + ids/id 别名: upsert 收 id、touch 收 ids, 模型照哪个形状调都得读得到(10-14 dev: 27 次 id/ids 整轮校验失败)
-    { node: z.string().optional().describe('node slug or numeric id; space-separated for several'),
-      id: z.string().optional().describe('same as node'), ids: z.string().optional().describe('same as node'),
-      force: z.boolean().optional().describe('force full body even if already opened this session') },
+    { node: z.string().optional().describe(P_('memory_section.node')),
+      id: z.string().optional().describe(P_('memory_section.id')), ids: z.string().optional().describe(P_('memory_section.ids')),
+      force: z.boolean().optional().describe(P_('memory_section.force')) },
     async (a) => sectionRun(a),
     // 常驻: 正式版 12-03 统计它是三个大人格被 ToolSearch 现搜最多的工具, 读正文本就是记忆主线的一环
     { alwaysLoad: true, searchHint: 'read memory node body' });
 
   const memWrite = tool('memory_write', D.memory_write,
     // node/content 收 id/body 别名并在处理里判缺: 必填交给 zod 时只回一句类型错, 当文件写的(path/file_path)也看不出走错了门(10-14 dev 14 次)
-    { node: z.string().optional().describe('node slug or numeric id'), id: z.string().optional().describe('same as node'),
-      content: z.string().optional().describe('**complete new body content** (replace semantics, not append). Pass empty string to clear.'),
-      body: z.string().optional().describe('same as content'),
-      base_hash: z.string().optional().describe('required (unless force): the hash from memory_query(open=…)'),
-      claim: z.string().optional().describe('update the claim in the same call — editing a body does not update it, and search only shows the claim.'),
-      reason: z.string().optional().describe('one-sentence reason for this edit'),
-      force: z.boolean().optional().describe('skip the pre-read check only; the size and no-grow gates still apply.'),
+    { node: z.string().optional().describe(P_('memory_write.node')), id: z.string().optional().describe(P_('memory_write.id')),
+      content: z.string().optional().describe(P_('memory_write.content')),
+      body: z.string().optional().describe(P_('memory_write.body')),
+      base_hash: z.string().optional().describe(P_('memory_write.base_hash')),
+      claim: z.string().optional().describe(P_('memory_write.claim')),
+      reason: z.string().optional().describe(P_('memory_write.reason')),
+      force: z.boolean().optional().describe(P_('memory_write.force')),
       path: z.string().optional(), file_path: z.string().optional() },
     async ({ node: n0, id, content: c0, body, base_hash, claim, reason, force, path: p, file_path: fp }) => {
       const node = n0 || id, content = c0 !== undefined ? c0 : body;
@@ -540,7 +550,7 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
 
   const memTouch = tool('memory_touch', D.memory_touch,
     // 字符串而非数组: 带 z.array 的参数会让模型的 tool 入参整个丢成 {}(记忆 #1305, 88k 次普查)
-    { ids: z.string().optional().describe('node slug or numeric id; space-separated for multiple'), id: z.string().optional().describe('same as ids') },
+    { ids: z.string().optional().describe(P_('memory_touch.ids')), id: z.string().optional().describe(P_('memory_touch.id')) },
     async (a) => touchRun(a),
     { alwaysLoad: true, searchHint: 'reinforce used memory' });
   async function touchRun({ ids, id }) {
@@ -591,9 +601,9 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
         return txt(`✅ 已确认「${r.kind}」当前 ${r.acked_at_count} 条不修, 体检不再报它; 超过这个数会重新出现。`);
       } },
 
-    timeline: { opt: ['k', 'by'], run: (a) => {
-      const by = a.by === 'created' ? 'created' : 'last_used';
-      return txt(G().timeline(a.k || 30, by).map((m) => `${m[by]} · ${m.slug}\n    ${m.claim}`).join('\n'));
+    timeline: { opt: ['k', 'by', 'from', 'to'], run: (a) => {   // by=happened: 按事情发生的先后, from/to 限日期段
+      const by = ['created', 'happened'].includes(a.by) ? a.by : 'last_used';
+      return txt(G().timeline(a.k || 30, by, { from: a.from || '', to: a.to || '' }).map((m) => `${m[by]} · ${m.slug}\n    ${m.claim}`).join('\n'));
     } },
 
     neighbors: { req: ['id'], opt: ['hops'], run: (a) => {
@@ -730,6 +740,28 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
 
     // 拆节点。老库那批肥大记忆靠 upsert 拆不动: 要手拼四步(建节点·搬正文·逐条连边·标失效),
     // 中途任何一步失败都留下半拆的图, 所以给一个原子动作。
+    promote: { req: ['id', 'claim', 'exit_criteria'], opt: ['new_id'],
+      hint: "turn a user_/reference_ fact into a project: claim = where it stands now, exit_criteria = what counts as done; its earlier claims become the project's timeline",
+      run: (a) => {
+        const g = G();
+        const nid = g.resolve(a.id);
+        if (!nid) return txt(`❌ node not found: ${a.id}`);
+        const old = g.store.node(nid);
+        if (old.type === 'project') return txt(`${old.slug} is already a project — rewrite its claim and add the step with timeline="YYYY-MM-DD | …"`);
+        const hist = g.store.historyOf(nid, 200).filter((h) => h.field === 'claim').reverse();   // 旧 → 新
+        const day = (at) => String(at || '').slice(0, 10);
+        const one = (t) => String(t || '').replace(/\s*\n\s*/g, ' ').trim();
+        const lines = hist.filter((h) => h.before).map((h, i, arr) => `${day((arr[i - 1] || hist[0]).at)} | ${one(h.before)}`);
+        lines.push(`${day((hist[hist.length - 1] || {}).at || new Date().toISOString())} | ${one(old.claim)}`);
+        const to = a.new_id || ('project_' + old.slug.replace(/^(user|reference|feedback)_/, ''));
+        if (to !== old.slug) {
+          const rn = g.renameSlug(old.slug, to);
+          if (!rn.renamed && rn.reason === 'target_exists') return txt(`❌ ${to} already exists — pass new_id=…`);
+        }
+        const r = g.upsert({ slug: to, type: 'project', claim: a.claim, exit_criteria: a.exit_criteria, timeline: lines.join('\n'), actor: g.actor || '' });
+        return txt(`✅ promoted ${old.slug} → project ${to}\n   ${a.claim}\n   🕒 history +${r.timeline ? r.timeline.added.length : 0} (its earlier claims, oldest first). From now on rewrite the claim to where it stands and add each step with timeline="YYYY-MM-DD | …".`);
+      } },
+
     split: { req: ['id', 'parts'], opt: ['note'],
       hint: 'parts: at least 2 objects, each {slug, claim, body?, title?, type?, importance?, keywords?, exit_criteria?}',
       run: (a) => {
@@ -816,4 +848,5 @@ function registerMemoryToolsV2({ tool, z, graph, descriptions = {}, onHit = () =
   return [memQuery, memUpsert, memWrite, memAdmin];
 }
 
-module.exports = { registerMemoryToolsV2, DEFAULT_DESC, renderHit, sourceOf, PRE_QUERY_THRESHOLD };
+module.exports = { registerMemoryToolsV2, renderHit, sourceOf, PRE_QUERY_THRESHOLD };
+Object.defineProperty(module.exports, 'DEFAULT_DESC', { get: defaultDesc, enumerable: true });

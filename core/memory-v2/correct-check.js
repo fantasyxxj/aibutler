@@ -9,7 +9,8 @@
 const ledger = require('../rule-ledger');
 
 const norm = (s) => String(s || '').replace(/[\s\p{P}\p{S}]+/gu, '');
-const taught = (m) => m && !m.is_factory && ['feedback', 'user'].includes(m.type);
+// 主人教的要求只有 feedback: user 是关于人的事实, 它变了是事实更新(或问题有了答案), 不是纠正我 —— 12-28 g3G 两次 haiku 被「纠正 / 另一条」二选一推去新建
+const taught = (m) => m && !m.is_factory && m.type === 'feedback';
 const on = (cfg) => { try { return cfg.json('main/memory_correct_check').enabled === true; } catch (_) { return false; } };
 
 // memory_upsert 更新已有节点、写库之前调。返回退回文案, 不该问返回 ''
@@ -29,7 +30,7 @@ function beforeUpdate({ g, a, agent, cfg }) {
 // 相关不同的 0.947), 只认「连到了老要求」这件事实, 判断归模型。速查卡 / project 连要求是本分, 不问。
 function beforeCreate({ g, a, agent, cfg, linked, created, fixed }) {
   if (!on(cfg) || !agent || agent._turnSourceKind === 'auto' || a.corrected || !a.claim) return '';
-  if (!['feedback', 'user'].includes(a.type)) return '';
+  if (a.type !== 'feedback') return '';
   const idx = g._activeIdx();
   const old = [...new Set(linked || [])].map((id) => idx.nodes[id])
     .filter((m) => taught(m) && m.status !== 'superseded' && m.slug && !(created && created.has(m.id)) && !(fixed && fixed.has(m.id))

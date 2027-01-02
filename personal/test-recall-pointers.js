@@ -51,11 +51,10 @@ const POINTERS = [
   { q: 'memory discipline', fam: /claim|dedupe|body|sink_criterion|one_node|link_related|double_brackets/i, min: 3 },
   { q: 'write my own plugin', fam: /write_your_own_plugin/i, min: 1 },
   // memory-tools-v2.js 工具说明里的指路
-  { q: 'memory_upsert', fam: /upsert/i, min: 2 },
+  // memory_upsert 不再指路: 怎么记全写在它自己的参数说明里(12-28 作者定只留一份标准)
   { q: 'memory_section', fam: /memory_section|claim_is_the_index/i, min: 1 },
   { q: 'memory_write', fam: /memory_write/i, min: 1 },
   { q: 'memory_admin', fam: /memory_admin|arbitrate|link_related|navigation/i, min: 2 },
-  { q: '命题 判据', fam: /claim|split_granularity|body_holds/i, min: 2 },
 ];
 
 // 常驻文本里写的每句指路词都必须在这张表里 —— 新加一句忘了登记, 或改了措辞忘了改门禁, 都当场红。
@@ -63,9 +62,12 @@ const POINTERS = [
 console.log('[1] 常驻文本里的指路词与本门禁同步');
 const SRC = [
   ...fs.readdirSync(path.join(__dirname, '../core/config/prompts')).filter((f) => f.endsWith('.md')).map((f) => `core/config/prompts/${f}`),
-  'core/config/main/persona_skeleton.md', 'core/memory-tools-v2.js',
+  'core/config/main/persona_skeleton.md', 'core/memory-tools-v2.js', 'core/config/main/memory_tool_text.json',
 ];
-const inDoc = [...new Set(SRC.flatMap((f) => [...fs.readFileSync(path.join(__dirname, '..', f), 'utf8')
+// .json(记忆工具说明已从代码搬进 main/memory_tool_text.json)按解析后的字符串值扫, 不扫转义过的原文
+const textOf = (f) => { const raw = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  if (!f.endsWith('.json')) return raw; const out = []; (function walk(v) { if (typeof v === 'string') out.push(v); else if (v && typeof v === 'object') Object.values(v).forEach(walk); })(JSON.parse(raw)); return out.join('\n'); };
+const inDoc = [...new Set(SRC.flatMap((f) => [...textOf(f)
   .matchAll(/(?:memory_query|search)\s*\(?\s*"([^"]+)"/g)].map((m) => m[1])))];
 for (const q of inDoc) ok(POINTERS.some((p) => p.q === q), `"${q}" 已登记进门禁`, '常驻文本里有这句, 门禁表里没有 —— 登记它并写明该捞到哪一族');
 for (const p of POINTERS) ok(inDoc.includes(p.q), `"${p.q}" 确实写在常驻文本里`, `常驻现有: ${inDoc.join(' / ')}`);

@@ -220,6 +220,8 @@ class BusEndpoint {
         return { ok: false, error: `⚠️ 发送失败: HTTP ${resp.status}${detail ? ' ' + detail : ''}` };
       }
       if (j.dropped === 'silent') return { ok: true, text: '✅ 已发(心跳/ACK 前缀, 服务端静默 drop 不入队)' };
+      // 记下发给了谁: 对方 30 分钟内的回信收件时直通唤醒(core/bus-recent.js)
+      require('./bus-recent').noteSent(this.agent, String(to).trim());
       if (j.dedup) return { ok: true, text: `✅ 已发(30 分钟内同 (from,to,text) 重发, 服务端去重 → id=${j.id})` };
       if (j.held) return { ok: true, text: '✅ 已发, 但对方还没同意跟你对话: 对方主人同意后才会送到(7 天内没同意就作废)' };
       return { ok: true, text: `✅ 已发 id=${j.id != null ? j.id : '?'}` };

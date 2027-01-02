@@ -43,12 +43,12 @@ function blobToFloats(buf) {
 // projects 同样进常驻: 它存在的意义就是在检索结果里当场提醒「这条是别的项目验的」,
 // 事后再查一趟就等于没有。长度是几个项目名, 比 anchors 还短。
 const NODE_COLS = `id,slug,title,claim,claim_provisional,keywords,anchors,projects,translations,type,importance,status,scope,
-                   provenance,is_factory,exit_criteria,review_due,created,last_used,use_count`;
+                   provenance,is_factory,exit_criteria,review_due,happened,created,last_used,use_count`;
 
 // 搬家用的完整内容列: 比 NODE_COLS 多 body(要带走), 少 id(数字主键不跨机器, 导入端重新发)。
 // 🔴 schema 加列时这里要跟着加, 否则新字段会在搬家时静默丢失 —— 这也是它挨着 NODE_COLS 放的原因。
 const GRAPH_COLS = `slug,title,claim,claim_provisional,keywords,anchors,projects,translations,body,body_i18n,type,importance,status,scope,
-                    provenance,is_factory,exit_criteria,review_due,created,last_used,use_count`;
+                    provenance,is_factory,exit_criteria,review_due,happened,created,last_used,use_count`;
 
 module.exports = {
   DB_FILE, SCHEMA_VERSION, SCHEMA_FILE, contentHash, floatsToBlob, blobToFloats,

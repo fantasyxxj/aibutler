@@ -82,16 +82,65 @@
   // 工作台和对话交界处的把手: 展开时在对话列左边, 点了卷起插件(对话往左铺开); 卷起时在对话区左边, 点了放下插件
   const edgeEl = document.createElement('button');
   edgeEl.type = 'button'; edgeEl.id = 'wbEdge';
-  edgeEl.addEventListener('click', () => { const st = state.get(activeSid); if (st) roll(activeSid, !st.rolled); });
+  // 对话栏收起贴边时这颗是「恢复对话」: 放回右边的小对话栏; 对话栏在时才是「展开对话」(卷起插件)
+  edgeEl.addEventListener('click', () => {
+    const st = state.get(activeSid);
+    if (!st) return;
+    if (!st.rolled && folded()) { localStorage.setItem(COL_FOLD_KEY, '0'); paintFold(false); place(); paintEdge(); return; }
+    roll(activeSid, !st.rolled);
+  });
   document.body.appendChild(edgeEl);
+
+  // 对话栏左边线上的拖手(12-31 作者): 往左拖变宽, 往右拖变窄, 最窄 COL_LO(默认宽的三分之二), 再往右拖一截就收起成一条窄边;
+  // 收起后点一下或往左拖展开。宽度和收起都记在本机, 下次打开照用; 没拖过就跟右栏宽度(夹在 COL_MIN..45%)。
+  const COL_KEY = 'wb.col', COL_FOLD_KEY = 'wb.colFold';
+  const COL_LO = Math.round(COL_MIN * 2 / 3), COL_STRIP = 12, COL_SNAP = 60;   // 比 COL_LO 再窄 60px 就收起
+  const colMax = () => Math.round(window.innerWidth * 0.45);
+  const saved = () => Number(localStorage.getItem(COL_KEY)) || 0;
+  const folded = () => localStorage.getItem(COL_FOLD_KEY) === '1';
+  // 拖着的时候用正在拖的宽度: 宽度一变 #center 的 ResizeObserver 就调 place(), 拿存下的旧值会把它弹回去(12-31 手拖拖不动)
+  let dragW = 0;
+  const colNow = () => dragW || (folded() ? COL_STRIP
+    : saved() ? Math.max(COL_LO, Math.min(saved(), colMax()))
+    : Math.max(COL_MIN, Math.min(Number(railR.style.width.replace('px', '')) || 360, colMax())));
+  const paintFold = (on) => body.classList.toggle('wb-colfold', !!on);
+  const gripEl = document.createElement('div');
+  gripEl.id = 'wbColGrip'; gripEl.dataset.tk = 'wb_col_grip'; gripEl.title = t('wb_col_grip');
+  document.body.appendChild(gripEl);
+  paintFold(folded());
+  gripEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault(); gripEl.setPointerCapture(e.pointerId);
+    const x0 = e.clientX, wasFold = folded(), w0 = colNow();
+    let w = w0, fold = wasFold, moved = false;
+    body.classList.add('rail-drag'); gripEl.classList.add('cur');
+    const move = (ev) => {
+      const raw = w0 + (x0 - ev.clientX);
+      if (!moved && Math.abs(raw - w0) < 3) return;
+      moved = true;
+      fold = raw < COL_LO - COL_SNAP;
+      w = fold ? COL_STRIP : Math.round(Math.max(COL_LO, Math.min(colMax(), raw)));
+      dragW = w; paintFold(fold); body.style.setProperty('--wb-col', w + 'px');
+    };
+    const up = () => {
+      gripEl.removeEventListener('pointermove', move); gripEl.removeEventListener('pointerup', up); gripEl.removeEventListener('pointercancel', up);
+      body.classList.remove('rail-drag'); gripEl.classList.remove('cur');
+      if (!moved && wasFold) fold = false;            // 收起时单点 = 展开回上次的宽度
+      else if (moved && !fold) localStorage.setItem(COL_KEY, String(w));
+      localStorage.setItem(COL_FOLD_KEY, fold ? '1' : '0');
+      dragW = 0; paintFold(fold); place(); paintEdge();
+    };
+    gripEl.addEventListener('pointermove', move); gripEl.addEventListener('pointerup', up); gripEl.addEventListener('pointercancel', up);
+  });
   function paintEdge() {
     const st = state.get(activeSid);
     if (!st) return;
     edgeEl.innerHTML = '';
+    const back = !st.rolled && folded();
     const ar = document.createElement('span'); ar.className = 'wb-edge-ar'; ar.textContent = st.rolled ? '›' : '‹';
-    const l = document.createElement('span'); l.className = 'wb-edge-l'; l.textContent = t(st.rolled ? 'wb_edge_bench' : 'wb_edge_chat');
+    const l = document.createElement('span'); l.className = 'wb-edge-l'; l.textContent = t(st.rolled ? 'wb_edge_bench' : back ? 'wb_edge_back' : 'wb_edge_chat');
     edgeEl.append(ar, l);
-    edgeEl.title = t(st.rolled ? 'wb_unroll' : 'wb_roll');
+    edgeEl.title = t(st.rolled ? 'wb_unroll' : back ? 'wb_edge_back_tip' : 'wb_roll');
   }
   let tab = 'chat';
 
@@ -236,7 +285,7 @@
   function place() {
     const st = state.get(activeSid);
     if (!st) return;
-    const col = Math.max(COL_MIN, Math.min(Number(railR.style.width.replace('px', '')) || 360, Math.round(window.innerWidth * 0.45)));
+    const col = colNow();
     body.style.setProperty('--wb-col', col + 'px');
     requestAnimationFrame(() => {
       // 取整: 量出来常带小数(850.5), 插件框按 min-height:100% 撑满后沙箱桥往上取整报 851,
@@ -257,6 +306,8 @@
       refitTimer = setTimeout(() => { for (const card of st.cards) { const sb = card.querySelector('.ui-sandbox'); if (sb && sb._ui && sb._ui.refit) sb._ui.refit(); } }, 260);
       const c = center.getBoundingClientRect();
       edgeEl.style.left = c.left + 'px'; edgeEl.style.top = (c.top + c.height / 2) + 'px';
+      const col = (center.offsetWidth ? center : railR).getBoundingClientRect();   // 对话标签看 center, 其它标签那一列是 railR
+      gripEl.style.left = (col.left - 3) + 'px'; gripEl.style.top = col.top + 'px'; gripEl.style.height = col.height + 'px';
       paintEdge();
     });
   }

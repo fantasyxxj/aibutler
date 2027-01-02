@@ -49,7 +49,7 @@ async function runOnce(opts, text = 'hi') {
   return out;
 }
 
-test('改写: 禁用字段删光 · store/stream 强制 · system/developer 挪进 instructions · 工具装进 namespace', () => {
+test('改写: 禁用字段删光 · store/stream 强制 · system/developer 合成 input 开头一条 developer 消息(不用顶层 instructions, 才进得了提示缓存) · 工具装进 namespace', () => {
   const src = {
     model: 'gpt-x', stream: false, store: true, max_output_tokens: 2000, temperature: 0.2, top_p: 1, user: 'u', metadata: {},
     truncation: 'auto', previous_response_id: 'r', safety_identifier: 's', prompt_cache_retention: '24h', background: false,
@@ -70,8 +70,9 @@ test('改写: 禁用字段删光 · store/stream 强制 · system/developer 挪�
   }
   assert.equal(b.store, false);
   assert.equal(b.stream, true);
-  assert.equal(b.instructions, 'A\n\nB\n\nC');
-  assert.ok(b.input.every((it) => it.role !== 'system' && it.role !== 'developer'));
+  assert.equal('instructions' in b, false, '顶层 instructions 不发');
+  assert.deepEqual(b.input[0], { role: 'developer', content: [{ type: 'input_text', text: 'A\n\nB\n\nC' }] });
+  assert.ok(b.input.slice(1).every((it) => it.role !== 'system' && it.role !== 'developer'));
   assert.equal(b.input.find((it) => it.type === 'function_call').namespace, TOOL_NAMESPACE);
   assert.deepEqual(b.tools.map((t) => t.type), ['namespace'], '托管工具(web_search)摘掉, 函数装进 namespace');
   assert.equal(b.tools[0].tools[0].name, 'Read');
@@ -119,7 +120,8 @@ test('端到端: token 现取进 Authorization · 请求体是改写后的样子
   for (const c of f.calls) {
     assert.equal(c.body.store, false); assert.equal(c.body.stream, true);
     assert.equal('max_output_tokens' in c.body, false);
-    assert.match(c.body.instructions, /SYS PROMPT/);
+    assert.equal('instructions' in c.body, false);
+    assert.equal(c.body.input[0].role, 'developer'); assert.match(c.body.input[0].content[0].text, /SYS PROMPT/);
     assert.ok(Array.isArray(c.body.input) && c.body.input.every((it) => it.role !== 'system'));
     assert.equal(c.body.tools[0].type, 'namespace');
   }

@@ -128,7 +128,7 @@ const server = http.createServer(async (req, res) => {
   const res1 = await runOnce('hi');
   ok(res1 && !res1.is_error && res1.result === 'hello from mock', `一问一答走通: ${res1 && res1.result}`);
   ok(S.seen.filter((x) => x.endsWith('/oauth/token')).length === before, 'token 还有 200 秒 → 拉型号那次已经续过, 这次不再续');
-  ok(S.lastBody.store === false && S.lastBody.stream === true && /You are a test/.test(S.lastBody.instructions || ''), '假服务端按规矩验过请求体(store/stream/instructions)');
+  ok(S.lastBody.store === false && S.lastBody.stream === true && !('instructions' in S.lastBody) && S.lastBody.input && S.lastBody.input[0] && S.lastBody.input[0].role === 'developer' && /You are a test/.test(JSON.stringify(S.lastBody.input[0].content)), '假服务端按规矩验过请求体(store/stream · 系统提示在开头 developer 消息)');
   ok(sdkLogs.some((l) => /\[chatgpt\] POST \/v1\/responses → HTTP 200 · \d+ms · request_id=req_\d+/.test(l)), '每个请求一行诊断(状态 · 耗时 · request_id)');
 
   console.log('\n[用量满: 按官方错误码停下, 不重试]');

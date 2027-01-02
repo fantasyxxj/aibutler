@@ -47,12 +47,13 @@ function need(env: Env, key: string, provider: string): string {
   return v;
 }
 
-// 每个会话固定一个 id 放进请求头: 网关按它做路由和提示缓存(OpenCode Go 没有它直接 400)。
+// 每个会话固定一个 id 放进请求头: 网关按它做路由和提示缓存(OpenCode Go 没有它直接 400;
+// xAI 按 x-grok-conv-id 把同一会话路由到同一台机器, docs.x.ai prompt-caching, 12-31 核)。
 // User-Agent 自报家门 —— 有的网关会拒掉通用 SDK 的默认 UA。
 export const USER_AGENT = 'butler-agent-sdk/0.1.0';
 
 function sessionHeaders(sessionId?: string): Record<string, string> {
-  return sessionId ? { 'x-opencode-session': sessionId, 'x-session-id': sessionId } : {};
+  return sessionId ? { 'x-opencode-session': sessionId, 'x-session-id': sessionId, 'x-grok-conv-id': sessionId } : {};
 }
 
 export function resolveModel(modelOpt: string | undefined, env: Env, fetchImpl?: typeof fetch, sessionId?: string, extras: ResolveExtras = {}): ResolvedModel {

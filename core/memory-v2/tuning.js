@@ -39,6 +39,7 @@ const TUNING_DEFAULTS = {
   body_hard_tokens: 950,
   family_sat_count: 1,
   graph_slots: 2,
+  recall_show_time: 1, rule_slots: 0,   // 召回行带写入/发生时间(1 开 0 关) · 做法位条数(0 关, 默认值等评测定)
   dup_hint_cos: 0.96,
   conflict_cos_in: 0.955, conflict_cos_link_ok: 0.96, conflict_cos_weight: 30,
 };
@@ -48,11 +49,15 @@ let TUNING = load();
 
 function read(p) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (_) { return null; } }
 
+// 三层逐键合并: 出厂 ← 规矩热更新推下来的(<数据目录>/rules-update/live/main/memory_tuning.json) ← 用户/人格自己的覆盖
+function liveFile() { return _dataDir ? path.join(_dataDir, 'rules-update', 'live', 'main', 'memory_tuning.json') : null; }
 function load() {
   const base = read(path.join(FACTORY_DIR, FILE)) || {};
+  const live = liveFile() ? read(liveFile()) : null;
   const ov = _dataDir ? read(path.join(_dataDir, FILE)) : null;
+  if (live) console.log('[tuning] 热更新默认值:', Object.keys(live).filter((k) => !k.startsWith('_')).join(','));
   if (ov) console.log('[tuning] 覆盖生效:', Object.keys(ov).filter((k) => !k.startsWith('_')).join(','));
-  return ov ? { ...base, ...ov } : base;
+  return { ...base, ...(live || {}), ...(ov || {}) };
 }
 
 // 只认数字。写错类型(比如填成字符串 "0.15")时回落默认, 而不是让 NaN 悄悄污染整条打分链。

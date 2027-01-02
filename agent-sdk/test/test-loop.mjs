@@ -123,7 +123,7 @@ test('guardEmptyArgs 式的处理器拦截照样生效(调用走 McpServer 的 t
   p.close(); await q.return();
 });
 
-test('延迟加载: 没标 alwaysLoad 的先只报名字, ToolSearch 之后下一步才带 schema', async () => {
+test('延迟加载: 没标 alwaysLoad 的只发占位, ToolSearch 前后工具清单一字不变', async () => {
   const f = fakeFetch([
     anthropicStep([{ tool: { id: 's', name: 'ToolSearch', input: { query: 'select:mcp__butler__later' } } }]),
     anthropicStep([{ tool: { id: 'l', name: 'mcp__butler__later', input: {} } }]),
@@ -135,9 +135,13 @@ test('延迟加载: 没标 alwaysLoad 的先只报名字, ToolSearch 之后下�
   await take(q, isResult);
   const names = (i) => (f.calls[i].body.tools || []).map((t) => t.name);
   assert.ok(names(0).includes('mcp__butler__echo'));
-  assert.ok(!names(0).includes('mcp__butler__later'));
-  assert.match(JSON.stringify(f.calls[0].body.system), /mcp__butler__later/);
-  assert.ok(names(1).includes('mcp__butler__later'));
+  const later = f.calls[0].body.tools.find((t) => t.name === 'mcp__butler__later');
+  assert.match(later.description, /^\[deferred\] /);
+  assert.deepEqual(later.input_schema.properties, { n: { type: 'number' } });
+  assert.equal(JSON.stringify(f.calls[1].body.tools), JSON.stringify(f.calls[0].body.tools));
+  assert.equal(JSON.stringify(f.calls[1].body.system), JSON.stringify(f.calls[0].body.system));
+  const res = f.calls[1].body.messages.flatMap((m) => Array.isArray(m.content) ? m.content : []).find((b) => b.type === 'tool_result' && b.tool_use_id === 's');
+  assert.match(String(res.content), /"properties":\{"n":/);   // 完整 schema 随 ToolSearch 结果进了历史
   assert.match(JSON.stringify(f.calls[2].body.messages), /later ok/);
   p.close(); await q.return();
 });
@@ -157,7 +161,7 @@ test('调了没加载的工具: 历史里该 id 只回一条 tool_result', async
   p.close(); await q.return();
 });
 
-test('ToolSearch 加载新工具后, 旧思考块不再回放(签名绑定旧工具清单会 400)', async () => {
+test('ToolSearch 加载工具后清单不变, 旧思考块照常回放', async () => {
   const f = fakeFetch([
     anthropicStep([{ thinking: 'hmm' }, { tool: { id: 's', name: 'ToolSearch', input: { query: 'select:mcp__butler__later' } } }]),
     anthropicStep([{ thinking: 'again' }, { tool: { id: 'e', name: 'mcp__butler__echo', input: { text: 'a' } } }]),
@@ -168,8 +172,8 @@ test('ToolSearch 加载新工具后, 旧思考块不再回放(签名绑定旧工
   p.push(userMsg('x'));
   await take(q, isResult);
   const thinking = (i) => f.calls[i].body.messages.flatMap((m) => Array.isArray(m.content) ? m.content : []).filter((b) => b.type === 'thinking').map((b) => b.thinking);
-  assert.deepEqual(thinking(1), []);          // 工具清单变了: 'hmm' 丢掉
-  assert.deepEqual(thinking(2), ['again']);   // 清单没再变: 'again' 照常回放
+  assert.deepEqual(thinking(1), ['hmm']);           // 工具清单没变: 'hmm' 照常回放
+  assert.deepEqual(thinking(2), ['hmm', 'again']);
   p.close(); await q.return();
 });
 

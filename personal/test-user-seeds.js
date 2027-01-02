@@ -13,7 +13,7 @@ const ok = (c, l) => { if (c) { console.log(`  ✓ ${l}`); pass++; } else { cons
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'butler-user-seeds-'));
 const g = new MemoryGraphV2(dir);
 const SEED = SEED_PREFIX + 'diet_health';
-g.upsert({ slug: SEED, type: 'reference', is_factory: 1, keywords: '过敏 忌口 饮食', claim: '用户本人的饮食和健康情况记成 user_ 记忆, 新记这一类事实时连到这一条' });
+g.upsert({ slug: SEED, type: 'reference', is_factory: 1, keywords: '过敏 忌口 饮食', claim: '这条连着「用户本人的饮食和健康情况」这一类记忆, 新记这一类事时连到这一条' });
 const row = () => ({ id: g.resolve(SEED), slug: SEED });
 
 console.log('\n[1] 同类记忆不到门槛 → 种子照常摆出来');

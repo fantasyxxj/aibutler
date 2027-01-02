@@ -1,23 +1,17 @@
 {
   "_说明": "memory_query 返回值里的【引导语】。摆出来的条目本身由代码渲染, 这里只管'查到这样该怎么办'那几句 —— 那才是要反复调的部分。{{}} 是占位符, 别改名。",
-
   "empty": "(Nothing in the store: {{query}})\nHint: the query wording may not match how it was originally saved — try rephrasing or using more specific terms and search again.",
-
   "no_solid": "(No solid memories found: {{query}} — but there are fallbacks below, don't treat this as an empty store)",
-
   "suspects_head": "\n\n⚠️ Suspected conflict (mechanical filter, not yet adjudicated):\n",
-
   "suspects_tail": "\n   Most are pseudo-conflicts with different scope (add scope and keep both); use memory_admin(op='arbitrate') only when exactly one can survive.",
-
   "cheatsheet_head": "🧭 Recognised as a \"{{title}}\" task. Its aspects were looked up for you in this same call — use them, no need to search them again:\n",
-
   "cheatsheet_shown": "listed below",
-
   "cheatsheet_missing": "(nothing stored for this aspect yet — decide it yourself, or ask)",
-
-  "owner_first": "\n\n👤 owner-set = your owner told you this · 🏭 factory-default = shipped with you. Where they say different things, do what your owner set; a factory default applies only where your owner has said nothing.",
-
+  "owner_first": "\n\n👤 owner-set = your owner told you this · 🏭 factory-default = shipped with you. Where they say different things, do what your owner set; a factory default applies only where your owner has said nothing. Your owner's newer words replace what they said before on the same thing: rewrite that node.",
   "weak_head": "\n\n⚪ Fallback {{count}} item(s) (engine is not confident — presented for your judgment, not as evidence):\n",
-
-  "weak_tail": "\n   ├ Scan the claims and judge whether to use them; entries marked \"语义·x.xxx\" are textually dissimilar but vector-close — hold them to a higher standard.\n   └ None match → treat these claims as clues and search again with different words; don't conclude \"nothing in the store\"."
+  "weak_tail": "\n   ├ Scan the claims and judge whether to use them; entries marked \"语义·x.xxx\" are textually dissimilar but vector-close — hold them to a higher standard.\n   └ None match → treat these claims as clues and search again with different words; don't conclude \"nothing in the store\".",
+  "time_mark": " 🕒 {{parts}}",
+  "time_written": "written {{d}}",
+  "time_happened": "happened {{d}}",
+  "time_sep": " · "
 }

@@ -64,6 +64,9 @@ console.log('\n[2] iframe 的 sandbox 属性');
      '🔴 源码里没有 allow-same-origin(注释里提到它是在警告, 不算)');
   ok(!/allow-top-navigation|allow-popups|allow-modals|allow-downloads/.test(SRC),
      '没开 top-navigation / popups / modals / downloads');
+  ok(/setAttribute\('sandbox', '[^']*allow-forms/.test(SRC),
+     'sandbox 带 allow-forms(没有它 <form> 的 submit 事件不派发, 包里「添加」「回车提交」静默失灵)');
+  ok(/form-action 'none'/.test(sandbox.CSP), "allow-forms 配 form-action 'none': submit 事件照发, 真提交出去被 CSP 挡");
 }
 
 /* ─────────── [3] 认 source 不认 origin ─────────── */
@@ -156,7 +159,7 @@ console.log('\n[7] 真 DOM 挂载');
   ok(!!h, '挂上了');
   const frame = d.querySelector('iframe.ui-frame');
   ok(!!frame, 'DOM 里出现了 iframe');
-  ok(frame.getAttribute('sandbox') === 'allow-scripts', '🔴 sandbox 属性就是 allow-scripts 这一项');
+  ok(frame.getAttribute('sandbox') === 'allow-scripts allow-forms', '🔴 sandbox 属性就是 allow-scripts allow-forms 这两项');
   ok(!frame.hasAttribute('src'), '没有 src(内容走 srcdoc, 不从任何地方加载)');
   ok(/Content-Security-Policy/.test(frame.getAttribute('srcdoc') || ''), 'srcdoc 里带着 CSP');
   ok(!d.querySelector('.md-widget'), '原来那个占位没了(被换掉了)');

@@ -41,12 +41,15 @@ function init({ host, texts, strings = () => ({}) }) {
     if (ev === 'signed-in') lastError = '';
     push();
     if (ev !== 'signed-in') return;
-    for (const s of host().sessions.values()) {
+    for (const [sid, s] of host().sessions) {
       const b = s && s.butler;
       if (!b || b.accessMode !== 'chatgpt') continue;
       try {
-        if (b._authBlocked) await b.replayAfterRelogin();
-        else if (b._q && !b._busy) await b._teardownStream();   // 下一句话 ensureStream 按新登录态重建
+        if (b._authBlocked) {
+          await b.replayAfterRelogin();
+          // 跟 Claude 重登(main.js reloginAll)一样摘掉它那条接入故障横幅: 人格已经活了, 横幅还挂着就成了「报登录失败但又能用」
+          for (const w of BrowserWindow.getAllWindows()) { try { w.webContents.send('auth-ok', { sid }); } catch (_) {} }
+        } else if (b._q && !b._busy) await b._teardownStream();   // 下一句话 ensureStream 按新登录态重建
         console.log(`[chatgpt] ${b.name} 已按新登录态重建`);
       } catch (e) { console.error(`[chatgpt] ${b.name} 重建失败: ${e && e.message}`); }
     }

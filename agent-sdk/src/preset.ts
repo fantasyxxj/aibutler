@@ -24,7 +24,7 @@ const BASE = `You are an agent that works with the user through the tools you ar
 
 # Tools
 - Tool results may include notes added by the host after the result itself; treat them as guidance from the host.
-- Some tools are deferred: only their names are listed. Load a deferred tool's schema with ToolSearch before calling it.`;
+- Some tools are deferred: their descriptions start with [deferred] and show no parameters. Load a deferred tool's schema with ToolSearch before calling it.`;
 
 export function buildSystemPrompt(opt: any, cwd: string | undefined): string {
   if (typeof opt === 'string') return opt;

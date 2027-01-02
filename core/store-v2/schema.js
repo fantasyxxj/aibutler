@@ -185,7 +185,7 @@ class SchemaMixin {
                   ['nodes', 'anchors', "TEXT DEFAULT ''"],
                   ['nodes', 'projects', "TEXT DEFAULT ''"],
                   ['nodes', 'translations', "TEXT DEFAULT ''"],
-                  ['nodes', 'body_i18n', "TEXT DEFAULT ''"]];
+                  ['nodes', 'body_i18n', "TEXT DEFAULT ''"], ['nodes', 'happened', "TEXT DEFAULT ''"]];
     for (const [table, col, decl] of WANT) {
       let cols;
       try { cols = this._db.all(`PRAGMA table_info(${table})`); } catch (_) { continue; }

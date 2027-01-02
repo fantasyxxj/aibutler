@@ -1,7 +1,7 @@
 {
   "_": "出生知识包 · 个人版共用。个人版每个人格都灌(含初始人格); 行业版不灌 —— 行业版 manifest 的 knowledge 数组里没有它。可用变量: {{name}}",
   "bundle_id": "personal_common",
-  "version": "1.0.39",
+  "version": "1.0.46",
   "items": [
     {
       "slug": "reference_one_persona_one_domain",
@@ -445,7 +445,7 @@
       "title": "工具 persona_admin(op='tune') —— 调一个人格的运行参数",
       "claim": "调一个人格的运行参数用 persona_admin(op='tune', field=…, value=…, persona=…): field 是要调哪一项, value 是新值, persona 不填就是调自己。改完下一轮巡检(30 秒内)就生效, 不用重启。**这是所有人格都能用的那个 op**。",
       "keywords": "persona_admin op tune 调参数 保活 压缩 档位 keepalive compact 不用重启 persona_tune 原命令",
-      "body": "## skills 这一项不一样\n\n两处不同, 都会咬人:\n\n**① 它不是 30 秒生效, 而是要重新建流才换得上。** 回执会明说这一句 —— 本次对话仍然是旧清单。\n\n**② 想开写代码的能力就传字面量 `'dev'`, 千万别传 `null`。** 这两个结果差很远:\n\n| 传什么 | 结果 |\n|---|---|\n| `'dev'` | 写代码那批 |\n| `'base'` | 只留最基本的几样 |\n| `[]` | 一条不留 |\n| `null` | **恢复默认: 全开** —— 会把一大堆跟它无关的技能一起塞回去 |\n\n另外, **替别人改技能清单只有管家能做** —— 被关掉的技能会从对方的提示语里整个消失, 它自己察觉不到少了什么。\n\n## 什么时候该调\n\n- 某个人格自己醒来得太频繁 → 调小 `keepaliveMaxTimes`\n- 停顿一下就被提醒档催得太勤 → 调大 `compactHardcapIdleMin`\n- 建人格时忘了给写代码的能力 → `field:'skills', value:'dev'`\n\n清空档位不在 `tune` 能调的字段里了, 它按当前型号自动现算; 真要覆盖, 写人格的 `compactTiers`。\n\n**按观察到的实际情况调, 别凭感觉调。** 先看它这阵子到底是什么节奏, 再动数字。\n",
+      "body": "## skills 这一项不一样\n\n两处不同, 都会咬人:\n\n**① 它不是 30 秒生效, 而是要重新建流才换得上。** 回执会明说这一句 —— 本次对话仍然是旧清单。\n\n**② 想开写代码的能力就传字面量 `'dev'`, 千万别传 `null`。** 这两个结果差很远:\n\n| 传什么 | 结果 |\n|---|---|\n| `'dev'` | 写代码那批 |\n| `'base'` | 只留最基本的几样 |\n| `[]` | 一条不留 |\n| `null` | **恢复默认: 全开** —— 会把一大堆跟它无关的技能一起塞回去 |\n\n另外, **替别人改技能清单只有管家能做** —— 被关掉的技能会从对方的提示语里整个消失, 它自己察觉不到少了什么。\n\n## 什么时候该调\n\n- 某个人格自己醒来得太频繁 → 调小 `keepaliveMaxTimes`\n- 停顿一下就被提醒档催得太勤 → 调大 `compactHardcapIdleMin`\n- 建人格时忘了给写代码的能力 → `field:'skills', value:'dev'`\n\n清空档位默认按当前型号自动现算; 要覆盖就 `field:'compactTiers', value:[{\"at\": …, \"level\": \"soft|tight|urgent|clear\"}, …]`(clear 恰好一档且最高, 下一轮巡检生效), 传 null 回到现算。每档 at 写 0~1 是占窗口的比例(换型号照样对得上), 写 ≥1 的整数是 token 数; 每档可加 idleMin(闲几分钟才动手)、everyMin(提醒间隔分钟)。闲置多少分钟就清空用 `field:'idleClearMin'`(0 = 关)。\n\n**按观察到的实际情况调, 别凭感觉调。** 先看它这阵子到底是什么节奏, 再动数字。\n",
       "translations": {
         "ja": {
           "title": "ツール persona_admin(op='tune') —— 保活と圧縮のパラメータを調整する",
@@ -485,22 +485,22 @@
       "importance": "high",
       "seed_use_count": 1,
       "title": "调压缩和保活的参数先按「占窗口的百分之几」算, 别照抄绝对 token 值",
-      "claim": "想压缩(清空档)/保活这些参数时, **先按【占当前窗口的百分之几】思考, 不要照抄绝对 token 值** —— 你可能跑在 20 万 / 100 万 / 更大的窗口上, 同一个绝对值在不同窗口上意思完全不同。清空档位不是手改的死值, 是按当前型号现算的(有的型号还叠一条价格线, 哪条先到按哪条), 换型号自动跟着换; 老知识里出现的具体 token 数都是某个窗口下算出来的结果, 不是要你记的常量。要看现在离清空多远调 context_usage; 真要覆盖默认才写人格的 `compactTiers`(格式看 `core/compact-templates.js`)。",
+      "claim": "想压缩(清空档)/保活这些参数时, **先按【占当前窗口的百分之几】思考, 不要照抄绝对 token 值** —— 你可能跑在 20 万 / 100 万 / 更大的窗口上, 同一个绝对值在不同窗口上意思完全不同。清空档位不是手改的死值, 是按当前型号现算的(有的型号还叠一条价格线, 哪条先到按哪条), 换型号自动跟着换; 老知识里出现的具体 token 数都是某个窗口下算出来的结果, 不是要你记的常量。要看现在离清空多远调 context_usage; 真要覆盖默认, 用 `persona_admin(op='tune', field='compactTiers', value=[{\"at\": …, \"level\": \"soft|tight|urgent|clear\"}, …])` 写一份档位表(clear 恰好一档且最高), 传 null 回到现算。",
       "keywords": "compact 压缩 keepalive 保活 阈值 window 比例 pct compactTiers keepaliveMinTok tune persona_tune 200k 1M 绝对值 现算",
       "translations": {
         "ja": {
           "title": "compact/keepaliveパラメータはwindow比率で考える、絶対token値を使わない",
-          "claim": "圧縮(消去段)やキープアライブの設定を考えるときは、**【今のウィンドウの何割か】で考え、絶対トークン数を写すな** —— 20 万 / 100 万 / もっと大きなウィンドウで動いているかもしれず、同じ絶対値でもウィンドウごとに意味がまるで違う。消去段は手で決めた固定値ではなく今の機種で算出され(料金ラインが重なる機種もある、先に達した方が効く)、機種を変えれば自動で変わる。古い知識に出てくる具体的なトークン数は、あるウィンドウでの計算結果であって覚える定数ではない。消去までの距離は context_usage で見よ。既定を上書きしたいときだけ人格の `compactTiers` を書け(形式は `core/compact-templates.js`)。",
+          "claim": "圧縮(消去段)やキープアライブの設定を考えるときは、**【今のウィンドウの何割か】で考え、絶対トークン数を写すな** —— 20 万 / 100 万 / もっと大きなウィンドウで動いているかもしれず、同じ絶対値でもウィンドウごとに意味がまるで違う。消去段は手で決めた固定値ではなく今の機種で算出され(料金ラインが重なる機種もある、先に達した方が効く)、機種を変えれば自動で変わる。古い知識に出てくる具体的なトークン数は、あるウィンドウでの計算結果であって覚える定数ではない。消去までの距離は context_usage で見よ。既定を上書きしたいときだけ `persona_admin(op='tune', field='compactTiers', value=[{\"at\": …, \"level\": \"soft|tight|urgent|clear\"}, …])` で段位表を書け(clear はちょうど1段で最大)。null で現算に戻る。",
           "keywords": "compact keepalive 閾値 window 比率 pct compactTiers keepaliveMinTok tune persona_tune 200k 1M 絶対値 現算"
         },
         "en": {
           "title": "Set compact/keepalive thresholds as window ratios, not absolute token counts",
-          "claim": "When thinking about compaction (clear tier) or keep-alive settings, **reason in \"what share of the current window\", never by copying absolute token numbers** — you may be running on a 200k, 1M or larger window, and the same absolute number means something completely different on each. Clear tiers are not hand-set constants; they are computed for the current model (some models also have a price line — whichever comes first applies) and follow automatically when the model changes; any token counts in older knowledge were results for some particular window, not constants to remember. To see how far you are from a clear, call context_usage; only to override the default, write the persona's `compactTiers` (format in `core/compact-templates.js`).",
+          "claim": "When thinking about compaction (clear tier) or keep-alive settings, **reason in \"what share of the current window\", never by copying absolute token numbers** — you may be running on a 200k, 1M or larger window, and the same absolute number means something completely different on each. Clear tiers are not hand-set constants; they are computed for the current model (some models also have a price line — whichever comes first applies) and follow automatically when the model changes; any token counts in older knowledge were results for some particular window, not constants to remember. To see how far you are from a clear, call context_usage; only to override the default, set a tier table with `persona_admin(op='tune', field='compactTiers', value=[{\"at\": …, \"level\": \"soft|tight|urgent|clear\"}, …])` (exactly one clear tier, the highest); null goes back to the computed default.",
           "keywords": "compact keepalive threshold window ratio pct compactTiers keepaliveMinTok tune persona_tune 200k 1M absolute token auto-computed"
         },
         "zh-TW": {
           "title": "調整壓縮/保活參數先算window比例，別記絕對token",
-          "claim": "想壓縮(清空檔)/保活這些參數時, **先按【佔當前窗口的百分之幾】思考, 不要照抄絕對 token 值** —— 你可能跑在 20 萬 / 100 萬 / 更大的窗口上, 同一個絕對值在不同窗口上意思完全不同。清空檔位不是手改的死值, 是按當前型號現算的(有的型號還疊一條價格線, 哪條先到按哪條), 換型號自動跟著換; 老知識裡出現的具體 token 數都是某個窗口下算出來的結果, 不是要你記的常量。要看現在離清空多遠呼叫 context_usage; 真要覆蓋預設才寫人格的 `compactTiers`(格式看 `core/compact-templates.js`)。",
+          "claim": "想壓縮(清空檔)/保活這些參數時, **先按【佔當前窗口的百分之幾】思考, 不要照抄絕對 token 值** —— 你可能跑在 20 萬 / 100 萬 / 更大的窗口上, 同一個絕對值在不同窗口上意思完全不同。清空檔位不是手改的死值, 是按當前型號現算的(有的型號還疊一條價格線, 哪條先到按哪條), 換型號自動跟著換; 老知識裡出現的具體 token 數都是某個窗口下算出來的結果, 不是要你記的常量。要看現在離清空多遠呼叫 context_usage; 真要覆蓋預設, 用 `persona_admin(op='tune', field='compactTiers', value=[{\"at\": …, \"level\": \"soft|tight|urgent|clear\"}, …])` 寫一份檔位表(clear 恰好一檔且最高), 傳 null 回到現算。",
           "keywords": "compact 壓縮 keepalive 保活 閾值 window 比例 pct compactTiers keepaliveMinTok tune persona_tune 200k 1M 絕對值 現算"
         }
       },
@@ -509,7 +509,8 @@
           "rel": "supports",
           "to": "reference_tool_persona_admin_tune"
         }
-      ]
+      ],
+      "body": ""
     },
     {
       "slug": "reference_change_a_model_context_limit",
@@ -568,11 +569,11 @@
           "keywords": "persona_tune 參數 節奏 觀察 重啟"
         }
       },
-      "body": "可调: keepaliveRatio(1.2) · keepaliveMaxTimes(10) · keepaliveMinTok(20000) · compactHardcapIdleMin(1); 传 value=null 恢复默认。\n清空档位不在这个白名单里, 它按当前型号现算, 换型号自动跟着变。真要覆盖默认, 写人格的 `compactTiers`(自定义档位表), 不写就一直跟着型号重算。\n集中干长活型(一坐几小时、中间长时间不说话): ratio 抬高少挨心跳, maxTimes 调低 —— 真走了就早点清干净。\n零碎问答型(用户随时冒一句): ratio 压低保住 cache, maxTimes 抬高多等一会儿, 因为多半马上还会被叫。",
+      "body": "可调: keepaliveRatio(1.2) · keepaliveMaxTimes(10) · keepaliveMinTok(20000) · compactHardcapIdleMin(1) · idleClearMin; 传 value=null 恢复默认。\n清空档位默认按当前型号现算, 换型号自动跟着变。真要覆盖默认, 用 `field:'compactTiers', value:[{\"at\": …, \"level\": \"soft|tight|urgent|clear\"}, …]` 写一份档位表, 不写就一直跟着型号重算。每档 at 写 0~1 是占窗口的比例(换型号照样对得上), 写 ≥1 的整数是 token 数; 每档可加 idleMin(闲几分钟才动手)、everyMin(提醒间隔分钟)。闲置多少分钟就清空用 `field:'idleClearMin'`(0 = 关)。\n集中干长活型(一坐几小时、中间长时间不说话): ratio 抬高少挨心跳, maxTimes 调低 —— 真走了就早点清干净。\n零碎问答型(用户随时冒一句): ratio 压低保住 cache, maxTimes 抬高多等一会儿, 因为多半马上还会被叫。",
       "body_i18n": {
-        "ja": "調整可能: keepaliveRatio(1.2) · keepaliveMaxTimes(10) · keepaliveMinTok(20000) · compactHardcapIdleMin(1); value=null を渡すとデフォルトに戻す。\n消去段はこのホワイトリストに入っていない。今の機種で算出され、機種を変えれば自動で変わる。既定を上書きしたいときは人格の `compactTiers`(カスタム段位表)を書け。書かなければ常に機種に合わせて再計算される。\n長時間作業タイプ(数時間座りっぱなし、中間に長時間沈黙): ratio を上げてハートビート頻度を減らす、maxTimes を下げて本当に去ったら早く片付ける。\n細切れ問答タイプ(ユーザーが随時一言): ratio を下げてキャッシュ保持、maxTimes を上げてもう少し待つ、多くはすぐまた呼ばれるから。",
-        "en": "Tunable: keepaliveRatio(1.2) · keepaliveMaxTimes(10) · keepaliveMinTok(20000) · compactHardcapIdleMin(1); pass value=null to reset defaults.\nClear tiers are not in this whitelist — they are computed for the current model and change automatically with it. To override the default, write the persona's `compactTiers` (custom tier table); without it they keep following the model.\nLong-session type(hours sitting, long silence between): raise ratio to skip fewer heartbeats, lower maxTimes —— if gone then clean early.\nFragmented Q&A type(user chimes in anytime): lower ratio to keep cache, raise maxTimes to wait longer, most of the time they're back soon.",
-        "zh-TW": "可調: keepaliveRatio(1.2) · keepaliveMaxTimes(10) · keepaliveMinTok(20000) · compactHardcapIdleMin(1); 傳 value=null 恢復預設。\n清空檔位不在這個白名單裡, 它按當前型號現算, 換型號自動跟著變。真要覆蓋預設, 寫人格的 `compactTiers`(自訂檔位表), 不寫就一直跟著型號重算。\n集中幹長活型(一坐幾小時、中間長時間不說話): ratio 抬高少挨心跳, maxTimes 調低 —— 真走了就早點清乾淨。\n零碎問答型(用戶隨時冒一句): ratio 壓低保住 cache, maxTimes 抬高多等一會兒, 因為多半馬上還會被叫。"
+        "ja": "調整可能: keepaliveRatio(1.2) · keepaliveMaxTimes(10) · keepaliveMinTok(20000) · compactHardcapIdleMin(1) · idleClearMin; value=null を渡すとデフォルトに戻す。\n消去段は既定では今の機種で算出され、機種を変えれば自動で変わる。既定を上書きしたいときは `field:'compactTiers', value:[{\"at\": …, \"level\": \"soft|tight|urgent|clear\"}, …]` で段位表を書け。書かなければ常に機種に合わせて再計算される。各段の at は 0〜1 ならウィンドウに占める割合(機種を変えても合う)、1 以上の整数ならトークン数。各段に idleMin(何分放置で動くか)・everyMin(催促の間隔・分)を足せる。放置何分で消去するかは `field:'idleClearMin'`(0 = 切)。\n長時間作業タイプ(数時間座りっぱなし、中間に長時間沈黙): ratio を上げてハートビート頻度を減らす、maxTimes を下げて本当に去ったら早く片付ける。\n細切れ問答タイプ(ユーザーが随時一言): ratio を下げてキャッシュ保持、maxTimes を上げてもう少し待つ、多くはすぐまた呼ばれるから。",
+        "en": "Tunable: keepaliveRatio(1.2) · keepaliveMaxTimes(10) · keepaliveMinTok(20000) · compactHardcapIdleMin(1) · idleClearMin; pass value=null to reset defaults.\nClear tiers are computed for the current model by default and change automatically with it. To override the default, set `field:'compactTiers', value:[{\"at\": …, \"level\": \"soft|tight|urgent|clear\"}, …]`; without it they keep following the model. Each tier's at is a share of the window when between 0 and 1 (still right after a model change) or a token count when it is an integer ≥1; a tier may add idleMin (minutes idle before acting) and everyMin (minutes between nudges). Minutes idle before clearing go in `field:'idleClearMin'` (0 = off).\nLong-session type(hours sitting, long silence between): raise ratio to skip fewer heartbeats, lower maxTimes —— if gone then clean early.\nFragmented Q&A type(user chimes in anytime): lower ratio to keep cache, raise maxTimes to wait longer, most of the time they're back soon.",
+        "zh-TW": "可調: keepaliveRatio(1.2) · keepaliveMaxTimes(10) · keepaliveMinTok(20000) · compactHardcapIdleMin(1) · idleClearMin; 傳 value=null 恢復預設。\n清空檔位預設按當前型號現算, 換型號自動跟著變。真要覆蓋預設, 用 `field:'compactTiers', value:[{\"at\": …, \"level\": \"soft|tight|urgent|clear\"}, …]` 寫一份檔位表, 不寫就一直跟著型號重算。每檔 at 寫 0~1 是佔窗口的比例(換型號照樣對得上), 寫 ≥1 的整數是 token 數; 每檔可加 idleMin(閒幾分鐘才動手)、everyMin(提醒間隔分鐘)。閒置多少分鐘就清空用 `field:'idleClearMin'`(0 = 關)。\n集中幹長活型(一坐幾小時、中間長時間不說話): ratio 抬高少挨心跳, maxTimes 調低 —— 真走了就早點清乾淨。\n零碎問答型(用戶隨時冒一句): ratio 壓低保住 cache, maxTimes 抬高多等一會兒, 因為多半馬上還會被叫。"
       },
       "edges": [
         {
@@ -715,30 +716,30 @@
       "type": "reference",
       "importance": "high",
       "title": "发给别的人格的消息默认不会立刻惊动对方, 前缀决定对方多久看到",
-      "claim": "引擎收到发给某个人格的消息不是一律立刻叫醒对方, 而是按正文开头的前缀分三档: `[P0-` 开头立即唤醒 · `[ACK]` `[REPLY]` `[P2-` 开头完全不唤醒(等对方因为别的事醒来时一起看到) · 其余一律攒批, 满 5 条或满 10 分钟才唤醒一次。所以真急的事得自己写成 `[P0-` 开头, 不写就最长压 10 分钟。",
-      "keywords": "前缀 P0 P1 P2 ACK REPLY 立即 攒批 debounce 静默 唤醒 多久 延迟 急事 催",
+      "claim": "引擎收到发给某个人格的消息不是一律立刻叫醒对方, 而是按正文开头的前缀分三档: `[P0-` 开头立即唤醒 · `[ACK]` `[REPLY]` `[P2-` 开头完全不唤醒(等对方因为别的事醒来时一起看到) · 其余一律攒批, 满 5 条或满 10 分钟才唤醒一次。所以真急的事得自己写成 `[P0-` 开头, 不写就最长压 10 分钟。 叫醒时引擎把这批信直接交进你的对话, 不用自己去读收件箱; 你正在跑一轮时, 信等这一轮结束再交。",
+      "keywords": "前缀 P0 P1 P2 ACK REPLY 立即 攒批 debounce 静默 唤醒 多久 延迟 急事 催 收件箱 推送 自动交 手动读",
       "translations": {
         "ja": {
           "title": "別の人格への送信メッセージは既定で直ぐに起動されない、前缀が起動タイミングを決める",
-          "claim": "エンジンが特定の人格へのメッセージを受け取った時、常に直ぐに起動するのではなく、本文開始の前缀で三段階に分類される：`[P0-` 開始で即座に起動 · `[ACK]` `[REPLY]` `[P2-` 開始で全く起動されない(他の理由で起動するとき一緒に見る) · その他一律に蓄積、5件または10分満ちると一度起動。だから本当に急ぐ事は自分で `[P0-` で書く必要があり、書かないと最長10分圧縮される。",
-          "keywords": "前缀 P0 P1 P2 ACK REPLY 即座 蓄積 debounce 静黙 起動 どのくらい 遅延 急ぐ 催促"
+          "claim": "エンジンが特定の人格へのメッセージを受け取った時、常に直ぐに起動するのではなく、本文開始の前缀で三段階に分類される：`[P0-` 開始で即座に起動 · `[ACK]` `[REPLY]` `[P2-` 開始で全く起動されない(他の理由で起動するとき一緒に見る) · その他一律に蓄積、5件または10分満ちると一度起動。だから本当に急ぐ事は自分で `[P0-` で書く必要があり、書かないと最長10分圧縮される。 起動時、エンジンはこのまとまりのメッセージを直接あなたの会話に渡す、受信箱を自分で読みに行く必要はない; あなたが一ターン実行中なら、そのターンが終わってから渡される。",
+          "keywords": "前缀 P0 P1 P2 ACK REPLY 即座 蓄積 debounce 静黙 起動 どのくらい 遅延 急ぐ 催促 受信箱 自動 配信 手動"
         },
         "en": {
           "title": "Peer messages don't auto-wake by default; prefix controls wake timing",
-          "claim": "Messages to another persona don't auto-wake by default; a prefix at the start determines the wake schedule: `[P0-` wakes immediately · `[ACK]` `[REPLY]` `[P2-` don't wake at all (seen next time the persona wakes) · all others batch: 5 messages or 10 minutes, then one wake. Urgent work needs `[P0-` prefix; without it, delayed up to 10 minutes.",
-          "keywords": "prefix P0 P1 P2 ACK REPLY wake immediate batch debounce silent delay urgent"
+          "claim": "Messages to another persona don't auto-wake by default; a prefix at the start determines the wake schedule: `[P0-` wakes immediately · `[ACK]` `[REPLY]` `[P2-` don't wake at all (seen next time the persona wakes) · all others batch: 5 messages or 10 minutes, then one wake. Urgent work needs `[P0-` prefix; without it, delayed up to 10 minutes. When it wakes you, the engine hands that batch straight into your conversation — you never have to go read an inbox yourself; if you are mid-turn, they are handed over when the turn ends.",
+          "keywords": "prefix P0 P1 P2 ACK REPLY wake immediate batch debounce silent delay urgent inbox pushed delivered manual read"
         },
         "zh-TW": {
           "title": "發給別的人格的消息預設不會立刻驚動對方，前綴決定對方多久看到",
-          "claim": "引擎收到發給某個人格的消息不是一律立刻叫醒對方，而是按正文開頭的前綴分三檔：`[P0-` 開頭立即喚醒 · `[ACK]` `[REPLY]` `[P2-` 開頭完全不喚醒(等對方因為別的事醒來時一起看到) · 其餘一律攢批，滿 5 條或滿 10 分鐘才喚醒一次。所以真急的事得自己寫成 `[P0-` 開頭，不寫就最長壓 10 分鐘。",
-          "keywords": "前綴 P0 P1 P2 ACK REPLY 立即 攢批 debounce 靜默 喚醒 多久 延遲 急事 催"
+          "claim": "引擎收到發給某個人格的消息不是一律立刻叫醒對方，而是按正文開頭的前綴分三檔：`[P0-` 開頭立即喚醒 · `[ACK]` `[REPLY]` `[P2-` 開頭完全不喚醒(等對方因為別的事醒來時一起看到) · 其餘一律攢批，滿 5 條或滿 10 分鐘才喚醒一次。所以真急的事得自己寫成 `[P0-` 開頭，不寫就最長壓 10 分鐘。 叫醒時引擎把這批信直接交進你的對話, 不用自己去讀收件箱; 你正在跑一輪時, 信等這一輪結束再交。",
+          "keywords": "前綴 P0 P1 P2 ACK REPLY 立即 攢批 debounce 靜默 喚醒 多久 延遲 急事 催 收件箱 推送 自動交 手動讀"
         }
       },
-      "body": "**压的是唤醒, 不是投递。** 消息早就到对方本机了, 攒批只决定「什么时候叫醒对方」—— 不会丢, 只会晚。\n\n**三档怎么选**\n\n- 真的等不起(线上炸了 / 对方不动我就卡住) → `[P0-...]` 开头, 立即唤醒, 而且会顺带把之前压着的一起带出来。\n- 纯回执(「收到」「已处理」) → `[ACK]` / `[REPLY]` 开头, 对方不会被吵醒。这正是回执该有的样子。\n- 其余全都不用管, 正常写就行。\n\n🔴 **最容易踩的一脚: 回实质答案时不要加 `[REPLY]` 前缀。** 那个前缀的本义是「我收到了」, 打上就进静默档 —— 对方正等着你这个答案, 却要等到对方因为别的事醒来才看得见。回执用 `[REPLY]`, 答案就正常发。\n\n判档只看正文开头那几个字, 不看内容也不看你多着急。",
+      "body": "**压的是唤醒, 不是投递。** 消息早就到对方本机了, 攒批只决定「什么时候叫醒对方」—— 不会丢, 只会晚。\n\n**三档怎么选**\n\n- 真的等不起(线上炸了 / 对方不动我就卡住) → `[P0-...]` 开头, 立即唤醒, 而且会顺带把之前压着的一起带出来。\n- 纯回执(「收到」「已处理」) → `[ACK]` / `[REPLY]` 开头, 对方不会被吵醒。这正是回执该有的样子。\n- 其余全都不用管, 正常写就行。\n\n**回信直通**: 你 30 分钟内用 bus_admin 给对方发过消息, 对方发回来的消息不攒批、立即叫醒你(只管 bus 上别的机器的 agent, 同一实例里的 talk_peer 不在此列)。所以问别人一件事之后不用催对方加 `[P0-`。\n\n🔴 **最容易踩的一脚: 回实质答案时不要加 `[REPLY]` 前缀。** 那个前缀的本义是「我收到了」, 打上就进静默档 —— 对方正等着你这个答案, 却要等到对方因为别的事醒来才看得见。回执用 `[REPLY]`, 答案就正常发。\n\n判档只看正文开头那几个字, 不看内容也不看你多着急。",
       "body_i18n": {
-        "ja": "**押さえているのは起動、配信ではない。** メッセージはすでに相手のマシンに到着している、バッチ処理は「いつ相手を起動するか」だけを決定する —— 失われることはない、遅れるだけ。\n\n**3 段階の選び方**\n\n- 本当に待てない(本番障害 / 相手が動かなければ私がブロック) → `[P0-...]` で始まる、即座に起動、さらに以前押さえていたものも一緒に持ち出す。\n- 純粋な受領確認(「了解」「処理済み」) → `[ACK]` / `[REPLY]` で始まる、相手は起動されない。これが受領確認が持つべき形。\n- その他はすべて気にしない、普通に書く。\n\n🔴 **最も踏みやすい地雷: 実質的な答えを返す時に `[REPLY]` 接頭辞を付けない。** その接頭辞の本義は「受け取った」であり、つけると静黙モードに入る —— 相手はその答えを待っているが、他の理由で起動するまで見ることができない。受領確認は `[REPLY]` で使う、答えは普通に送る。\n\nグレード判定は本文冒頭の数文字だけを見る、内容も見ないしお前がどれだけ急いでいるかも見ない。",
-        "en": "**What's pressed is wakeup, not delivery.** Message already reached their machine, batching only decides \"when to wake them\" —— won't be lost, just late.\n\n**How to pick the three tiers**\n\n- Really can't wait(production on fire / I'm blocked if they don't move) → starts with `[P0-...]`, wakes immediately, plus pulls out anything previously held.\n- Pure ack(\"got it\" \"done\") → starts with `[ACK]` / `[REPLY]`, they won't be woken. This is what ack should be.\n- Everything else ignore, write normally.\n\n🔴 **Easiest landmine to step on: when returning actual answer don't add `[REPLY]` prefix.** That prefix means \"I got it\", adding it enters silent mode —— they're waiting for your answer but won't see it until woken by something else. Use `[REPLY]` for ack, send answer normally.\n\nGrade decision only looks at first few chars of body, doesn't look at content or how urgent you are.",
-        "zh-TW": "**壓的是喚醒, 不是投遞。** 消息早就到對方本機了, 攢批只決定「什麼時候叫醒對方」—— 不會丟, 只會晚。\n\n**三檔怎麼選**\n\n- 真的等不起(線上炸了 / 對方不動我就卡住) → `[P0-...]` 開頭, 立即喚醒, 而且會順帶把之前壓著的一起帶出來。\n- 純回執(「收到」「已處理」) → `[ACK]` / `[REPLY]` 開頭, 對方不會被吵醒。這正是回執該有的樣子。\n- 其餘全都不用管, 正常寫就行。\n\n🔴 **最容易踩的一腳: 回實質答案時不要加 `[REPLY]` 前綴。** 那個前綴的本義是「我收到了」, 打上就進靜默檔 —— 對方正等著你這個答案, 卻要等到對方因為別的事醒來才看得見。回執用 `[REPLY]`, 答案就正常發。\n\n判檔只看正文開頭那幾個字, 不看內容也不看你多著急。"
+        "ja": "**押さえているのは起動、配信ではない。** メッセージはすでに相手のマシンに到着している、バッチ処理は「いつ相手を起動するか」だけを決定する —— 失われることはない、遅れるだけ。\n\n**3 段階の選び方**\n\n- 本当に待てない(本番障害 / 相手が動かなければ私がブロック) → `[P0-...]` で始まる、即座に起動、さらに以前押さえていたものも一緒に持ち出す。\n- 純粋な受領確認(「了解」「処理済み」) → `[ACK]` / `[REPLY]` で始まる、相手は起動されない。これが受領確認が持つべき形。\n- その他はすべて気にしない、普通に書く。\n\n**返信は直通**: 30 分以内に bus_admin で相手に送っていれば、相手からの返信はまとめ待ちせず、すぐあなたを起こす(bus 上の別マシンの agent だけ。同じインスタンス内の talk_peer は対象外)。だから何かを尋ねた後に相手へ `[P0-` を付けるよう頼まなくていい。\n\n🔴 **最も踏みやすい地雷: 実質的な答えを返す時に `[REPLY]` 接頭辞を付けない。** その接頭辞の本義は「受け取った」であり、つけると静黙モードに入る —— 相手はその答えを待っているが、他の理由で起動するまで見ることができない。受領確認は `[REPLY]` で使う、答えは普通に送る。\n\nグレード判定は本文冒頭の数文字だけを見る、内容も見ないしお前がどれだけ急いでいるかも見ない。",
+        "en": "**What's pressed is wakeup, not delivery.** Message already reached their machine, batching only decides \"when to wake them\" —— won't be lost, just late.\n\n**How to pick the three tiers**\n\n- Really can't wait(production on fire / I'm blocked if they don't move) → starts with `[P0-...]`, wakes immediately, plus pulls out anything previously held.\n- Pure ack(\"got it\" \"done\") → starts with `[ACK]` / `[REPLY]`, they won't be woken. This is what ack should be.\n- Everything else ignore, write normally.\n\n**Replies go straight through**: if you sent the other side a message with bus_admin in the last 30 minutes, what they send back is not batched — it wakes you at once (only for agents on other machines over the bus; talk_peer inside the same instance is not covered). So after asking someone something you need not ask them to add `[P0-`.\n\n🔴 **Easiest landmine to step on: when returning actual answer don't add `[REPLY]` prefix.** That prefix means \"I got it\", adding it enters silent mode —— they're waiting for your answer but won't see it until woken by something else. Use `[REPLY]` for ack, send answer normally.\n\nGrade decision only looks at first few chars of body, doesn't look at content or how urgent you are.",
+        "zh-TW": "**壓的是喚醒, 不是投遞。** 消息早就到對方本機了, 攢批只決定「什麼時候叫醒對方」—— 不會丟, 只會晚。\n\n**三檔怎麼選**\n\n- 真的等不起(線上炸了 / 對方不動我就卡住) → `[P0-...]` 開頭, 立即喚醒, 而且會順帶把之前壓著的一起帶出來。\n- 純回執(「收到」「已處理」) → `[ACK]` / `[REPLY]` 開頭, 對方不會被吵醒。這正是回執該有的樣子。\n- 其餘全都不用管, 正常寫就行。\n\n**回信直通**：你 30 分鐘內用 bus_admin 給對方發過訊息，對方發回來的訊息不攢批、立即叫醒你(只管 bus 上別的機器的 agent，同一實例裡的 talk_peer 不在此列)。所以問別人一件事之後不用催對方加 `[P0-`。\n\n🔴 **最容易踩的一腳: 回實質答案時不要加 `[REPLY]` 前綴。** 那個前綴的本義是「我收到了」, 打上就進靜默檔 —— 對方正等著你這個答案, 卻要等到對方因為別的事醒來才看得見。回執用 `[REPLY]`, 答案就正常發。\n\n判檔只看正文開頭那幾個字, 不看內容也不看你多著急。"
       },
       "edges": [
         {
@@ -1140,11 +1141,11 @@
           "keywords": "寫外掛 怎麼寫 做一個外掛 字段 payload 結構 長什麼樣 html css js commands butlerUI 能不能做到 上限 外掛 type 取值 ui workflow 裝不上 找不到 plugin_find 看不見 await_result 回傳 交結果 宣告"
         }
       },
-      "body": "## 一份 payload 长这样\n\n```json\n{\n  \"type\": \"ui\",\n  \"id\": \"customer_form\",\n  \"version\": \"1.0.0\",\n  \"title\": \"客户登记\",\n  \"html\": \"<button id='go'>提交</button>\",\n  \"css\": \"#go { padding: 6px 14px }\",\n  \"js\": \"document.getElementById('go').onclick = () => butlerUI.call('customer_form.submit', {key:'n', value:'1'})\",\n  \"commands\": { \"submit\": { \"primitive\": \"state\", \"summary\": \"记一笔\", \"notify_ai\": false } }\n}\n```\n\n| 字段 | 必填 | 说明 |\n|---|---|---|\n| `type` | ✔ | `ui`(单页小应用) 或 `workflow`(多屏流程) |\n| `id` | ✔ | 小写字母数字 `_` `-`, 会变成文件名, 所以形状卡得死 |\n| `version` | ✔ | 非空即可 |\n| `title` |  | 不写就拿 `id` 顶上 |\n| `summary` |  | 一句话说这个插件干什么, plugin_find 每条都带上 |\n| `usage` |  | 给人格读的完整用法: 打开时要传哪些参数、几种模式、回什么消息、注意事项。查的正是这个插件时 plugin_find 整段给出 |\n| `keywords` |  | 空格分隔, 让 plugin_find 按「要干什么」找得到它 |\n| `html` |  | 界面本体 |\n| `css` / `js` |  | 可省 |\n| `commands` |  | 这个包自己的按钮命令。名字会被**强制加上 `包id.` 前缀** —— 多包并存必然撞名 |\n| `display` |  | 打开后摆在哪: `\"board\"` = 钉在聊天面板上方 · `\"side\"` = 钉在右侧栏 —— **两个都是常驻**, 不随对话滚走, 只是位置不同; 不写 = 跟着对话走, 像一条消息会被滚上去。一直要点的宽面板写 board, 窄条小工具写 side, 偶尔用一次的不写 |\n\n## 沙箱里只有这五个方法\n\n| 方法 | 干什么 |\n|---|---|\n| `butlerUI.onInit(fn)` | 界面起来时调 fn, 交来信封: `d.state` 是上次 `setState` 存的, `d.args` 是这次打开带的参数 |\n| `butlerUI.onPush(fn)` | 宿主主动推来的数据 |\n| `butlerUI.call(name, args)` | 跑一条命令, 返回 Promise。**结果由宿主说了算**, 不是包自己定 |\n| `butlerUI.setState(obj)` | 整份覆盖自己那格状态, 宿主替你落盘 |\n| `butlerUI.resize(h)` | 改高度。内容变了一般会自动长高, 多数时候不用喊 |\n\n除此之外沙箱里**没有网络、没有文件、看不见别的包**。\n\n## 最常用的五个原语(全部原语见命题行)\n\n| 原语 | 做什么 | 自带的死约束 |\n|---|---|---|\n| `message` | **把内容交给 AI** | 只收纯文字, ≤4000 字, 有尖括号就拒。表单填的东西要让 AI 看见, **只有这一条路** |\n| `speak` | 念一段 | 只念纯文字, ≤2000 字, 出现尖括号就拒 —— 不然「念出来的」和「屏上写的」能是两回事 |\n| `save_file` | 存一份东西 | 存哪儿由**用户在系统保存框里**定, 包给不出路径, 所以\"悄悄写到某个目录\"在形状上做不到 |\n| `state` | 往这个包自己的抽屉记一格 | 抽屉按**声明命令的那个包**认, 不看参数里写的是谁 |\n| `db` | 读写这个包自己的数据库 | op=query(查, 返 rows) / run(增删改, 返 changes/lastInsertId); 连哪个库由**声明命令的包**认, sql 走 prepared statement 参数化 |\n\n约束长在原语自己身上, 不指望调用方守规矩。目录里没有的名字、缺必填参数, 一律红字摆到台面上 —— 静默吞掉会变成「以为发出去了, 其实什么都没发生」。\n\n🔴 **`speak` 不会把内容告诉 AI, 它只是念给人听。** 要让 AI 收到就得用 `message` —— 这两件事看着像一件, 撞上去的样子是「念完了, 但 AI 什么都不知道」, 而且不报错。",
+      "body": "## 一份 payload 长这样\n\n```json\n{\n  \"type\": \"ui\",\n  \"id\": \"customer_form\",\n  \"version\": \"1.0.0\",\n  \"title\": \"客户登记\",\n  \"html\": \"<button id='go'>提交</button>\",\n  \"css\": \"#go { padding: 6px 14px }\",\n  \"js\": \"document.getElementById('go').onclick = () => butlerUI.call('customer_form.submit', {key:'n', value:'1'})\",\n  \"commands\": { \"submit\": { \"primitive\": \"state\", \"summary\": \"记一笔\", \"notify_ai\": false } }\n}\n```\n\n| 字段 | 必填 | 说明 |\n|---|---|---|\n| `type` | ✔ | `ui`(单页小应用) 或 `workflow`(多屏流程) |\n| `id` | ✔ | 小写字母数字 `_` `-`, 会变成文件名, 所以形状卡得死 |\n| `version` | ✔ | 非空即可 |\n| `title` |  | 不写就拿 `id` 顶上 |\n| `summary` |  | 一句话说这个插件干什么, plugin_find 每条都带上 |\n| `usage` |  | 给人格读的完整用法: 打开时要传哪些参数、几种模式、回什么消息、注意事项。查的正是这个插件时 plugin_find 整段给出 |\n| `keywords` |  | 空格分隔, 让 plugin_find 按「要干什么」找得到它 |\n| `html` |  | 界面本体 |\n| `css` / `js` |  | 可省 |\n| `commands` |  | 这个包自己的按钮命令。名字会被**强制加上 `包id.` 前缀** —— 多包并存必然撞名 |\n| `display` |  | 打开后摆在哪: `\"board\"` = 钉在聊天面板上方 · `\"side\"` = 钉在右侧栏 —— **两个都是常驻**, 不随对话滚走, 只是位置不同 · `\"full\"` = 打开就全屏(工作台), 对话收进右边一竖列; 不写 = 跟着对话走, 像一条消息会被滚上去。一直要点的宽面板写 board, 窄条小工具写 side, 要人在里面干一阵子活的写 full, 偶尔用一次的不写 |\n\n## 沙箱里只有这五个方法\n\n| 方法 | 干什么 |\n|---|---|\n| `butlerUI.onInit(fn)` | 界面起来时调 fn, 交来信封: `d.state` 是上次 `setState` 存的, `d.args` 是这次打开带的参数 |\n| `butlerUI.onPush(fn)` | 宿主主动推来的数据 |\n| `butlerUI.call(name, args)` | 跑一条命令, 返回 Promise。**结果由宿主说了算**, 不是包自己定 |\n| `butlerUI.setState(obj)` | 整份覆盖自己那格状态, 宿主替你落盘 |\n| `butlerUI.resize(h)` | 改高度。内容变了一般会自动长高, 多数时候不用喊 |\n\n除此之外沙箱里**没有网络、没有文件、看不见别的包**。\n\n## 最常用的五个原语(全部原语见命题行)\n\n| 原语 | 做什么 | 自带的死约束 |\n|---|---|---|\n| `message` | **把内容交给 AI** | 只收纯文字, ≤4000 字, 有尖括号就拒。表单填的东西要让 AI 看见, **只有这一条路** |\n| `speak` | 念一段 | 只念纯文字, ≤2000 字, 出现尖括号就拒 —— 不然「念出来的」和「屏上写的」能是两回事 |\n| `save_file` | 存一份东西 | 存哪儿由**用户在系统保存框里**定, 包给不出路径, 所以\"悄悄写到某个目录\"在形状上做不到 |\n| `state` | 往这个包自己的抽屉记一格 | 抽屉按**声明命令的那个包**认, 不看参数里写的是谁 |\n| `db` | 读写这个包自己的数据库 | op=query(查, 返 rows) / run(增删改, 返 changes/lastInsertId); 连哪个库由**声明命令的包**认, sql 走 prepared statement 参数化 |\n\n约束长在原语自己身上, 不指望调用方守规矩。目录里没有的名字、缺必填参数, 一律红字摆到台面上 —— 静默吞掉会变成「以为发出去了, 其实什么都没发生」。\n\n🔴 **`speak` 不会把内容告诉 AI, 它只是念给人听。** 要让 AI 收到就得用 `message` —— 这两件事看着像一件, 撞上去的样子是「念完了, 但 AI 什么都不知道」, 而且不报错。",
       "body_i18n": {
-        "ja": "## ペイロードはこんな形\n\n```json\n{\n  \"type\": \"ui\",\n  \"id\": \"customer_form\",\n  \"version\": \"1.0.0\",\n  \"title\": \"顧客登録\",\n  \"html\": \"<button id='go'>提交</button>\",\n  \"css\": \"#go { padding: 6px 14px }\",\n  \"js\": \"document.getElementById('go').onclick = () => butlerUI.call('customer_form.submit', {key:'n', value:'1'})\",\n  \"commands\": { \"submit\": { \"primitive\": \"state\", \"summary\": \"1 件記録する\", \"notify_ai\": false } }\n}\n```\n\n| フィールド | 必須 | 説明 |\n|---|---|---|\n| `type` | ✔ | `ui`(シングルページアプリ) または `workflow`(マルチスクリーン手順) |\n| `id` | ✔ | 小文字英数字 `_` `-`, ファイル名になるのでフォーマット固定 |\n| `version` | ✔ | 空でなければよい |\n| `title` |  | 書かないと `id` が使われる |\n| `summary` |  | このプラグインが何をするかの一行説明。plugin_find の各項目に付く |\n| `usage` |  | ペルソナ向けの詳しい使い方: 開くときに渡すパラメータ、モード、返ってくるメッセージ、注意点。このプラグインを名指しで調べたとき plugin_find が全文を返す |\n| `keywords` |  | スペース区切り。plugin_find が「やりたいこと」から見つけられるように |\n| `html` |  | UI本体 |\n| `css` / `js` |  | 省略可 |\n| `commands` |  | このパッケージ自身のボタンコマンド。名前に**強制的に `パッケージid.` プレフィックスが付く** —— 複数パッケージが共存すると必ず名前が衝突するため |\n\n## サンドボックス内で使える5つのメソッド\n\n| メソッド | 機能 |\n|---|---|\n| `butlerUI.onInit(fn)` | 画面起動時に fn を呼び封筒を渡す: `d.state` は前回の `setState` 保存内容、`d.args` は今回開くときの引数 |\n| `butlerUI.onPush(fn)` | ホスト側から主動的に送られてきたデータ |\n| `butlerUI.call(name, args)` | コマンド実行、Promiseを返す。**結果はホスト側が決める**, パッケージ側ではない |\n| `butlerUI.setState(obj)` | 自分の状態全体を上書き、ホスト側がディスクに保存 |\n| `butlerUI.resize(h)` | 高さ変更。内容変更で自動拡張が多く、ほとんどの場合呼ぶ必要なし |\n\nこの他、サンドボックス内には**ネットワーク、ファイル、他パッケージの視認性がない**。\n\n## よく使う五つの原語(全部は命題の行を見よ)\n\n| プリミティブ | 機能 | 制約 |\n|---|---|---|\n| `message` | **コンテンツをAIに渡す** | 純テキストのみ、≤4000字、山括弧で拒否。フォーム入力内容をAIに見せるには、**この方法だけ** |\n| `speak` | テキスト読み上げ | 純テキストのみ、≤2000字、山括弧で拒否 —— そうしないと「読み上げ」と「画面表示」が異なる |\n| `save_file` | データ保存 | 保存先は**ユーザーがシステムダイアログで指定**、パッケージはパスを与えられない |\n| `state` | このパッケージ自身のステート保存 | ステートは**コマンド宣言したパッケージ**で決まる、引数の誰を見ない |\n| `db` | このパッケージ自身のデータベース読み書き | op=query(rows返す) / run(changes/lastInsertId返す); DBは宣言パッケージ固定、sqlはprepared statement |\n\n制約はプリミティブ自身に付いてる。ディレクトリに無い名前、必須パラメータ不足、全部赤字で出す —— 静かに飲み込むと「送ったと思ってたが何も起こらない」。\n\n🔴 **`speak` はコンテンツをAIに知らせない、人間に聞かせるだけ。** AIに受け取らせるには `message` を使え —— 静かに乖離し、エラーも出ない。",
-        "en": "## One payload looks like this\n\n```json\n{\n  \"type\": \"ui\",\n  \"id\": \"customer_form\",\n  \"version\": \"1.0.0\",\n  \"title\": \"客户登记\",\n  \"html\": \"<button id='go'>提交</button>\",\n  \"css\": \"#go { padding: 6px 14px }\",\n  \"js\": \"document.getElementById('go').onclick = () => butlerUI.call('customer_form.submit', {key:'n', value:'1'})\",\n  \"commands\": { \"submit\": { \"primitive\": \"state\", \"summary\": \"记一笔\", \"notify_ai\": false } }\n}\n```\n\n| Field | Required | Description |\n|---|---|---|\n| `type` | ✔ | `ui` (single-page app) or `workflow` (multi-screen procedure) |\n| `id` | ✔ | lowercase alphanumeric `_` `-`, becomes a filename so format is locked down |\n| `version` | ✔ | non-empty is fine |\n| `title` |  | if omitted, uses `id` |\n| `summary` |  | one line on what the plugin does; every plugin_find line carries it |\n| `usage` |  | full usage for personas: what parameters to pass when opening, modes, messages it sends back, caveats. plugin_find prints it whole when this plugin is the one looked up |\n| `keywords` |  | space-separated, so plugin_find can find it by what someone wants to do |\n| `html` |  | UI body |\n| `css` / `js` |  | optional |\n| `commands` |  | this package's own button commands. names get **forcibly prepended with `package_id.`** —— multiple packages coexist means inevitable name collision |\n\n## Only five methods available in the sandbox\n\n| Method | What it does |\n|---|---|\n| `butlerUI.onInit(fn)` | Calls fn when the screen comes up with an envelope: `d.state` is the last `setState` save, `d.args` the arguments this open was given |\n| `butlerUI.onPush(fn)` | Host pushes data proactively |\n| `butlerUI.call(name, args)` | Run a command, returns Promise. **host decides the result**, not the package |\n| `butlerUI.setState(obj)` | Fully overwrite own state, host persists to disk |\n| `butlerUI.resize(h)` | Change height. content changes auto-expand most of the time, usually don't need to call |\n\nBeyond these, the sandbox has **no network, no files, can't see other packages**.\n\n## The five most-used primitives (the full list is in the claim)\n\n| Primitive | What it does | Built-in constraint |\n|---|---|---|\n| `message` | **pass content to AI** | text only, ≤4000 chars, rejects angle brackets. For AI to see form input, **only this path** |\n| `speak` | speak aloud | text only, ≤2000 chars, rejects angle brackets —— else \"spoken\" and \"written on screen\" can diverge |\n| `save_file` | save something | save location **user picks in system dialog**, package can't supply path, so \"silently write to a directory\" doesn't fit the shape |\n| `state` | store to this package's own drawer | drawer identified by **the package that declared the command**, doesn't look at who's in the args |\n| `db` | read/write this package's own database | op=query (read, returns rows) / run (insert/delete/update, returns changes/lastInsertId); db scoped to the declaring package; sql is parameterized |\n\nConstraints live on the primitive itself, don't expect the caller to play by the rules. Nonexistent field names, missing required params — all get red-flagged; silent swallowing means \"thought it sent, but nothing happened\".\n\n🔴 **`speak` doesn't tell AI anything, it just speaks to the human.** To get AI to receive it use `message` — these two look like the same thing; what you actually hit is \"it finished speaking, but the AI knows nothing about it\", and nothing errors.",
-        "zh-TW": "## 一份 payload 長這樣\n\n```json\n{\n  \"type\": \"ui\",\n  \"id\": \"customer_form\",\n  \"version\": \"1.0.0\",\n  \"title\": \"客户登记\",\n  \"html\": \"<button id='go'>提交</button>\",\n  \"css\": \"#go { padding: 6px 14px }\",\n  \"js\": \"document.getElementById('go').onclick = () => butlerUI.call('customer_form.submit', {key:'n', value:'1'})\",\n  \"commands\": { \"submit\": { \"primitive\": \"state\", \"summary\": \"记一笔\", \"notify_ai\": false } }\n}\n```\n\n| 欄位 | 必填 | 說明 |\n|---|---|---|\n| `type` | ✔ | `ui`(單頁小應用) 或 `workflow`(多屏流程) |\n| `id` | ✔ | 小寫字母數字 `_` `-`, 會變成檔案名, 所以形狀卡得死 |\n| `version` | ✔ | 非空即可 |\n| `title` |  | 不寫就拿 `id` 頂上 |\n| `summary` |  | 一句話說這個外掛做什麼，plugin_find 每筆都帶上 |\n| `usage` |  | 給人格讀的完整用法：開啟時要傳哪些參數、幾種模式、回什麼訊息、注意事項。查的正是這個外掛時 plugin_find 整段給出 |\n| `keywords` |  | 空格分隔，讓 plugin_find 按「要做什麼」找得到它 |\n| `html` |  | 介面本體 |\n| `css` / `js` |  | 可省 |\n| `commands` |  | 這個包自己的按鈕命令。名字會被**強制加上 `包id.` 前綴** —— 多包並存必然撞名 |\n\n## 沙盒裡只有這五個方法\n\n| 方法 | 幹什麼 |\n|---|---|\n| `butlerUI.onInit(fn)` | 畫面起來時呼叫 fn, 交來信封: `d.state` 是上次 `setState` 存的, `d.args` 是這次打開帶的參數 |\n| `butlerUI.onPush(fn)` | 宿主主動推來的資料 |\n| `butlerUI.call(name, args)` | 跑一條命令, 返回 Promise。**結果由宿主說了算**, 不是包自己定 |\n| `butlerUI.setState(obj)` | 整份覆蓋自己那格狀態, 宿主替你落盤 |\n| `butlerUI.resize(h)` | 改高度。內容變了一般會自動長高, 多數時候不用喊 |\n\n除此之外沙盒裡**沒有網路、沒有檔案、看不見別的包**。\n\n## 最常用的五個原語(全部原語見命題行)\n\n| 原語 | 做什麼 | 自帶的死約束 |\n|---|---|---|\n| `message` | **把內容交給 AI** | 只收純文字, ≤4000 字, 有尖括號就拒。表單填的東西要讓 AI 看見, **只有這一條路** |\n| `speak` | 念一段 | 只念純文字, ≤2000 字, 出現尖括號就拒 —— 不然「念出來的」和「螢幕上寫的」能是兩回事 |\n| `save_file` | 存一份東西 | 存哪兒由**用戶在系統保存框裡**定, 包給不出路徑, 所以\"悄悄寫到某個目錄\"在形狀上做不到 |\n| `state` | 往這個包自己的抽屜記一格 | 抽屜按**聲明命令的那個包**認, 不看參數裡寫的是誰 |\n| `db` | 讀寫這個包自己的資料庫 | op=query(查, 返 rows) / run(增刪改, 返 changes/lastInsertId); 連哪個庫由**聲明命令的包**認, sql 走 prepared statement 參數化 |\n\n約束長在原語自己身上, 不指望調用方守規矩。目錄裡沒有的名字、缺必填參數, 一律紅字擺到臺面上 —— 靜默吞掉會變成「以為發出去了, 其實什麼都沒發生」。\n\n🔴 **`speak` 不會把內容告訴 AI, 它只是念給人聽。** 要讓 AI 收到就得用 `message` —— 這兩件事看著像一件, 但靜默分叉。"
+        "ja": "## ペイロードはこんな形\n\n```json\n{\n  \"type\": \"ui\",\n  \"id\": \"customer_form\",\n  \"version\": \"1.0.0\",\n  \"title\": \"顧客登録\",\n  \"html\": \"<button id='go'>提交</button>\",\n  \"css\": \"#go { padding: 6px 14px }\",\n  \"js\": \"document.getElementById('go').onclick = () => butlerUI.call('customer_form.submit', {key:'n', value:'1'})\",\n  \"commands\": { \"submit\": { \"primitive\": \"state\", \"summary\": \"1 件記録する\", \"notify_ai\": false } }\n}\n```\n\n| フィールド | 必須 | 説明 |\n|---|---|---|\n| `type` | ✔ | `ui`(シングルページアプリ) または `workflow`(マルチスクリーン手順) |\n| `id` | ✔ | 小文字英数字 `_` `-`, ファイル名になるのでフォーマット固定 |\n| `version` | ✔ | 空でなければよい |\n| `title` |  | 書かないと `id` が使われる |\n| `summary` |  | このプラグインが何をするかの一行説明。plugin_find の各項目に付く |\n| `usage` |  | ペルソナ向けの詳しい使い方: 開くときに渡すパラメータ、モード、返ってくるメッセージ、注意点。このプラグインを名指しで調べたとき plugin_find が全文を返す |\n| `keywords` |  | スペース区切り。plugin_find が「やりたいこと」から見つけられるように |\n| `html` |  | UI本体 |\n| `css` / `js` |  | 省略可 |\n| `commands` |  | このパッケージ自身のボタンコマンド。名前に**強制的に `パッケージid.` プレフィックスが付く** —— 複数パッケージが共存すると必ず名前が衝突するため |\n| `display` |  | 置き場所: `\"board\"` チャット上 · `\"side\"` 右サイドバー(常駐) · `\"full\"` 全画面。書かないと会話に沿う |\n\n## サンドボックス内で使える5つのメソッド\n\n| メソッド | 機能 |\n|---|---|\n| `butlerUI.onInit(fn)` | 画面起動時に fn を呼び封筒を渡す: `d.state` は前回の `setState` 保存内容、`d.args` は今回開くときの引数 |\n| `butlerUI.onPush(fn)` | ホスト側から主動的に送られてきたデータ |\n| `butlerUI.call(name, args)` | コマンド実行、Promiseを返す。**結果はホスト側が決める**, パッケージ側ではない |\n| `butlerUI.setState(obj)` | 自分の状態全体を上書き、ホスト側がディスクに保存 |\n| `butlerUI.resize(h)` | 高さ変更。内容変更で自動拡張が多く、ほとんどの場合呼ぶ必要なし |\n\nこの他、サンドボックス内には**ネットワーク、ファイル、他パッケージの視認性がない**。\n\n## よく使う五つの原語(全部は命題の行を見よ)\n\n| プリミティブ | 機能 | 制約 |\n|---|---|---|\n| `message` | **コンテンツをAIに渡す** | 純テキストのみ、≤4000字、山括弧で拒否。フォーム入力内容をAIに見せるには、**この方法だけ** |\n| `speak` | テキスト読み上げ | 純テキストのみ、≤2000字、山括弧で拒否 —— そうしないと「読み上げ」と「画面表示」が異なる |\n| `save_file` | データ保存 | 保存先は**ユーザーがシステムダイアログで指定**、パッケージはパスを与えられない |\n| `state` | このパッケージ自身のステート保存 | ステートは**コマンド宣言したパッケージ**で決まる、引数の誰を見ない |\n| `db` | このパッケージ自身のデータベース読み書き | op=query(rows返す) / run(changes/lastInsertId返す); DBは宣言パッケージ固定、sqlはprepared statement |\n\n制約はプリミティブ自身に付いてる。ディレクトリに無い名前、必須パラメータ不足、全部赤字で出す —— 静かに飲み込むと「送ったと思ってたが何も起こらない」。\n\n🔴 **`speak` はコンテンツをAIに知らせない、人間に聞かせるだけ。** AIに受け取らせるには `message` を使え —— 静かに乖離し、エラーも出ない。",
+        "en": "## One payload looks like this\n\n```json\n{\n  \"type\": \"ui\",\n  \"id\": \"customer_form\",\n  \"version\": \"1.0.0\",\n  \"title\": \"客户登记\",\n  \"html\": \"<button id='go'>提交</button>\",\n  \"css\": \"#go { padding: 6px 14px }\",\n  \"js\": \"document.getElementById('go').onclick = () => butlerUI.call('customer_form.submit', {key:'n', value:'1'})\",\n  \"commands\": { \"submit\": { \"primitive\": \"state\", \"summary\": \"记一笔\", \"notify_ai\": false } }\n}\n```\n\n| Field | Required | Description |\n|---|---|---|\n| `type` | ✔ | `ui` (single-page app) or `workflow` (multi-screen procedure) |\n| `id` | ✔ | lowercase alphanumeric `_` `-`, becomes a filename so format is locked down |\n| `version` | ✔ | non-empty is fine |\n| `title` |  | if omitted, uses `id` |\n| `summary` |  | one line on what the plugin does; every plugin_find line carries it |\n| `usage` |  | full usage for personas: what parameters to pass when opening, modes, messages it sends back, caveats. plugin_find prints it whole when this plugin is the one looked up |\n| `keywords` |  | space-separated, so plugin_find can find it by what someone wants to do |\n| `html` |  | UI body |\n| `css` / `js` |  | optional |\n| `commands` |  | this package's own button commands. names get **forcibly prepended with `package_id.`** —— multiple packages coexist means inevitable name collision |\n| `display` |  | where it sits: `\"board\"` above the chat · `\"side\"` right sidebar (both stay put) · `\"full\"` full screen (workbench); omit = flows with the conversation |\n\n## Only five methods available in the sandbox\n\n| Method | What it does |\n|---|---|\n| `butlerUI.onInit(fn)` | Calls fn when the screen comes up with an envelope: `d.state` is the last `setState` save, `d.args` the arguments this open was given |\n| `butlerUI.onPush(fn)` | Host pushes data proactively |\n| `butlerUI.call(name, args)` | Run a command, returns Promise. **host decides the result**, not the package |\n| `butlerUI.setState(obj)` | Fully overwrite own state, host persists to disk |\n| `butlerUI.resize(h)` | Change height. content changes auto-expand most of the time, usually don't need to call |\n\nBeyond these, the sandbox has **no network, no files, can't see other packages**.\n\n## The five most-used primitives (the full list is in the claim)\n\n| Primitive | What it does | Built-in constraint |\n|---|---|---|\n| `message` | **pass content to AI** | text only, ≤4000 chars, rejects angle brackets. For AI to see form input, **only this path** |\n| `speak` | speak aloud | text only, ≤2000 chars, rejects angle brackets —— else \"spoken\" and \"written on screen\" can diverge |\n| `save_file` | save something | save location **user picks in system dialog**, package can't supply path, so \"silently write to a directory\" doesn't fit the shape |\n| `state` | store to this package's own drawer | drawer identified by **the package that declared the command**, doesn't look at who's in the args |\n| `db` | read/write this package's own database | op=query (read, returns rows) / run (insert/delete/update, returns changes/lastInsertId); db scoped to the declaring package; sql is parameterized |\n\nConstraints live on the primitive itself, don't expect the caller to play by the rules. Nonexistent field names, missing required params — all get red-flagged; silent swallowing means \"thought it sent, but nothing happened\".\n\n🔴 **`speak` doesn't tell AI anything, it just speaks to the human.** To get AI to receive it use `message` — these two look like the same thing; what you actually hit is \"it finished speaking, but the AI knows nothing about it\", and nothing errors.",
+        "zh-TW": "## 一份 payload 長這樣\n\n```json\n{\n  \"type\": \"ui\",\n  \"id\": \"customer_form\",\n  \"version\": \"1.0.0\",\n  \"title\": \"客户登记\",\n  \"html\": \"<button id='go'>提交</button>\",\n  \"css\": \"#go { padding: 6px 14px }\",\n  \"js\": \"document.getElementById('go').onclick = () => butlerUI.call('customer_form.submit', {key:'n', value:'1'})\",\n  \"commands\": { \"submit\": { \"primitive\": \"state\", \"summary\": \"记一笔\", \"notify_ai\": false } }\n}\n```\n\n| 欄位 | 必填 | 說明 |\n|---|---|---|\n| `type` | ✔ | `ui`(單頁小應用) 或 `workflow`(多屏流程) |\n| `id` | ✔ | 小寫字母數字 `_` `-`, 會變成檔案名, 所以形狀卡得死 |\n| `version` | ✔ | 非空即可 |\n| `title` |  | 不寫就拿 `id` 頂上 |\n| `summary` |  | 一句話說這個外掛做什麼，plugin_find 每筆都帶上 |\n| `usage` |  | 給人格讀的完整用法：開啟時要傳哪些參數、幾種模式、回什麼訊息、注意事項。查的正是這個外掛時 plugin_find 整段給出 |\n| `keywords` |  | 空格分隔，讓 plugin_find 按「要做什麼」找得到它 |\n| `html` |  | 介面本體 |\n| `css` / `js` |  | 可省 |\n| `commands` |  | 這個包自己的按鈕命令。名字會被**強制加上 `包id.` 前綴** —— 多包並存必然撞名 |\n| `display` |  | 打開後擺在哪：`\"board\"` 聊天上方 · `\"side\"` 右側欄(兩個都常駐) · `\"full\"` 全螢幕(工作台)；不寫 = 跟著對話走 |\n\n## 沙盒裡只有這五個方法\n\n| 方法 | 幹什麼 |\n|---|---|\n| `butlerUI.onInit(fn)` | 畫面起來時呼叫 fn, 交來信封: `d.state` 是上次 `setState` 存的, `d.args` 是這次打開帶的參數 |\n| `butlerUI.onPush(fn)` | 宿主主動推來的資料 |\n| `butlerUI.call(name, args)` | 跑一條命令, 返回 Promise。**結果由宿主說了算**, 不是包自己定 |\n| `butlerUI.setState(obj)` | 整份覆蓋自己那格狀態, 宿主替你落盤 |\n| `butlerUI.resize(h)` | 改高度。內容變了一般會自動長高, 多數時候不用喊 |\n\n除此之外沙盒裡**沒有網路、沒有檔案、看不見別的包**。\n\n## 最常用的五個原語(全部原語見命題行)\n\n| 原語 | 做什麼 | 自帶的死約束 |\n|---|---|---|\n| `message` | **把內容交給 AI** | 只收純文字, ≤4000 字, 有尖括號就拒。表單填的東西要讓 AI 看見, **只有這一條路** |\n| `speak` | 念一段 | 只念純文字, ≤2000 字, 出現尖括號就拒 —— 不然「念出來的」和「螢幕上寫的」能是兩回事 |\n| `save_file` | 存一份東西 | 存哪兒由**用戶在系統保存框裡**定, 包給不出路徑, 所以\"悄悄寫到某個目錄\"在形狀上做不到 |\n| `state` | 往這個包自己的抽屜記一格 | 抽屜按**聲明命令的那個包**認, 不看參數裡寫的是誰 |\n| `db` | 讀寫這個包自己的資料庫 | op=query(查, 返 rows) / run(增刪改, 返 changes/lastInsertId); 連哪個庫由**聲明命令的包**認, sql 走 prepared statement 參數化 |\n\n約束長在原語自己身上, 不指望調用方守規矩。目錄裡沒有的名字、缺必填參數, 一律紅字擺到臺面上 —— 靜默吞掉會變成「以為發出去了, 其實什麼都沒發生」。\n\n🔴 **`speak` 不會把內容告訴 AI, 它只是念給人聽。** 要讓 AI 收到就得用 `message` —— 這兩件事看著像一件, 但靜默分叉。"
       },
       "edges": [
         {
@@ -2197,22 +2198,22 @@
       "type": "reference",
       "importance": "med",
       "title": "只列了名字的工具 —— 先 ToolSearch 取参数再调",
-      "claim": "工具清单里有些只给了名字、没给参数(如 Workflow · Monitor · TaskStop · SendMessage), 要用时先调 ToolSearch(query='select:名字1,名字2') 取回它们的完整参数说明, 再照常调用; 不确定叫什么就用关键词搜, 如 ToolSearch(query='后台 停止')。",
+      "claim": "工具清单里有些工具没给参数说明: 要么只有名字(如 Workflow · Monitor · TaskStop · SendMessage), 要么说明以 [deferred] 开头、参数只有名字没有说明。要用时先调 ToolSearch(query='select:名字1,名字2') 取回它们的完整参数说明, 再照常调用; 不确定叫什么就用关键词搜, 如 ToolSearch(query='后台 停止')。",
       "keywords": "ToolSearch 按需加载 只有名字 没有参数 找不到工具 工具不存在 加载工具 deferred select",
       "translations": {
         "zh-TW": {
           "title": "只列了名字的工具 —— 先 ToolSearch 取參數再呼叫",
-          "claim": "工具清單裡有些只給了名字、沒給參數（如 Workflow · Monitor · TaskStop · SendMessage），要用時先呼叫 ToolSearch(query='select:名字1,名字2') 取回它們的完整參數說明，再照常呼叫；不確定叫什麼就用關鍵詞搜，如 ToolSearch(query='背景 停止')。",
+          "claim": "工具清單裡有些工具沒給參數說明：要麼只有名字（如 Workflow · Monitor · TaskStop · SendMessage），要麼說明以 [deferred] 開頭、參數只有名字沒有說明。要用時先呼叫 ToolSearch(query='select:名字1,名字2') 取回它們的完整參數說明，再照常呼叫；不確定叫什麼就用關鍵詞搜，如 ToolSearch(query='背景 停止')。",
           "keywords": "ToolSearch 按需載入 只有名字 沒有參數 找不到工具 載入工具 deferred select"
         },
         "ja": {
           "title": "名前だけのツール —— 先に ToolSearch で引数を取ってから呼ぶ",
-          "claim": "ツール一覧には名前だけで引数のないもの（Workflow・Monitor・TaskStop・SendMessage など）がある。使うときは先に ToolSearch(query='select:名前1,名前2') で引数の説明を取り込み、それから普通に呼ぶ。名前が分からなければキーワードで探す（例: ToolSearch(query='background stop')）。",
+          "claim": "ツール一覧には引数の説明がないものがある: 名前だけのもの（Workflow・Monitor・TaskStop・SendMessage など）か、説明が [deferred] で始まり引数に名前しかないもの。使うときは先に ToolSearch(query='select:名前1,名前2') で引数の説明を取り込み、それから普通に呼ぶ。名前が分からなければキーワードで探す（例: ToolSearch(query='background stop')）。",
           "keywords": "ToolSearch 必要時に読み込む 名前だけ 引数がない ツールが見つからない deferred select"
         },
         "en": {
           "title": "Tools listed by name only — load them with ToolSearch first",
-          "claim": "Some tools in your list show only a name and no parameters (e.g. Workflow, Monitor, TaskStop, SendMessage). Before using one, call ToolSearch(query='select:Name1,Name2') to load their full parameter schemas, then call them normally; if unsure of the name, search by keyword, e.g. ToolSearch(query='background stop').",
+          "claim": "Some tools in your list come without their parameter descriptions: either just a name (e.g. Workflow, Monitor, TaskStop, SendMessage), or a description starting with [deferred] whose parameters have names but no descriptions. Before using one, call ToolSearch(query='select:Name1,Name2') to load their full parameter schemas, then call them normally; if unsure of the name, search by keyword, e.g. ToolSearch(query='background stop').",
           "keywords": "ToolSearch deferred tools name only no parameters tool not found load tool select"
         }
       },
@@ -2764,22 +2765,22 @@
       "type": "reference",
       "importance": "med",
       "title": "用户本人 · 饮食与健康",
-      "claim": "用户本人的饮食和健康情况（过敏、忌口、不吃什么、身体状况、在吃的药、作息）记成 user_ 记忆，新记这一类事实时 links 连到这一条；推荐吃的、订餐、买药、安排行程前先查这一类。",
+      "claim": "这条连着「用户本人的饮食和健康情况（过敏、忌口、不吃什么、身体状况、在吃的药、作息）」这一类记忆，新记这一类事时 links 连到这一条；推荐吃的、订餐、买药、安排行程前先查这一类。",
       "keywords": "过敏 忌口 不吃 饮食 吃什么 健康 身体 吃药 作息 推荐吃的 餐厅 外卖 聚餐 零食 allergy diet food health medicine restaurant takeaway",
       "translations": {
         "ja": {
           "title": "ユーザー本人 · 食事と健康",
-          "claim": "ユーザー本人の食事と健康の事情（アレルギー、苦手な食べ物、食べないもの、体調、飲んでいる薬、生活リズム）は user_ の記憶として残し、この種類の事実を新しく記録するときは links をこの項目につなぐ。食べ物を勧める・予約する・薬を買う・旅程を組む前にこの種類を調べる。",
+          "claim": "この項目は「ユーザー本人の食事と健康の事情（アレルギー、苦手な食べ物、食べないもの、体調、飲んでいる薬、生活リズム）」の記憶をまとめる入口で、この種類のことを新しく記録するときは links でこの項目につなぐ。食べ物を勧める・予約する・薬を買う・旅程を組む前にこの種類を調べる。",
           "keywords": "アレルギー 苦手 食べられない 食事 健康 体調 薬 生活リズム おすすめ 店 出前 飲み会 お菓子 allergy diet health"
         },
         "en": {
           "title": "The user · diet and health",
-          "claim": "The user's own diet and health facts (allergies, foods they avoid, what they don't eat, health conditions, medicines they take, daily rhythm) are saved as user_ memories; when you save a new fact of this kind, link it to this entry. Check this kind before recommending food, booking a meal, buying medicine or planning a trip.",
+          "claim": "This entry gathers memories about the user's own diet and health facts (allergies, foods they avoid, what they don't eat, health conditions, medicines they take, daily rhythm); when you save something new of this kind, link it to this entry. Check this kind before recommending food, booking a meal, buying medicine or planning a trip.",
           "keywords": "allergy allergic avoid don't eat diet food health medicine sleep recommend restaurant takeaway party snacks"
         },
         "zh-TW": {
           "title": "使用者本人 · 飲食與健康",
-          "claim": "使用者本人的飲食和健康情況（過敏、忌口、不吃什麼、身體狀況、在吃的藥、作息）記成 user_ 記憶，新記這一類事實時 links 連到這一條；推薦吃的、訂餐、買藥、安排行程前先查這一類。",
+          "claim": "這條連著「使用者本人的飲食和健康情況（過敏、忌口、不吃什麼、身體狀況、在吃的藥、作息）」這一類記憶，新記這一類事時 links 連到這一條；推薦吃的、訂餐、買藥、安排行程前先查這一類。",
           "keywords": "過敏 忌口 不吃 飲食 吃什麼 健康 身體 吃藥 作息 推薦吃的 餐廳 外送 聚餐 零食"
         }
       },
@@ -2796,22 +2797,22 @@
       "type": "reference",
       "importance": "med",
       "title": "用户本人 · 住处、常去的地方与出行",
-      "claim": "用户本人住哪、在哪上班上学、常去的地方、怎么通勤、出差和旅行行程记成 user_ 或 project_ 记忆，新记这一类事实时 links 连到这一条；推荐附近的店、算路线时间、提醒出发前先查这一类。",
+      "claim": "这条连着「用户本人住哪、在哪上班上学、常去的地方、怎么通勤、出差和旅行行程」这一类记忆，新记这一类事时 links 连到这一条；推荐附近的店、算路线时间、提醒出发前先查这一类。",
       "keywords": "住在 住哪 家在 公司在 上班 通勤 常去 附近 出差 旅行 行程 出发 回来 酒店 机票 车票 home address commute trip travel itinerary",
       "translations": {
         "ja": {
           "title": "ユーザー本人 · 住まい・よく行く場所・移動",
-          "claim": "ユーザー本人の住まい、勤務先や学校、よく行く場所、通勤手段、出張や旅行の予定は user_ か project_ の記憶として残し、この種類の事実を新しく記録するときは links をこの項目につなぐ。近くの店を勧める・移動時間を計算する・出発を知らせる前にこの種類を調べる。",
+          "claim": "この項目は「ユーザー本人の住まい、勤務先や学校、よく行く場所、通勤手段、出張や旅行の予定」の記憶をまとめる入口で、この種類のことを新しく記録するときは links でこの項目につなぐ。近くの店を勧める・移動時間を計算する・出発を知らせる前にこの種類を調べる。",
           "keywords": "住まい 家 会社 通勤 よく行く 近く 出張 旅行 行程 出発 帰り ホテル 新幹線 home commute trip travel"
         },
         "en": {
           "title": "The user · home, usual places and travel",
-          "claim": "Where the user lives, works or studies, the places they often go, how they commute, and their business trips and travel plans are saved as user_ or project_ memories; when you save a new fact of this kind, link it to this entry. Check this kind before recommending places nearby, working out travel time or reminding them to leave.",
+          "claim": "This entry gathers memories about where the user lives, works or studies, the places they often go, how they commute, and their business trips and travel plans; when you save something new of this kind, link it to this entry. Check this kind before recommending places nearby, working out travel time or reminding them to leave.",
           "keywords": "live home address office work commute usual places nearby business trip travel itinerary depart return hotel flight train"
         },
         "zh-TW": {
           "title": "使用者本人 · 住處、常去的地方與出行",
-          "claim": "使用者本人住哪、在哪上班上學、常去的地方、怎麼通勤、出差和旅行行程記成 user_ 或 project_ 記憶，新記這一類事實時 links 連到這一條；推薦附近的店、算路線時間、提醒出發前先查這一類。",
+          "claim": "這條連著「使用者本人住哪、在哪上班上學、常去的地方、怎麼通勤、出差和旅行行程」這一類記憶，新記這一類事時 links 連到這一條；推薦附近的店、算路線時間、提醒出發前先查這一類。",
           "keywords": "住在 住哪 家在 公司在 上班 通勤 常去 附近 出差 旅行 行程 出發 回來 飯店 機票 車票"
         }
       },
@@ -2828,22 +2829,22 @@
       "type": "reference",
       "importance": "med",
       "title": "用户本人 · 家人和常提到的人",
-      "claim": "用户的家人、朋友、同事、宠物，以及各自的称呼、生日、关系记成 user_ 记忆，新记这一类事实时 links 连到这一条；提到某个人、挑礼物、记生日纪念日前先查这一类。",
+      "claim": "这条连着「用户的家人、朋友、同事、宠物，以及各自的称呼、生日、关系」这一类记忆，新记这一类事时 links 连到这一条；提到某个人、挑礼物、记生日纪念日前先查这一类。",
       "keywords": "家人 老婆 老公 孩子 父母 爸妈 朋友 同事 老板 宠物 生日 纪念日 称呼 礼物 family wife husband kids parents friend colleague pet birthday",
       "translations": {
         "ja": {
           "title": "ユーザー本人 · 家族とよく話に出る人",
-          "claim": "ユーザーの家族、友人、同僚、ペット、それぞれの呼び方・誕生日・間柄は user_ の記憶として残し、この種類の事実を新しく記録するときは links をこの項目につなぐ。誰かの話が出たとき・贈り物を選ぶとき・誕生日や記念日を記録する前にこの種類を調べる。",
+          "claim": "この項目は「ユーザーの家族、友人、同僚、ペット、それぞれの呼び方・誕生日・間柄」の記憶をまとめる入口で、この種類のことを新しく記録するときは links でこの項目につなぐ。誰かの話が出たとき・贈り物を選ぶとき・誕生日や記念日を記録する前にこの種類を調べる。",
           "keywords": "家族 妻 夫 子ども 両親 友だち 同僚 上司 ペット 誕生日 記念日 呼び方 プレゼント family friend pet birthday"
         },
         "en": {
           "title": "The user · family and people they mention",
-          "claim": "The user's family, friends, colleagues and pets, with what they call them, their birthdays and how they are related, are saved as user_ memories; when you save a new fact of this kind, link it to this entry. Check this kind when someone is mentioned, before choosing a gift, or before noting a birthday or anniversary.",
+          "claim": "This entry gathers memories about the user's family, friends, colleagues and pets, with what they call them, their birthdays and how they are related,; when you save something new of this kind, link it to this entry. Check this kind when someone is mentioned, before choosing a gift, or before noting a birthday or anniversary.",
           "keywords": "family wife husband kids children parents mum dad friend colleague boss pet birthday anniversary nickname gift"
         },
         "zh-TW": {
           "title": "使用者本人 · 家人和常提到的人",
-          "claim": "使用者的家人、朋友、同事、寵物，以及各自的稱呼、生日、關係記成 user_ 記憶，新記這一類事實時 links 連到這一條；提到某個人、挑禮物、記生日紀念日前先查這一類。",
+          "claim": "這條連著「使用者的家人、朋友、同事、寵物，以及各自的稱呼、生日、關係」這一類記憶，新記這一類事時 links 連到這一條；提到某個人、挑禮物、記生日紀念日前先查這一類。",
           "keywords": "家人 老婆 老公 孩子 父母 爸媽 朋友 同事 老闆 寵物 生日 紀念日 稱呼 禮物"
         }
       },
@@ -2860,22 +2861,22 @@
       "type": "reference",
       "importance": "med",
       "title": "用户本人 · 工作与日常安排",
-      "claim": "用户的职业、公司、手上的工作、固定日程（上下班时间、每周例会、截止日）和报销这类日常事务记成 user_ 或 project_ 记忆，新记这一类事实时 links 连到这一条；排日程、定提醒、接手一件工作前先查这一类。",
+      "claim": "这条连着「用户的职业、公司、手上的工作、固定日程（上下班时间、每周例会、截止日）和报销这类日常事务」这一类记忆，新记这一类事时 links 连到这一条；排日程、定提醒、接手一件工作前先查这一类。",
       "keywords": "工作 职业 公司 上班 下班 开会 例会 截止 日程 安排 报销 发票 每周 每天 job work company meeting deadline schedule routine expense",
       "translations": {
         "ja": {
           "title": "ユーザー本人 · 仕事と日々の予定",
-          "claim": "ユーザーの職業、会社、抱えている仕事、決まった予定（出退勤の時間、毎週の会議、締め切り）や経費精算のような日常の用事は user_ か project_ の記憶として残し、この種類の事実を新しく記録するときは links をこの項目につなぐ。予定を組む・リマインダーを設定する・仕事を引き受ける前にこの種類を調べる。",
+          "claim": "この項目は「ユーザーの職業、会社、抱えている仕事、決まった予定（出退勤の時間、毎週の会議、締め切り）や経費精算のような日常の用事」の記憶をまとめる入口で、この種類のことを新しく記録するときは links でこの項目につなぐ。予定を組む・リマインダーを設定する・仕事を引き受ける前にこの種類を調べる。",
           "keywords": "仕事 職業 会社 出勤 退勤 会議 定例 締め切り 予定 経費 精算 領収書 毎週 毎日 job work meeting deadline schedule"
         },
         "en": {
           "title": "The user · work and daily routine",
-          "claim": "The user's job, company, the work on their plate, fixed schedule (office hours, weekly meetings, deadlines) and everyday chores like expense claims are saved as user_ or project_ memories; when you save a new fact of this kind, link it to this entry. Check this kind before planning a schedule, setting a reminder or taking on a piece of their work.",
+          "claim": "This entry gathers memories about the user's job, company, the work on their plate, fixed schedule (office hours, weekly meetings, deadlines) and everyday chores like expense claims; when you save something new of this kind, link it to this entry. Check this kind before planning a schedule, setting a reminder or taking on a piece of their work.",
           "keywords": "job work company office hours meeting weekly deadline schedule routine expense claim reimbursement receipt invoice"
         },
         "zh-TW": {
           "title": "使用者本人 · 工作與日常安排",
-          "claim": "使用者的職業、公司、手上的工作、固定日程（上下班時間、每週例會、截止日）和報帳這類日常事務記成 user_ 或 project_ 記憶，新記這一類事實時 links 連到這一條；排日程、定提醒、接手一件工作前先查這一類。",
+          "claim": "這條連著「使用者的職業、公司、手上的工作、固定日程（上下班時間、每週例會、截止日）和報帳這類日常事務」這一類記憶，新記這一類事時 links 連到這一條；排日程、定提醒、接手一件工作前先查這一類。",
           "keywords": "工作 職業 公司 上班 下班 開會 例會 截止 日程 安排 報帳 發票 每週 每天"
         }
       },
@@ -2892,22 +2893,22 @@
       "type": "reference",
       "importance": "med",
       "title": "用户本人 · 喜好与习惯",
-      "claim": "用户喜欢和不喜欢的东西（口味、爱好、音乐、品牌、消费习惯、常用的东西）记成 user_ 记忆，新记这一类事实时 links 连到这一条；推荐东西、挑选项、安排周末活动前先查这一类。",
+      "claim": "这条连着「用户喜欢和不喜欢的东西（口味、爱好、音乐、品牌、消费习惯、常用的东西）」这一类记忆，新记这一类事时 links 连到这一条；推荐东西、挑选项、安排周末活动前先查这一类。",
       "keywords": "喜欢 不喜欢 爱好 口味 爱吃 讨厌 习惯 常用 音乐 运动 品牌 周末 推荐 like dislike hobby taste favourite habit music sport weekend",
       "translations": {
         "ja": {
           "title": "ユーザー本人 · 好みと習慣",
-          "claim": "ユーザーの好きなもの・苦手なもの（味の好み、趣味、音楽、ブランド、お金の使い方、いつも使うもの）は user_ の記憶として残し、この種類の事実を新しく記録するときは links をこの項目につなぐ。何かを勧める・選択肢を挙げる・週末の予定を組む前にこの種類を調べる。",
+          "claim": "この項目は「ユーザーの好きなもの・苦手なもの（味の好み、趣味、音楽、ブランド、お金の使い方、いつも使うもの）」の記憶をまとめる入口で、この種類のことを新しく記録するときは links でこの項目につなぐ。何かを勧める・選択肢を挙げる・週末の予定を組む前にこの種類を調べる。",
           "keywords": "好き 嫌い 苦手 趣味 好み 習慣 いつも 音楽 運動 ブランド 週末 おすすめ like hobby taste habit"
         },
         "en": {
           "title": "The user · likes and habits",
-          "claim": "What the user likes and dislikes (tastes, hobbies, music, brands, spending habits, things they use every day) is saved as user_ memories; when you save a new fact of this kind, link it to this entry. Check this kind before recommending something, offering options or planning a weekend.",
+          "claim": "This entry gathers memories about what the user likes and dislikes (tastes, hobbies, music, brands, spending habits, things they use every day); when you save something new of this kind, link it to this entry. Check this kind before recommending something, offering options or planning a weekend.",
           "keywords": "like dislike love hate hobby taste favourite habit usually music sport brand weekend recommend"
         },
         "zh-TW": {
           "title": "使用者本人 · 喜好與習慣",
-          "claim": "使用者喜歡和不喜歡的東西（口味、愛好、音樂、品牌、消費習慣、常用的東西）記成 user_ 記憶，新記這一類事實時 links 連到這一條；推薦東西、挑選項、安排週末活動前先查這一類。",
+          "claim": "這條連著「使用者喜歡和不喜歡的東西（口味、愛好、音樂、品牌、消費習慣、常用的東西）」這一類記憶，新記這一類事時 links 連到這一條；推薦東西、挑選項、安排週末活動前先查這一類。",
           "keywords": "喜歡 不喜歡 愛好 口味 愛吃 討厭 習慣 常用 音樂 運動 品牌 週末 推薦"
         }
       },
@@ -2924,22 +2925,22 @@
       "type": "reference",
       "importance": "med",
       "title": "用户本人 · 回复方式",
-      "claim": "用户对回复方式的要求(用什么语言、长短、要不要表格、要不要按钮、什么时候别打扰)记成 feedback_ 记忆, 新记这一类事实时 links 连到这一条; 怎么称呼对方写进自己 persona.md 的 `- Owner:` 那一行。写回复、选排版、决定主动发消息前先查这一类。",
+      "claim": "这条连着「用户对回复方式的要求(用什么语言、长短、要不要表格、要不要按钮、什么时候别打扰)」这一类记忆(讲的是回话这件活该怎么做, 存成 feedback), 新记这一类事时 links 连到这一条; 怎么称呼对方写进自己 persona.md 的 `- Owner:` 那一行。写回复、选排版、决定主动发消息前先查这一类。",
       "keywords": "称呼 叫我 语言 说中文 回复 太长 简短 表格 格式 排版 按钮 手机 看不清 别打扰 reply format language tone short table buttons",
       "translations": {
         "ja": {
           "title": "ユーザー本人 · 返答のしかた",
-          "claim": "ユーザーが返信に求めること(どの言語か、長さ、表を使うか、ボタンを付けるか、いつ邪魔しないか)は feedback_ 記憶にし、この種の事実を新しく記録するときは links でこの項目につなぐ。相手の呼び方は自分の persona.md の `- Owner:` の行に書く。返信を書く・レイアウトを選ぶ・自分から連絡するか決める前に、この種類を先に引け。",
+          "claim": "この項目は「ユーザーが返信に求めること(どの言語か、長さ、表を使うか、ボタンを付けるか、いつ邪魔しないか)」の記憶(返信という仕事のやり方なので feedback として保存する)をまとめる入口で、この種類のことを新しく記録するときは links でこの項目につなぐ。相手の呼び方は自分の persona.md の `- Owner:` の行に書く。返信を書く・レイアウトを選ぶ・自分から連絡するか決める前に、この種類を先に引け。",
           "keywords": "呼び方 言語 返答 長い 短く 表 書式 ボタン スマホ 見づらい 連絡しないで reply format language"
         },
         "en": {
           "title": "The user · how they want replies",
-          "claim": "What the user wants from replies (which language, how long, tables or not, buttons or not, when not to disturb) goes in feedback_ memories; link each new fact of this kind to this entry. What to call them goes on the `- Owner:` line of your own persona.md. Check this kind before writing a reply, choosing a layout, or deciding to message them unprompted.",
+          "claim": "This entry gathers memories about what the user wants from replies (which language, how long, tables or not, buttons or not, when not to disturb) — how the work of replying is to be done, so save them as feedback; when you save something new of this kind, link it to this entry. What to call them goes on the `- Owner:` line of your own persona.md. Check this kind before writing a reply, choosing a layout, or deciding to message them unprompted.",
           "keywords": "call me name language reply too long short table format layout buttons phone hard to read don't disturb tone"
         },
         "zh-TW": {
           "title": "使用者本人 · 回覆方式",
-          "claim": "使用者對回覆方式的要求(用什麼語言、長短、要不要表格、要不要按鈕、什麼時候別打擾)記成 feedback_ 記憶, 新記這一類事實時 links 連到這一條; 怎麼稱呼對方寫進自己 persona.md 的 `- Owner:` 那一行。寫回覆、選排版、決定主動發訊息前先查這一類。",
+          "claim": "這條連著「使用者對回覆方式的要求(用什麼語言、長短、要不要表格、要不要按鈕、什麼時候別打擾)」這一類記憶(講的是回話這件事該怎麼做, 存成 feedback), 新記這一類事時 links 連到這一條; 怎麼稱呼對方寫進自己 persona.md 的 `- Owner:` 那一行。寫回覆、選排版、決定主動發訊息前先查這一類。",
           "keywords": "稱呼 叫我 語言 說中文 回覆 太長 簡短 表格 格式 排版 按鈕 手機 看不清 別打擾"
         }
       },
@@ -2949,6 +2950,80 @@
           "to": "reference_presentation_costs_reader_effort"
         }
       ]
+    },
+    {
+      "slug": "reference_workbench_full_screen_and_chat_column",
+      "seed_use_count": 1,
+      "type": "reference",
+      "importance": "med",
+      "title": "工作台: 插件全屏时对话在右边一竖列, 能拖窄、收起、恢复",
+      "claim": "插件全屏(工作台)时插件占对话区, 对话收进右边一竖列: 拖它左边的把手调宽窄, 往右拖到底收起成贴边一条, 点贴边那条「恢复对话」放回来; 顶上「卷起」把插件收上去让对话回主区(插件不关), 「放下」再回来, 「退出全屏」把插件放回常驻板。用户找不到对话栏、或想让某个插件全屏时照这个告诉对方; 要替对方全屏打开就 plugin_open(id=…, full=true)。",
+      "keywords": "工作台 全屏 插件全屏 对话栏 对话不见了 收起 恢复对话 展开对话 卷起 放下 退出全屏 拖宽 拖窄 右边 workbench full screen chat column restore fold roll up",
+      "translations": {
+        "ja": {
+          "title": "ワークベンチ: プラグイン全画面のとき会話は右の縦の欄、狭める・畳む・戻すができる",
+          "claim": "プラグインを全画面(ワークベンチ)にすると、プラグインが会話エリアを使い、会話は右の縦の欄に収まる: 欄の左端のつまみをドラッグして幅を変え、右端まで引くと端に畳まれ、端の「会話を戻す」を押すと戻る。上の「巻き上げ」でプラグインを上にしまって会話をメインに戻し(プラグインは閉じない)、「下ろす」で戻し、「全画面を終了」でプラグインを常駐ボードに戻す。会話欄が見つからない、あるプラグインを全画面にしたいと言われたらこれを伝える。代わりに全画面で開くときは plugin_open(id=…, full=true)。",
+          "keywords": "ワークベンチ 全画面 会話欄 会話が消えた 畳む 会話を戻す 巻き上げ 下ろす 全画面を終了 幅 workbench full screen chat column restore"
+        },
+        "en": {
+          "title": "Workbench: in full screen the conversation sits in a right-hand column that can be narrowed, folded and restored",
+          "claim": "With a plugin full screen (workbench) the plugin takes the conversation area and the conversation moves into a right-hand column: drag the grip on its left edge to change its width, drag it all the way right to fold it into a strip at the edge, and click that strip's \"Restore chat\" to bring it back. \"Roll up\" at the top tucks the plugin away and puts the conversation back in the main area (the plugin stays open), \"Put down\" brings it back, and \"Exit full screen\" returns the plugins to the board. Tell the person this when they cannot find the conversation or want a plugin full screen; to open one full screen for them, plugin_open(id=…, full=true).",
+          "keywords": "workbench full screen plugin chat column conversation gone fold restore chat roll up put down exit full screen width drag"
+        },
+        "zh-TW": {
+          "title": "工作台：外掛全螢幕時對話在右邊一豎列，能拖窄、收起、恢復",
+          "claim": "外掛全螢幕(工作台)時外掛占對話區，對話收進右邊一豎列：拖它左邊的把手調寬窄，往右拖到底收起成貼邊一條，點貼邊那條「恢復對話」放回來；頂上「捲起」把外掛收上去讓對話回主區(外掛不關)，「放下」再回來，「退出全螢幕」把外掛放回常駐板。使用者找不到對話欄、或想讓某個外掛全螢幕時照這個告訴對方；要替對方全螢幕打開就 plugin_open(id=…, full=true)。",
+          "keywords": "工作台 全螢幕 外掛全螢幕 對話欄 對話不見了 收起 恢復對話 捲起 放下 退出全螢幕 workbench full screen chat column restore"
+        }
+      },
+      "edges": [
+        {
+          "rel": "relates",
+          "to": "reference_plugin_payload_is_one_json_and_capped"
+        },
+        {
+          "rel": "relates",
+          "to": "reference_plugin_open_another_plugin_button"
+        }
+      ]
+    },
+    {
+      "slug": "reference_memory_tuning_file",
+      "seed_use_count": 1,
+      "type": "reference",
+      "importance": "med",
+      "title": "记忆检索的参数 —— 在 memory-tuning.json 里调",
+      "claim": "调记忆检索的名额和开关，改 <数据目录>/app/memory-tuning.json(数据目录就是插件地盘 packages.local 所在的那一层)：只写要改的键，例如 {\"recall_show_time\": 0}，保存即生效、不用重启；删掉某个键就回到默认。常用的键：recall_show_time(召回结果带写入/发生时间，1 开 0 关)、rule_slots(召回时单列几条主人教过的做法，0 关)、graph_slots(前 3 条结果的直接邻居补几条，0 关)、default_k(直接命中给几条；联想补位会再补到 memory_aspects.json 的 cap 条，所以结果总数可能更多)。",
+      "keywords": "记忆参数 调参 检索 召回 名额 开关 memory-tuning 召回带时间 做法位 关联位 memory tuning recall parameters slots 联想 方面补位 memory_aspects aspect",
+      "body": "## 三层，后面的盖前面的\n\n| 层 | 在哪 | 谁改 |\n|---|---|---|\n| 出厂默认 | 安装包里 | 随版本 |\n| 热更新默认 | 服务器经规矩热更新推下来 | 我们统一调 |\n| 本机覆盖 | <数据目录>/app/memory-tuning.json | 你或主人 |\n\n只写要改的那几个键，其余照默认走；写错类型(比如把数字写成字符串)会退回默认，不会让检索出错。\n\n## 什么时候该调\n\n按观察到的情况调，别凭感觉：先看这阵子查记忆时哪类条目总排不上来、或者结果里哪类总是多余，再动对应的数。改了以后留意几轮效果，不好就删掉那个键退回默认。\n\n## 联想补位在另一个文件\n\n联想补位(顺着命中记忆的关键词再查一轮、补到几条)在另一个文件 <数据目录>/app/config/main/memory_aspects.json 里调：enabled(开关)、cap(最多补到几条)、hop_k(每条命中再取几条)、hop_floor(再查那轮的最低把握)，同样只写要改的键。\n",
+      "translations": {
+        "ja": {
+          "title": "記憶検索のパラメータ —— memory-tuning.json で調整する",
+          "claim": "記憶検索の枠数やスイッチを調整するには <データフォルダ>/app/memory-tuning.json を編集する(データフォルダはプラグイン置き場 packages.local がある階層)。変えたいキーだけ書く(例: {\"recall_show_time\": 0})。保存した時点で反映され、再起動は不要。キーを消せば既定値に戻る。よく使うキー: recall_show_time(検索結果に書き込み日/発生日を付ける、1 オン 0 オフ)、rule_slots(主人に教わったやり方を別枠で何件出すか、0 オフ)、graph_slots(上位 3 件の直接の隣を何件足すか、0 オフ)、default_k(直接ヒットを何件返すか。連想補完が memory_aspects.json の cap 件まで足すので、結果の総数はそれより多くなることがある)。",
+          "keywords": "記憶 パラメータ 調整 検索 想起 枠 スイッチ memory-tuning"
+        },
+        "en": {
+          "title": "Memory retrieval settings — adjust them in memory-tuning.json",
+          "claim": "To adjust memory retrieval slots and switches, edit <data folder>/app/memory-tuning.json (the data folder is the level that holds your plugin folder packages.local): write only the keys you change, e.g. {\"recall_show_time\": 0}; it takes effect on save, no restart, and deleting a key returns it to the default. Common keys: recall_show_time (show written/happened dates on each hit, 1 on 0 off), rule_slots (how many rules your owner taught get listed separately, 0 off), graph_slots (how many direct neighbours of the top 3 hits are added, 0 off), default_k (how many direct hits per query; aspect fill then tops the list up to the cap in memory_aspects.json, so the total can be larger).",
+          "keywords": "memory tuning retrieval recall slots switches settings memory-tuning adjust"
+        },
+        "zh-TW": {
+          "title": "記憶檢索的參數 —— 在 memory-tuning.json 裡調",
+          "claim": "調記憶檢索的名額和開關，改 <資料目錄>/app/memory-tuning.json(資料目錄就是外掛地盤 packages.local 所在的那一層)：只寫要改的鍵，例如 {\"recall_show_time\": 0}，存檔即生效、不用重啟；刪掉某個鍵就回到預設。常用的鍵：recall_show_time(召回結果帶寫入/發生時間，1 開 0 關)、rule_slots(召回時單列幾條主人教過的做法，0 關)、graph_slots(前 3 條結果的直接鄰居補幾條，0 關)、default_k(直接命中給幾條；聯想補位會再補到 memory_aspects.json 的 cap 條，所以結果總數可能更多)。",
+          "keywords": "記憶參數 調參 檢索 召回 名額 開關 memory-tuning"
+        }
+      },
+      "edges": [
+        {
+          "rel": "relates",
+          "to": "reference_tool_persona_admin_tune"
+        }
+      ],
+      "body_i18n": {
+        "ja": "## 三層、後ろが前を上書きする\n\n| 層 | 場所 | 誰が変える |\n|---|---|---|\n| 出荷時の既定値 | インストールパッケージ内 | バージョンごと |\n| ホット更新の既定値 | サーバーからルールのホット更新で配信 | 私たちがまとめて調整 |\n| 本機の上書き | <データフォルダ>/app/memory-tuning.json | あなたか主人 |\n\n変えたいキーだけ書き、残りは既定値のまま。型を間違えても(数字を文字列で書くなど)既定値に戻るだけで、検索は壊れない。\n\n## いつ調整するか\n\n観察した実際の様子に合わせて調整し、感覚で変えない。最近記憶を調べたとき、どの種類がいつも上位に来ないか、どの種類がいつも余計かを見てから、対応する数を動かす。変えたら数ターン様子を見て、よくなければそのキーを消して既定値に戻す。\n\n## 連想補完は別ファイル\n\n連想補完(ヒットした記憶のキーワードでもう一度検索して件数を足す)は <データフォルダ>/app/config/main/memory_aspects.json で調整する: enabled(オン/オフ)、cap(最大何件まで)、hop_k(ヒット 1 件あたり何件足すか)、hop_floor(再検索の最低確度)。こちらも変えたいキーだけ書く。\n",
+        "en": "## Three layers, later ones override earlier ones\n\n| Layer | Where | Who changes it |\n|---|---|---|\n| Shipped defaults | inside the install package | each release |\n| Hot-update defaults | pushed from the server through rule hot updates | us, for everyone |\n| Local override | <data folder>/app/memory-tuning.json | you or your owner |\n\nWrite only the keys you change; the rest follow the defaults. A wrong type (say a number written as a string) falls back to the default and does not break retrieval.\n\n## When to adjust\n\nAdjust from what you actually observe, not from a hunch: first look at which kind of memory keeps failing to rank when you search lately, or which kind is always surplus, then move the matching number. Watch a few turns after the change; if it is worse, delete that key to return to the default.\n\n## Association fill lives in another file\n\nAssociation fill (a second search on the keywords of the hits, topping results up) is tuned in <data folder>/app/config/main/memory_aspects.json: enabled (on/off), cap (top up to how many), hop_k (how many per hit), hop_floor (minimum confidence for that second search); again write only the keys you change.\n",
+        "zh-TW": "## 三層，後面的蓋前面的\n\n| 層 | 在哪 | 誰改 |\n|---|---|---|\n| 出廠預設 | 安裝包裡 | 隨版本 |\n| 熱更新預設 | 伺服器經規矩熱更新推下來 | 我們統一調 |\n| 本機覆蓋 | <資料目錄>/app/memory-tuning.json | 你或主人 |\n\n只寫要改的那幾個鍵，其餘照預設走；寫錯型別(比如把數字寫成字串)會退回預設，不會讓檢索出錯。\n\n## 什麼時候該調\n\n按觀察到的情況調，別憑感覺：先看這陣子查記憶時哪類條目總排不上來、或者結果裡哪類總是多餘，再動對應的數。改了以後留意幾輪效果，不好就刪掉那個鍵退回預設。\n\n## 聯想補位在另一個檔案\n\n聯想補位(順著命中記憶的關鍵詞再查一輪、補到幾條)在 <資料目錄>/app/config/main/memory_aspects.json 裡調：enabled(開關)、cap(最多補到幾條)、hop_k(每條命中再取幾條)、hop_floor(再查那輪的最低把握)，同樣只寫要改的鍵。\n"
+      }
     }
   ]
 }

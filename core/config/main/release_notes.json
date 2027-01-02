@@ -1968,5 +1968,191 @@
         "en": "A newly created persona spends a few minutes getting to know itself. Anything you send meanwhile waits, then gets its own reply first once it is ready, instead of being mixed into the setup; a line on screen tells you so. The wait is at most 10 minutes. Scrolling up the chat no longer shows the same conversation twice."
       }
     }
+  ],
+  "1.3.10": [
+    {
+      "title": {
+        "zh-CN": "用 ChatGPT 订阅时，上下文到 26 万就自动清空，不再涨到翻倍计价",
+        "zh-TW": "用 ChatGPT 訂閱時，上下文到 26 萬就自動清空，不再漲到翻倍計價",
+        "ja": "ChatGPT サブスク利用時、文脈が 26 万に達したら自動でクリア。料金が倍になる帯まで膨らまない",
+        "en": "On a ChatGPT plan, context now clears at 260k instead of growing into double-priced territory"
+      },
+      "detail": {
+        "zh-CN": "GPT 型号输入超过 27.2 万 token 时整次请求按翻倍价计费。以前经 ChatGPT 订阅登录的人格认不出这条线，要涨到窗口的 80% 才清空；现在到 26 万就清。",
+        "zh-TW": "GPT 型號輸入超過 27.2 萬 token 時整次請求按翻倍價計費。以前經 ChatGPT 訂閱登入的人格認不出這條線，要漲到窗口的 80% 才清空；現在到 26 萬就清。",
+        "ja": "GPT 系は入力が 27.2 万トークンを超えるとリクエスト全体が倍額になります。これまで ChatGPT サブスクでログインした人格はこの線を認識できず、ウィンドウの 80% まで膨らんでからクリアしていました。今は 26 万でクリアします。",
+        "en": "GPT models bill the whole request at double price once input passes 272k tokens. Personas signed in with a ChatGPT plan used to miss this line and only cleared at 80% of the window; they now clear at 260k."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "ChatGPT 订阅的系统提示能走缓存了",
+        "zh-TW": "ChatGPT 訂閱的系統提示能走快取了",
+        "ja": "ChatGPT サブスクのシステムプロンプトがキャッシュされるように",
+        "en": "ChatGPT-plan system prompts can now be cached"
+      },
+      "detail": {
+        "zh-CN": "按 OpenAI 官方说明，把人格的系统提示改放在对话开头的开发者消息里，不再放在每次都按全价计费的位置。连续对话里重复发送的那部分有机会按缓存价计费。",
+        "zh-TW": "依 OpenAI 官方說明，把人格的系統提示改放在對話開頭的開發者訊息裡，不再放在每次都按全價計費的位置。連續對話裡重複送出的那部分有機會按快取價計費。",
+        "ja": "OpenAI の公式説明に従い、人格のシステムプロンプトを会話冒頭の developer メッセージに置くようにしました。毎回全額課金される位置には置きません。続けて送る同じ部分がキャッシュ料金になる可能性があります。",
+        "en": "Following OpenAI's guidance, the persona's system prompt now goes in a developer message at the start of the conversation instead of the slot that is billed at full price every time, so the repeated part can be billed at the cached rate."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "人格可以自己调清空档位",
+        "zh-TW": "人格可以自己調清空檔位",
+        "ja": "人格が自分でクリア段位を調整可能に",
+        "en": "Personas can adjust their own clear tiers"
+      },
+      "detail": {
+        "zh-CN": "跟人格说一句「把清空线调到 X」，它就能用 persona_admin 改好，30 秒内生效，不用重启；说「恢复默认」就回到按型号自动算。",
+        "zh-TW": "跟人格說一句「把清空線調到 X」，它就能用 persona_admin 改好，30 秒內生效，不用重啟；說「恢復預設」就回到按型號自動算。",
+        "ja": "人格に「クリアの線を X にして」と言えば persona_admin で変更し、30 秒以内に反映されます。再起動は不要。「デフォルトに戻して」で機種ごとの自動計算に戻ります。",
+        "en": "Tell a persona \"set the clear line to X\" and it changes it with persona_admin, effective within 30 seconds without a restart; \"restore default\" goes back to the per-model automatic value."
+      }
+    }
+  ],
+  "1.3.11": [
+    {
+      "title": {
+        "zh-CN": "换模型时就算旧模型用不了，对话也不会丢",
+        "zh-TW": "換模型時就算舊模型用不了，對話也不會丟",
+        "ja": "古いモデルが使えなくても、モデルを切り替えたとき会話は失われません",
+        "en": "Switching models no longer loses the conversation when the old model is down"
+      },
+      "detail": {
+        "zh-CN": "以前旧模型额度用完或连不上时，切换、清空或退出前那次存档做不成，要么卡住切不过去，要么白丢。现在先把这段对话存好，等任一模型能用了，助手自动把它整理进记忆；没答上的那句话换好模型后会重发一次。",
+        "zh-TW": "以前舊模型額度用完或連不上時，切換、清空或退出前那次存檔做不成，要麼卡住切不過去，要麼白丟。現在先把這段對話存好，等任一模型能用了，助手自動把它整理進記憶；沒答上的那句話換好模型後會重發一次。",
+        "ja": "以前は古いモデルの上限超過や接続不可のとき、切替・クリア・終了前の保存ができず、切り替えられないか会話が失われていました。今は会話を先に保管し、どれかのモデルが使えるようになったらアシスタントが自動で記憶に整理します。答えられなかった一言は、切り替え後にもう一度送られます。",
+        "en": "When the old model was out of quota or unreachable, the save before switching, clearing or quitting could not run, so you were either stuck or the conversation was lost. The conversation is now kept first; once any model works, the assistant files it into memory, and the message it never answered is sent again after you switch."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "ChatGPT 重新登录后，那条「登录失败」横幅会自己收起",
+        "zh-TW": "ChatGPT 重新登入後，那條「登入失敗」橫幅會自己收起",
+        "ja": "ChatGPT に再ログインすると「ログイン失敗」のバナーが自動で消えます",
+        "en": "After signing in to ChatGPT again, the sign-in error banner goes away by itself"
+      },
+      "detail": {
+        "zh-CN": "换 ChatGPT 账号或登录过期后重新登录，助手其实已经能用，横幅却一直挂着。现在登录成功就收起。",
+        "zh-TW": "換 ChatGPT 帳號或登入過期後重新登入，助手其實已經能用，橫幅卻一直掛著。現在登入成功就收起。",
+        "ja": "ChatGPT のアカウントを切り替えたり期限切れ後に再ログインしたりすると、アシスタントは使えるのにバナーが残っていました。今はログインに成功すると消えます。",
+        "en": "After switching ChatGPT accounts or signing in again after expiry, the assistant worked but the banner stayed. It now disappears once sign-in succeeds."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "工作台的对话栏能拖窄、收起，插件全屏能铺满整个窗口",
+        "zh-TW": "工作台的對話欄能拖窄、收起，外掛全螢幕能鋪滿整個視窗",
+        "ja": "ワークベンチの会話欄を狭めたり畳んだりでき、プラグインの全画面はウィンドウ全体に広がります",
+        "en": "The workbench chat column can be narrowed or folded, and plugin full screen fills the whole window"
+      },
+      "detail": {
+        "zh-CN": "插件全屏时，右边的对话栏可以拖窄，往右拖到底收成一条，点「恢复对话」放回来。插件自己的全屏按钮现在铺满整个窗口，按 Esc 退出。助手的回复气泡也更宽了。",
+        "zh-TW": "外掛全螢幕時，右邊的對話欄可以拖窄，往右拖到底收成一條，點「恢復對話」放回來。外掛自己的全螢幕按鈕現在鋪滿整個視窗，按 Esc 退出。助手的回覆氣泡也更寬了。",
+        "ja": "プラグインを全画面にしたとき、右の会話欄をドラッグで狭められ、右端まで引くと一本に畳まれ、「会話を戻す」で戻ります。プラグイン自身の全画面ボタンはウィンドウ全体に広がり、Esc で戻ります。アシスタントの吹き出しも広くなりました。",
+        "en": "With a plugin full screen, drag the chat column on the right to narrow it, drag it all the way to fold it into a strip, and click Restore chat to bring it back. A plugin's own full-screen button now fills the whole window; press Esc to leave. Assistant replies are wider too."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "记忆记得更准：某天发生的事带着日期单独记",
+        "zh-TW": "記憶記得更準：某天發生的事帶著日期單獨記",
+        "ja": "記憶がより正確に：ある日の出来事は日付付きで別に記録",
+        "en": "Sharper memory: things that happened on a day are kept on their own, with the date"
+      },
+      "detail": {
+        "zh-CN": "某天发生的事（开会、考试、见了谁）带日期单独记，跟事里的人连上，不再混进对一个人的长期描述；你一步步推进的事按时间线记进度。记忆体检也不再把该有的日期当成毛病。",
+        "zh-TW": "某天發生的事（開會、考試、見了誰）帶日期單獨記，跟事裡的人連上，不再混進對一個人的長期描述；你一步步推進的事按時間線記進度。記憶體檢也不再把該有的日期當成毛病。",
+        "ja": "ある日の出来事（会議・試験・誰かに会った）は日付付きで別に記録し、関わった人とつなぎます。人についての長く変わらない記述には混ぜません。少しずつ進めていることはタイムラインで進み具合を記録します。記憶の健康診断も、あるべき日付を問題扱いしなくなりました。",
+        "en": "Things that happened on a day (a meeting, an exam, meeting someone) are stored on their own with the date and linked to the people involved, instead of being mixed into what is lasting about a person; things you push forward step by step get a timeline. The memory checkup no longer flags dates that belong there."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "问过别的机器上的助手一件事，对方回信会马上叫醒",
+        "zh-TW": "問過別的機器上的助手一件事，對方回信會馬上叫醒",
+        "ja": "別のマシンのアシスタントに尋ねたら、返信ですぐ起きます",
+        "en": "Ask an assistant on another machine something and its reply wakes yours right away"
+      },
+      "detail": {
+        "zh-CN": "你的助手 30 分钟内给另一台机器上的助手发过消息，对方的回信不再攒着等 10 分钟，到了就叫醒。",
+        "zh-TW": "你的助手 30 分鐘內給另一台機器上的助手發過訊息，對方的回信不再攢著等 10 分鐘，到了就叫醒。",
+        "ja": "あなたのアシスタントが 30 分以内に別マシンのアシスタントへ送っていれば、相手の返信は 10 分まとめ待ちせず、届いた時点で起こします。",
+        "en": "If your assistant messaged an assistant on another machine in the last 30 minutes, the reply no longer waits up to 10 minutes in a batch; it wakes yours as soon as it arrives."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "用 Grok、DeepSeek 等模型时，长对话更容易走缓存",
+        "zh-TW": "用 Grok、DeepSeek 等模型時，長對話更容易走快取",
+        "ja": "Grok や DeepSeek などで長い会話がキャッシュされやすく",
+        "en": "Long conversations on Grok, DeepSeek and similar models hit the cache more often"
+      },
+      "detail": {
+        "zh-CN": "工具清单在一次对话里不再中途变化，前面重复发送的部分不用每次重新计算，更有机会按缓存价计费。",
+        "zh-TW": "工具清單在一次對話裡不再中途變化，前面重複送出的部分不用每次重新計算，更有機會按快取價計費。",
+        "ja": "ツール一覧が会話の途中で変わらなくなり、繰り返し送る前半部分を毎回計算し直さずに済むので、キャッシュ料金になりやすくなります。",
+        "en": "The tool list no longer changes partway through a conversation, so the repeated earlier part need not be reprocessed each time and is more likely to be billed at the cache rate."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "记忆里新旧两种说法打架时，助手更会挑对现行的那条",
+        "zh-TW": "記憶裡新舊兩種說法打架時，助手更會挑對現行的那條",
+        "ja": "記憶の中で新旧の言い分が食い違うとき、今有効な方を選びやすくなりました",
+        "en": "When old and new versions of a memory disagree, the assistant is better at picking the current one"
+      },
+      "detail": {
+        "zh-CN": "查记忆时每条结果后面会带上它是哪天写下的、事情是哪天发生的，助手能自己比出先后。我们的测试里，按旧说法答错的从 10 题降到 2 题；两条都还成立时，也不会把旧的那条丢掉。",
+        "zh-TW": "查記憶時每條結果後面會帶上它是哪天寫下的、事情是哪天發生的，助手能自己比出先後。我們的測試裡，按舊說法答錯的從 10 題降到 2 題；兩條都還成立時，也不會把舊的那條丟掉。",
+        "ja": "記憶を調べると、各結果に書き込んだ日と出来事の日付が付くので、アシスタントが自分で前後を比べられます。社内テストでは古い方で答えてしまう誤りが 10 問から 2 問に減り、どちらも有効な場合に古い方を捨てることもありませんでした。",
+        "en": "Each memory hit now shows when it was written and when it happened, so the assistant can tell which came first. In our tests, answers based on the outdated version fell from 10 to 2, and when both versions still hold, the older one is not dropped."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "你教过的规矩，助手更不容易记成别的类型",
+        "zh-TW": "你教過的規矩，助手更不容易記成別的類型",
+        "ja": "教えたやり方が、別の種類の記憶として保存されにくくなりました",
+        "en": "Rules you teach are less often filed as the wrong kind of memory"
+      },
+      "detail": {
+        "zh-CN": "以前你交代「报价要抄送财务」这类做事的规矩，助手有时把它当成你的个人偏好存，下次干活时就想不起来。现在凡是讲「活该怎么干」的，都存成规矩。",
+        "zh-TW": "以前你交代「報價要抄送財務」這類做事的規矩，助手有時把它當成你的個人偏好存，下次做事時就想不起來。現在凡是講「事該怎麼做」的，都存成規矩。",
+        "ja": "以前は「見積もりは経理を CC に」のような仕事のやり方を、あなたの好みとして保存してしまい、次の作業で思い出せないことがありました。今は「仕事をどうやるか」に関するものはすべてルールとして保存されます。",
+        "en": "Instructions like \"cc finance on quotes\" were sometimes stored as your personal taste and then not recalled at work time. Anything about how the work is to be done is now stored as a rule."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "记忆的参数和说明可以随时更新，不用等新版本",
+        "zh-TW": "記憶的參數和說明可以隨時更新，不用等新版本",
+        "ja": "記憶の設定と説明を、新バージョンを待たずに更新できます",
+        "en": "Memory settings and instructions can be updated without a new release"
+      },
+      "detail": {
+        "zh-CN": "查记忆时给几条、带不带时间这些参数，以及助手读到的记忆使用说明，现在都放在配置里：我们能像推送规矩一样直接更新到你的电脑上，助手也能按你的使用情况自己调。",
+        "zh-TW": "查記憶時給幾條、帶不帶時間這些參數，以及助手讀到的記憶使用說明，現在都放在設定裡：我們能像推送規矩一樣直接更新到你的電腦上，助手也能依你的使用情況自己調。",
+        "ja": "記憶を調べるときの件数や日付を付けるかどうかといった設定、アシスタントが読む記憶の使い方の説明は、設定ファイルに移りました。ルールと同じようにそのままお使いの PC に配信でき、アシスタントも使い方に合わせて自分で調整できます。",
+        "en": "Settings such as how many memories a search returns and whether dates are shown, plus the memory instructions the assistant reads, now live in configuration: we can push updates to your machine like rule updates, and the assistant can tune them to how you work."
+      }
+    },
+    {
+      "title": {
+        "zh-CN": "关闭时等存档，可以先不退出",
+        "zh-TW": "關閉時等存檔，可以先不退出",
+        "ja": "終了時の保存待ちから、終了をやめられます",
+        "en": "You can back out of quitting while it saves"
+      },
+      "detail": {
+        "zh-CN": "关闭 butler 时那个「正在存档手头活」的框，一出来就多了「先不退出了，窗口留着」：按下框就关掉、butler 不退，正在存的那个在后台存完后照常接着干活，排队的不再去存。",
+        "zh-TW": "關閉 butler 時那個「正在存檔手頭活」的框，一出來就多了「先不退出了，視窗留著」：按下框就關掉、butler 不退，正在存的那個在背景存完後照常接著做事，排隊的不再去存。",
+        "ja": "butler を閉じるときの「作業を保存しています」の枠に、最初から「やっぱり終了しない（ウィンドウを残す）」が出ます。押すと枠が閉じて butler は終了せず、保存中の人格はバックグラウンドで保存を終えてそのまま作業を続け、順番待ちの人格は保存しません。",
+        "en": "The \"saving work in progress\" box shown when you close butler now has \"Don't quit yet, keep the window\" from the start: press it and the box closes without quitting; the persona that was saving finishes in the background and carries on, and the ones waiting in line are not saved."
+      }
+    }
   ]
 }

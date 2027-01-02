@@ -28,18 +28,18 @@ const M = {
 
   upsert_needs_ref: 'upsert requires an id or a slug',
 
+  happened_bad: 'date must be an absolute date: YYYY-MM-DD, YYYY-MM, YYYY or A..B (got: {got}). Work relative words out with sys op=date first.',
   provisional_bad: 'provisional must be 0 (settled) / 1 (migration placeholder) / 2 (tentative, under discussion), got: {got}',
 
   new_needs_claim: 'a new node must have a claim — memory is built on assertions that can be judged true or false, not summaries',
 
-  new_project_needs_exit: 'a new project_* node must set exit_criteria (what counts as done), otherwise it becomes a zombie '
+  new_project_needs_exit: 'a new project_* node must set exit_criteria (what counts as done, or, when it has no fixed end, what ends your following it), otherwise it becomes a zombie '
     + 'project that shows "in progress" forever.',
 
   upsert_body_needs_hash: 'Node "{ref}" already has a {chars}-character body; passing body replaces it wholesale.\n'
     + 'Read it first: memory_query(open="{ref}") to get base_hash, then pass that back.\n'
     + '🔴 If you only want to change the claim/keywords, DO NOT pass body — omitted fields are left '
-    + 'untouched, so there is no need to rewrite the body.\n'
-    + 'To overwrite unconditionally, pass force_overwrite=true.',
+    + 'untouched, so there is no need to rewrite the body.\n',
 
   hash_mismatch: 'The body\'s current hash differs from the one you supplied (yours {given} ≠ current {current}).\n'
     + 'It changed after you read it — read it again with memory_query(open=…), merge, then write. '
@@ -54,8 +54,6 @@ const M = {
 
   write_needs_hash: 'Node "{ref}" already has a {chars}-character body; write replaces it wholesale.\n'
     + 'Read it first: memory_query(open="{ref}") to get base_hash, then pass that back.\n'
-    + 'This gate guards against "thought I was appending, actually wiped it" — it happened once, '
-    + 'two nodes lost their content instantly.\n'
     + 'To overwrite unconditionally, pass force=true.',
 
   write_is_edit_not_add: 'write EDITS, it does not ADD: new content is {next} characters > original {cur}.\n'
@@ -74,9 +72,10 @@ const M = {
   endpoint_missing: 'endpoint does not exist',
 
   // ── 写入回执。不拦截, 只提示 —— 每条都有触发条件, 干净的写入零提示是设计不是遗漏。
-  note_claim_has_date: '📌 There is a date in the claim line — is it part of the claim itself? ("after 8-11 the name banto '
-    + 'is void" is; "8-16 done: section writes removed" is not, that is a chronicle). If not, drop the '
-    + 'date and rewrite.',
+  note_claim_has_date: '📌 There is a date in the claim line. Keep it when it says when something happened, began or is due; '
+    + 'when only the day it was told is known, write "by <date>". Drop it when the claim is a lasting trait, where the date says nothing about it.',
+  note_claim_relative_time: '📌 "{word}" in the claim only means something on the day it was said. Work out the date it points to with sys op=date '
+    + '(counting from the day it was said) and rewrite the claim with that date in its place.',
 
   note_body_many_dates: '📌 {n} dates in the body — which of them are change history? The body holds only the explanation '
     + 'and usage of this claim. Before/after text is already stored in full in history and can be '
@@ -85,16 +84,15 @@ const M = {
   note_body_near_limit: '📌 Body is {tokens} tokens / limit {limit} — nearly full. Delete the "how I originally proved '
     + 'this true" part first: reasoning chains, comparisons and trade-offs are useful during the '
     + 'conversation (to reach agreement) but become dead weight once the claim is settled. What should '
-    + 'remain is only how to use it.',
+    + 'remain is what explains the claim and how to use it.',
 
   // 🔴 下面这些 📌 是写给人格看的, 不是写给它正在服务的人。10-11 行业版实测: 不打这个头时,
   // 店小二把「Does this body carry…?」当成店主在问它, 当场对店主回了一句 body/base_hash 的话, 正事没办。
   notes_head: '(Internal note on that save — for you only, not for the person you are talking to. '
     + 'Act on it silently if it applies, never mention it in your reply, and carry on with their request.)',
 
-  note_body_restates_claim: '📌 Does this body carry information the claim does not already state? — what is worth writing is '
-    + 'commands, paths, parameters, and when it does not apply. If it just restates the claim in other '
-    + 'words, **leaving it empty is better**: most nodes should have an empty body anyway.',
+  note_body_restates_claim: '📌 Does this body carry what the claim does not already say — what explains it or how to use it? '
+    + 'If it just restates the claim in other words, **leaving it empty is better**.',
 };
 
 function fill(tpl, vars) {
@@ -103,8 +101,13 @@ function fill(tpl, vars) {
 }
 
 // key 拼错时不静默吐一个空串 —— 那会变成"报错内容是空的"这种最难查的失败。
+// 宿主注入了配置层时, main/memory_messages.json 里同名的 key 盖过这里的默认文案 —— 规矩热更新能推新写法,
+// 不用打包; 没注入(纯 node / 测试 / 别的应用)就只用这里的默认。
+function override(key) {
+  try { const c = require('./host').cfg(); const o = c && typeof c.json === 'function' ? c.json('main/memory_messages') : null; return o && typeof o[key] === 'string' ? o[key] : null; } catch (_) { return null; }
+}
 function msg(key, vars) {
-  const entry = M[key];
+  const entry = override(key) || M[key];
   if (!entry) return `[memory] missing message key: ${key}`;
   return fill(entry, vars);
 }

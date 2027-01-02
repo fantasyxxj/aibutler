@@ -92,7 +92,19 @@ class WakeMixin {
     } finally { release(); }
   }
 
+  // 做法位(core/memory-v2/rule-slots.js, 调参表 rule_slots 条): 原话对上的用户教过的做法另列在前; 已注入的不重复
   _auditRecall(text, sourceKind, isHeartbeat, useSem = false) {
+    const base = WakeMixin.prototype._auditRecallBase.call(this, text, sourceKind, isHeartbeat, useSem);
+    if (!HAS_EXTERNAL_TEXT(sourceKind) || isHeartbeat || typeof text !== 'string' || !text.trim()) return base;
+    try {
+      const RS = require('../memory-v2/rule-slots');
+      const rs = RS.ruleSlots(this.memory, text, new Set([...String(base).matchAll(/#(\d+)/g)].map((m) => +m[1])));
+      if (rs.length) console.log(`[rule-slots] ${this.name} 注入做法 ${rs.map((r) => r.slug).join(' ')}`);
+      return `${RS.ruleSlotBlock(rs, cfg.render('main/memory_rule_slots', {}))}${base}`;
+    } catch (e) { console.error('[rule-slots] 失败(不挡对话):', e && e.message); return base; }
+  }
+
+  _auditRecallBase(text, sourceKind, isHeartbeat, useSem = false) {
     if (!HAS_EXTERNAL_TEXT(sourceKind) || isHeartbeat) return '';
     if (typeof text !== 'string' || !text.trim()) return '';
     if (typeof this.memory.query !== 'function') return '';
@@ -129,7 +141,7 @@ class WakeMixin {
       let spent = 0;
       const dropped = [];
       for (const r of hi.slice(0, max)) {
-        const line = `- #${r.id} ${r.slug}: ${r.claim}`;
+        const line = `- #${r.id} ${r.slug}${require('../memory-v2/recall-time').recallTime(this.memory, r.id, r.happened, cfg.json('main/memory_query_output'))}: ${r.claim}`;
         const cost = estTokens(line);
         if (spent + cost > budget) { dropped.push(`${r.slug}(${cost}tok)`); break; }
         lines.push(line);
@@ -308,8 +320,7 @@ class WakeMixin {
       if (hy && hy.datedHot > 0) {
         const tpl = cfg.json('main/chores_builtin').dirty_claims;
         const hot = this.memory.store.db.all(
-          "SELECT slug, use_count FROM nodes WHERE status='active' AND use_count >= 5"
-          + " AND claim GLOB '*20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]*' ORDER BY use_count DESC LIMIT 5");
+          `SELECT slug, use_count FROM nodes WHERE status='active' AND use_count >= 5 AND ${require('../store-v2/ops').DATED} ORDER BY use_count DESC LIMIT 5`);
         // 🔴 派的是**一小批(最多 5 条)**, 不是整个欠账。存量清洗的正路是"用到了顺手改 + 没用到的
         // 隔一段时间来一批"(v1→v2 迁移就是这么还的), 这条 chore 只负责教一次判据 + 带着做第一批。
         // 把 54 条甚至 738 条摆到眼前, 人格看一眼就放弃 —— 而做不动的清单会把整条轨道训成噪音。

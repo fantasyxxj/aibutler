@@ -107,7 +107,7 @@ console.log('\n[5] 写入回执: 有触发条件才响, 不许常亮');
     '🔴 干净的写入一条提示都不出 —— 常亮的提示两天就读成噪音, 那时该看的那条也跟着废');
 
   const dated = g.upsert({ slug: 'reference_r_dated', claim: '命题: 2026-08-16 完工了某事', type: 'reference' });
-  ok(/There is a date in the claim line/.test(notes(dated)) && /part of the claim/.test(notes(dated)),
+  ok(/There is a date in the claim line/.test(notes(dated)) && /lasting trait/.test(notes(dated)),
     'claim 带日期 → 问它"日期是命题的一部分吗"(只提示不拦截: 有些日期真的是命题本身)');
 
   const chron = g.upsert({ slug: 'reference_r_chron', claim: '命题: 正文在记流水账', type: 'reference',
@@ -125,9 +125,9 @@ console.log('\n[5] 写入回执: 有触发条件才响, 不许常亮');
 
   const w = g.write({ node: 'reference_r_clean', content: '新做法, 比原来短。',
     base_hash: g.wholeBody('reference_r_clean').hash, actor: 'test' });
-  ok(/当前命题/.test(notes(w)) && /还准吗/.test(notes(w)),
+  ok(/Current claim/.test(notes(w)) && /still hold/.test(notes(w)),
     '🔴 改正文必印当前命题行 + "这次改动之后这句还准吗" —— 它只动正文, 命题行不会自己跟着变');
-  ok(/不传 body/.test(notes(w)), '并告诉它改命题别传 body(否则照着改会把正文冲了)');
+  ok(/no body/.test(notes(w)), '并告诉它改命题别传 body(否则照着改会把正文冲了)');
   ok(w.shrank > 0, '回执报出缩了多少 —— write 的职责就是让正文变短或持平');
 
   // 🔴 write 只许改不许加。实测它 96% 的使用都在让正文变长(平均每次 +603 字符), 而全量
@@ -202,7 +202,7 @@ console.log('\n[keywords] 新建必须带 keywords —— 检索只看 title/cla
   const G_claim = (slug) => g.store.node(g.resolve(slug)).claim;
   const noKw = await up({ id: 'feedback_kw_missing', claim: '命题: 设定改了要连系统一起改', type: 'feedback' });
   ok(/keywords/.test(noKw) && !g.resolve('feedback_kw_missing'), '🔴 新建不带 keywords → 退回写法要求, 一个字都没落库');
-  ok(/next time this applies/.test(noKw), '退回文案说清了该写什么(下次会怎么说, 不是这次的例子)');
+  ok(/as the `keywords` parameter describes/.test(noKw), '退回文案指回 keywords 参数说明(只留一份标准)');
   const blank = await up({ id: 'feedback_kw_missing', type: 'feedback', claim: '命题: 设定改了要连系统一起改', keywords: '   ' });
   ok(!g.resolve('feedback_kw_missing'), '只有空格也算没填');
   const noLink = await up({ id: 'feedback_kw_missing', type: 'feedback', claim: '命题: 设定改了要连系统一起改', keywords: '改设定 营业时间 定休日 价格 调整' });
@@ -212,8 +212,8 @@ console.log('\n[keywords] 新建必须带 keywords —— 检索只看 title/cla
   const fake = await up({ id: 'feedback_kw_missing', type: 'feedback', claim: '命题: 设定改了要连系统一起改', keywords: '改设定 营业时间', links: 'shop_rules_made_up' });
   ok(/None of these exist/.test(fake) && !g.resolve('feedback_kw_missing'), '🔴 links 全是编的名字 → 退回(否则静默丢掉, 照样零连线)');
   const noType = await up({ id: 'project_score_1205', claim: '命题: 12/5 敬语 8 题对 4 题', keywords: '敬语 成绩 keigo score', links: 'reference_gate' });
-  ok(/`type` is empty/.test(noType) && /next week/.test(noType) && !g.resolve('project_score_1205'),
-    '🔴 新建不带 type → 退回按「下周还成立吗」选一次, 一个字都没落库(12-05 老师: 省了 type 就按前缀推成 user)');
+  ok(/`type` is empty/.test(noType) && /`type` parameter's own description/.test(noType) && !g.resolve('project_score_1205'),
+    '🔴 新建不带 type → 退回照 type 参数说明(唯一那份四类定义)选一次, 一个字都没落库(12-05 老师: 省了 type 就按前缀推成 user)');
   const withKw = await up({ id: 'feedback_kw_missing', type: 'feedback', claim: '命题: 设定改了要连系统一起改', keywords: '改设定 营业时间 定休日 价格 调整', links: 'reference_gate' });
   ok(/saved to memory/.test(withKw) && !!g.resolve('feedback_kw_missing'), '带了 keywords 和 links → 正常新建');
   const nb = g.store.db.all('select count(*) c from edges where src=? or dst=?', [g.resolve('feedback_kw_missing'), g.resolve('feedback_kw_missing')])[0].c;

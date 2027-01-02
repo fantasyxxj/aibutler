@@ -41,15 +41,28 @@ const cancelQuit = (items) => {
   }
 };
 
+// 要不要为它跑存档: 有没存的活, 且要么流还活着能开口, 要么接入故障挂起中(开不了口 → sedimentOne 原话暂存)。
+// 退出 / 关标签 / 切接入方式三处共用这一个判据, 免得一处放宽了另两处还按老的把挂起的人格漏掉。
+const needsSediment = (b) => !!(b && b.dirtySinceLastClear && (b._authBlocked || (b.sessionId && b._q)));
+// 遮罩那一行的图标: 存好了 / 模型用不了已暂存 / 失败
+const sedStatus = (r) => (r && r.ok ? (r.stashed ? 'stashed' : 'done') : 'error');
+
 // v0.0.22 (2026-07-20): 关闭前让人格沉淀手头活+clear (skipWake, 进程要死不需唤醒).
 // dirty 三条 AND: dirtySinceLastClear + sessionId + _q. 非 dirty 直接跳过.
 async function sedimentOne(s, reason, deadlineMs = SEDIMENT_DEADLINE_MS, opts = {}) {
   const b = s && s.butler;
   if (!b) return { ok: true, skipped: 'no_butler' };
-  if (!(b.dirtySinceLastClear && b.sessionId && b._q)) return { ok: true, skipped: 'not_dirty' };
+  if (!b.dirtySinceLastClear) return { ok: true, skipped: 'not_dirty' };
   // 接入故障挂起中(key 错 / 没选模型 / 额度满): 它开不了口, 沉淀只会干等到硬上限再判失败 ——
   // 换凭据/选模型的那次重启因此被拦下, 用户正要修的东西反而修不了(2026-11-05 实测白等 180s)。
-  if (b._authBlocked) return { ok: true, skipped: 'access_blocked' };
+  // 不问它, 原话暂存放行, 等模型能用时补存(core/agent/pending-sediment.js)。流死了也照样暂存, 所以排在 _q 判断前面。
+  if (b._authBlocked) {
+    const st = b._stashPendingSediment(reason);
+    if (st.error) return { ok: false, error: `模型用不了, 原话暂存也失败: ${st.error}` };
+    b.dirtySinceLastClear = false;
+    return { ok: true, skipped: 'access_blocked', stashed: st.stashed };
+  }
+  if (!(b.sessionId && b._q)) return { ok: true, skipped: 'not_dirty' };
   b.shuttingDown = true;   // 兜底: 复用了别人已在跑的 _clearing 时, agent.js 用这个标志跳过唤醒 submit(opts.skipWake 那时读不到).
   try {
     // keepContextOnSedimentFail: 沉不成就别清 —— 活还在上下文里, 用户点"取消退出"才救得回来。
@@ -66,7 +79,7 @@ async function sedimentOne(s, reason, deadlineMs = SEDIMENT_DEADLINE_MS, opts = 
     // 等在跑回合多久 · 放没放弃 · 存档轮调了几次模型: 跟着结果往上走, 宿主落 butler_events 查得到
     const trace = sed ? { waitedMs: sed.waitedMs || 0, waitGaveUp: !!sed.waitGaveUp, apiSteps: sed.apiSteps } : {};
     if (sed && sed.ran && !sed.ok) return { ok: false, error: sed.error || '沉淀没有真正发生', ...trace };
-    return { ok: true, ...trace };
+    return { ok: true, stashed: !!(sed && sed.stashed), ...trace };
   } catch (e) {
     return { ok: false, error: String(e && e.message || e) };
   }
@@ -80,24 +93,28 @@ async function sedimentSerially(items, { reason = '退出 butler', onProgress, o
   const t0 = Date.now();
   const out = [];
   let at = -1;
-  // 遮罩一出来就有「直接关闭」: 用户按下就不再等当前这个, 后面排队的也不开始(12-25 作者定)。
-  // 当前那轮不掐 —— 进程马上要退, 掐不掐都一样; 没存的活靠 keepContextOnSedimentFail 留在上下文里。
-  const forced = new Promise((resolve) => { _forceWaiter = resolve; });
-  let forcedNow = false;
-  void forced.then(() => { forcedNow = true; });
+  // 遮罩一出来就有两个出口(12-25 / 2027-01-02 作者定): 「直接关闭」和「先不退出」。按下哪个都不再等当前这个,
+  // 后面排队的也不开始。当前那轮不掐: 直接关闭时进程马上要退, 掐不掐都一样; 先不退出时让它在后台存完,
+  // 它那条 promise 放在 late 里交回去, 调用方等它落地再把人格叫醒(存档轮带 skipWake, 不叫就哑在那儿)。
+  const pressed = new Promise((resolve) => { _forceWaiter = resolve; });
+  let pressedNow = null;
+  void pressed.then((a) => { pressedNow = a; });
   const FORCED = { ok: false, forced: true, error: '用户选了直接关闭, 没等它存完 —— 上下文原样留着, 下次开起来还能再存' };
+  const CANCELLED = { ok: false, cancelled: true, error: '用户选了先不退出' };
+  const early = (a) => (a === 'cancel' ? CANCELLED : FORCED);
   try {
     for (const x of items) {
       at++;
       const left = QUIT_SEDIMENT_TOTAL_BUDGET_MS - (Date.now() - t0);
-      const r = forcedNow ? FORCED
+      let late;
+      const r = pressedNow ? early(pressedNow)
         : left <= 0
           ? { ok: false, error: '前面的人格把退出沉淀的总时间用完了, 没轮上 —— 上下文原样留着, 下次开起来还能再沉一次' }
-          : await Promise.race([forced.then(() => FORCED), sedimentOne(x.s, reason, SEDIMENT_DEADLINE_MS,
+          : await Promise.race([pressed.then(early), late = sedimentOne(x.s, reason, SEDIMENT_DEADLINE_MS,
             { hardCapMs: Math.min(QUIT_SEDIMENT_HARD_CAP_MS, left),
               onAlive: onAlive ? (info) => onAlive(x, { ...info, queued: items.length - 1 - at }) : undefined })]);
       if (onProgress) { try { onProgress(x, r); } catch (_) {} }
-      out.push({ x, r });
+      out.push(r.cancelled && late ? { x, r, late } : { x, r });
     }
   } finally {
     _forceWaiter = null;
@@ -135,11 +152,11 @@ async function waitUntilSettled(items, { onTick, shouldStop } = {}) {
 //   · 拦路框同步阻塞, 后台就算写完了也没人能替用户把它关掉, 只能让用户自己猜要不要按。
 // 所以这里三个出口是平等的: 后台自己干完(settled) · 用户等不及了(force) · 用户决定先别关(cancel)。
 let _noticeResolve = null;
-let _forceWaiter = null;   // 存档还在跑(还没到通知那一步)时按的「直接关闭」落在这里
+let _forceWaiter = null;   // 存档还在跑(还没到通知那一步)时按的「直接关闭」/「先不退出」落在这里
 const answerQuitNotice = (action) => {
   const r = _noticeResolve; _noticeResolve = null;
   if (r) return r(action);
-  if (action === 'force' && _forceWaiter) { const f = _forceWaiter; _forceWaiter = null; f(); }
+  if ((action === 'force' || action === 'cancel') && _forceWaiter) { const f = _forceWaiter; _forceWaiter = null; f(action); }
 };
 try { require('electron').ipcMain.on('quit-notice', (_e, action) => answerQuitNotice(action)); } catch (_) {}
 
@@ -167,7 +184,7 @@ module.exports = {
   QUIT_SEDIMENT_HARD_CAP_MS,
   QUIT_SEDIMENT_IDLE_KILL_MS,
   QUIT_SEDIMENT_TOTAL_BUDGET_MS,
-  sedimentOne,
+  sedimentOne, needsSediment, sedStatus,
   sedimentSerially,
   waitUntilSettled,
   noticeAndWait,

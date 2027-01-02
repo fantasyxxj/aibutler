@@ -7,6 +7,7 @@
 // 取件循环本身归 core/bus.js 的 BusPoller; 这个文件留下的是**分级唤醒** ——
 // 哪些消息值得把 butler 叫醒, 哪些只推游标就算了。
 const fs = require('fs');
+const recent = require('../../core/bus-recent');
 const path = require('path');
 const { BusEndpoint, BusPoller } = require('../../core/bus');
 const { revokeLocalToken } = require('../../core/hub-join');
@@ -35,6 +36,7 @@ const WAKE_FILTER = {
   silentKinds: ['reply', 'ack', 'heartbeat'],
   silentPrefixes: ['[ACK]', '[REPLY]', '[P2-'],
   immediatePrefixes: ['[P0-'],
+  replyWindowMs: 30 * 60 * 1000,   // 我 30 分钟内给对方发过, 对方的回信不攒批、立即唤醒(作者 12-26)
   immediateKinds: [],
   debounceMs: 10 * 60 * 1000,
   debounceMax: 5,
@@ -225,7 +227,12 @@ class BothubNativeChannel {
     const immediateMsgs = [], debouncedMsgs = [];
     let silent = 0;
     for (const m of msgs) {
-      const c = classifyBusMsg(m);
+      let c = classifyBusMsg(m);
+      // 回信直通: 我 30 分钟内给对方发过, 对方这条就算没写 [P0- 也立即交
+      if (c === 'debounce' && recent.sentWithin(ep.agent, m.from_agent, WAKE_FILTER.replyWindowMs)) {
+        c = 'immediate';
+        this.onLog(`[bothub:${this.personaName}#${idx}] 回信直通 #${m.id} from ${m.from_agent}(30 分钟内给对方发过)`);
+      }
       if (c === 'silent') silent += 1;
       else if (c === 'immediate') immediateMsgs.push(m);
       else debouncedMsgs.push(m);

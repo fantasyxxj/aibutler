@@ -3,8 +3,8 @@
 Existing node it overlaps:
 {{candidates}}
 
-Decide first whether what you are saving changes the truth value of that node's claim, then pick one:
+The gate only compares words; whether it is the same thing is your call:
 
-- **Same thing, now changed or added to** (a value they corrected, a detail they added) → save it into that node: `memory_upsert(id="{{slug}}", claim="<the full up-to-date claim>")`. Do not make a second node for it.
-- **A different claim** (its truth can be judged on its own; neither implies the other) → call `memory_upsert` again with `confirm_new=true` and `{{slug}}` in `links`. The gate only compares words; whether it is the same claim is your call.
+- **A statement about the same thing** → save into that node: `memory_upsert(id="{{slug}}", claim="<the full up-to-date claim>")`. Do not make a second node for it.
+- **A statement about a different thing** → call `memory_upsert` again with `confirm_new=true` and `{{slug}}` in `links`.
 - **Nothing new** → do not save; `{{slug}}` already says it.

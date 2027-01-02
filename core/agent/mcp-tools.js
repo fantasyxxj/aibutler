@@ -238,7 +238,9 @@ class McpToolsMixin {
       'keepaliveMaxTimes',        // v6 保活次数熔断 (默认 10 = 盈亏平衡; 值班紧点可下调, 长空闲可上调)
       'keepaliveMinTok',          // v7 兜底 · ctx <此值不保活 (仅在 wakeCtxBase 尚未写入时用, 默认 20k)
       'keepaliveRatio',           // v7 动态门倍率 · 门 = wakeCtxBase × ratio (默认 1.2 · 净涨 20% 才保)
-      'compactHardcapIdleMin',    // 提醒档的 idle 门 (默认 1min)。档位表本身走 update-persona 的 compactTiers
+      'compactHardcapIdleMin',    // 提醒档的 idle 门 (默认 1min)
+      'compactTiers',             // 清空档位表 [{at, level, idleMin?, everyMin?}], 覆盖按型号现算的默认档(core/compact-templates.js); null = 回到现算默认
+      'idleClearMin',             // 闲置多少分钟清空(0 = 关); null = 回到按型号的默认
       'skills',                   // 技能白名单(字符串数组; [] = 一条不留)。⚠️ 与上面几个不同: 建流那刻定死, 要重新建流才生效
     ]);
     // 技能分档取自 registry —— 界面建人格那条路(create-persona-ui)也读同一份, 定义两处必然漂开。
@@ -283,6 +285,7 @@ class McpToolsMixin {
           const { field } = a;
           if (!TUNABLE_FIELDS.has(field)) return `⚠️ Invalid field: ${field}\nAllowlist: ${[...TUNABLE_FIELDS].join(' / ')}`;
           const isSkills = field === 'skills';
+          const isTiers = field === 'compactTiers';
           // 默认调自己 — 用当前 butler 的 homeDir 定位 registry entry
           let entry;
           if (a.persona) {
@@ -300,17 +303,25 @@ class McpToolsMixin {
           let value = a.value;
           if (isSkills && value === 'dev') value = registry.DEV_SKILLS;
           if (isSkills && value === 'base') value = registry.BASE_SKILLS;
+          if (isTiers && typeof value === 'string') { try { value = JSON.parse(value); } catch (_) {} }
+          // 档位表的合法性只有 core/compact-templates.js 一处定义(服务器表那层也用它)
+          const CT = require('../compact-templates'), tiersBad = (v) => !!CT.tiersProblem(v);
+          if (isTiers && Array.isArray(value) && !tiersBad(value)) value = CT.normalizeTiers(value);
           const bad = isSkills
             ? !(value === null || (Array.isArray(value) && value.every((s) => typeof s === 'string')))
+            : isTiers ? !(value === null || !tiersBad(value))
             : !(value === null || (Number.isFinite(value) && value >= 0));
-          if (bad) return `⚠️ ${isSkills ? 'skills 收字符串数组, 或字面量 "dev"(写代码那批) / "base"(只留定时轮询查资料); [] = 一条不留' : 'value must be a number ≥0'}, got: ${JSON.stringify(value)}`;
+          if (bad) return `⚠️ ${isSkills ? 'skills 收字符串数组, 或字面量 "dev"(写代码那批) / "base"(只留定时轮询查资料); [] = 一条不留'
+            : isTiers ? 'compactTiers 收数组, 每项 {"at": 0~1 的窗口比例或 ≥1 的 token 数, "level": "soft"|"tight"|"urgent"|"clear", "idleMin"?: 闲几分钟才动手, "everyMin"?: 提醒间隔分钟}, clear 恰好一项且最高, 例 [{"at":0.15,"level":"soft"},{"at":0.45,"level":"urgent","everyMin":5},{"at":260000,"level":"clear"}]'
+            : 'value must be a number ≥0'}, got: ${JSON.stringify(value)}`;
           const before = entry[field];
           registry.upsert({ id: entry.id, homeDir: entry.homeDir, [field]: value });
           // upsert 用 Object.assign — 传 undefined/null 都会覆盖; 明确 null 时删掉
-          if (value === null) {
+          // 明确 null 时删掉; 设档位表时连旧版自动抄进来的 compactTemplate 标记一起删, 否则现算会无视这份覆盖
+          if (value === null || isTiers) {
             const reg = registry.loadRegistry();
             const cur = reg.personas.find((p) => p.id === entry.id);
-            if (cur) { delete cur[field]; registry.saveRegistry(reg); }
+            if (cur) { if (value === null) delete cur[field]; if (isTiers) delete cur.compactTemplate; registry.saveRegistry(reg); }
           }
           const show = (v) => (v == null ? '(default)' : JSON.stringify(v));
           return `✅ persona_admin(op='tune') "${entry.name}" ${field}: ${show(before)} → ${show(value)}\n${isSkills

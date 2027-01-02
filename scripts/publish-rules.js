@@ -6,7 +6,8 @@
 //   … --upload                                                                  # 再传到 $RULES_HOST:/srv/rules/<app>/
 //   … --edition=industry --app=<行业版版本>                                       # 行业版: 出包到 .work/rules-publish/industry/<版本>/, 传到 /srv/rules/industry/<版本>/
 //
-// 包里只放「跟那一版出厂不一样」的文件(prompts/*.md · main/*.md · main/guard_patterns.json · onboarding/knowledge/*.json),
+// 包里只放「跟那一版出厂不一样」的文件(prompts/*.md · main/*.md · main/guard_patterns.json · main/memory_*.json · onboarding/knowledge/*.json;
+// 要推新的检索调参默认值, 把改过的键写进 main/memory_tuning.json, 装机端叠在 core/memory-tuning.json 之上、用户覆盖之下),
 // 每次发布都是那一版 app 的完整更新集: 上一包里有、这次跟出厂一样了的文件, 不再列出, 装机端就删掉退回出厂。
 // 行业版比的是「行业版实际生效的那份」: industry/config 里有就取它, 没有取 core/config; 出厂记忆不走这条路
 // (行业版的出厂记忆由货架 core 包下发, scripts/build-core-pack.js)。

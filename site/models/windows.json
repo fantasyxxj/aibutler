@@ -7,6 +7,14 @@
   "claude-fable-"
  ],
  "guard_trusted_note": "model-name prefixes whose personas may keep the irreversible-action exemption; switching a persona to any other model turns the exemption off (core/baseline-guard.js).",
+ "compact": {
+  "note": "context clear policy, read by the app from 1.3.11 (core/compact-templates.js). Layers, later wins: default -> first matching vendors row (match starting with ^ is a regex anchored at the start, otherwise a substring) -> models.<name>.compact -> the persona's own setting. tiers: [{at, level, idleMin?, everyMin?}], at between 0 and 1 is a share of the window, an integer >= 1 is a token count; level soft/tight/urgent only nudges the persona to save, clear clears (exactly one, the highest). clearTok = price line, whichever of it and the ratio line comes first; idleClearMin = minutes idle before clearing (0 = off).",
+  "default": { "tiers": [{ "at": 0.15, "level": "soft" }, { "at": 0.3, "level": "tight" }, { "at": 0.45, "level": "urgent" }, { "at": 0.8, "level": "clear" }], "clearTok": 0, "idleClearMin": 0 },
+  "vendors": [
+   { "match": "grok", "clearTok": 190000, "idleClearMin": 25 },
+   { "match": "^gpt", "clearTok": 260000, "idleClearMin": 25 }
+  ]
+ },
  "models": {
   "gpt-5.2": {
    "context": 400000,

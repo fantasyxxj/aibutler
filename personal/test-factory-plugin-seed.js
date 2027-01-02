@@ -212,6 +212,9 @@ console.log('\n[7] 配色体检必须真接在装载链上 —— 只定义不�
      '投诉里既点名了违规色值, 也给了该用的 token(只骂不给替代 = 它还是不知道怎么改)');
   ok((byId.unpaired.lint || []).some((m) => /背景色却没设文字色|成对/.test(m)),
      '只设背景不设文字色的 → 单独有一条(那是"看不清"的头号来源)');
+  ok(packages.lintPluginCss('/* 临风 #1601 要的 #abc */ .wrap{background:var(--panel);color:var(--text)}').length === 0,
+     '注释里的编号不当成颜色(12-31 钱安安被误报 #1601)');
+  ok(packages.lintPluginCss('/* x */ .a{color:#123456}').some((m) => /#123456/.test(m)), '注释外的真色值照报');
 
   // 🔴 装载链接上了还不够, 得有人把话说给人格听 —— 否则又是一条"跑了但没人看见"的检查
   const mainSrc = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8');

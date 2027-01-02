@@ -13,12 +13,14 @@ module.exports = (UI) => {
     sediment_using: '正在用 {tool}',
     sediment_thinking: '还在想，一个字还没落下',
     sediment_in_line: '排队中，等前面的存完',
+    sediment_stashed: '模型暂时用不了，刚才的对话已先存好，等模型能用时再整理进记忆',
     sediment_waited: '已等 {n} 秒',
     sediment_notice_title: '还没存完',
     sediment_notice_busy: '它还在写 —— 写完会自己关闭，这个框不用管',
     sediment_notice_stuck: '这些活还在上下文里没丢，下次开起来还能再存一次',
     sediment_btn_wait: '先别关，让它写完',
     sediment_btn_force: '不等了，强制关闭',
+    sediment_btn_stay: '先不退出了，窗口留着',
   });
 
   add('zh-TW', {
@@ -26,12 +28,14 @@ module.exports = (UI) => {
     sediment_using: '正在用 {tool}',
     sediment_thinking: '還在想，一個字還沒落下',
     sediment_in_line: '排隊中，等前面的存完',
+    sediment_stashed: '模型暫時用不了，剛才的對話已先存好，等模型能用時再整理進記憶',
     sediment_waited: '已等 {n} 秒',
     sediment_notice_title: '還沒存完',
     sediment_notice_busy: '它還在寫 —— 寫完會自己關閉，這個框不用管',
     sediment_notice_stuck: '這些活還在上下文裡沒丟，下次開起來還能再存一次',
     sediment_btn_wait: '先別關，讓它寫完',
     sediment_btn_force: '不等了，強制關閉',
+    sediment_btn_stay: '先不退出了，視窗留著',
   });
 
   add('en', {
@@ -39,12 +43,14 @@ module.exports = (UI) => {
     sediment_using: 'Using {tool}',
     sediment_thinking: 'Still thinking — nothing written yet',
     sediment_in_line: 'Waiting in line for the ones ahead',
+    sediment_stashed: 'The model is unavailable right now — the conversation is kept and will be saved to memory once a model works again',
     sediment_waited: '{n}s so far',
     sediment_notice_title: 'Not finished saving',
     sediment_notice_busy: 'Still writing — it will close itself when done, you can ignore this',
     sediment_notice_stuck: 'None of this is lost: it stays in context and can be saved next launch',
     sediment_btn_wait: 'Leave it open, let it finish',
     sediment_btn_force: 'Close now without waiting',
+    sediment_btn_stay: "Don't quit yet, keep the window",
   });
 
   add('ja', {
@@ -52,11 +58,13 @@ module.exports = (UI) => {
     sediment_using: '{tool} を使っています',
     sediment_thinking: 'まだ考えています — 一文字も出ていません',
     sediment_in_line: '順番待ち — 前の保存が終わるのを待っています',
+    sediment_stashed: 'モデルが今使えません — 会話は保管済みで、モデルが使えるようになったら記憶に保存します',
     sediment_waited: '{n} 秒経過',
     sediment_notice_title: 'まだ保存し終わっていません',
     sediment_notice_busy: 'まだ書いています —— 終わったら自分で閉じます。この枠は放っておいて大丈夫です',
     sediment_notice_stuck: '作業は消えていません。文脈にそのまま残っていて、次に起動すればもう一度保存できます',
     sediment_btn_wait: 'まだ閉じない（書き終わらせる）',
     sediment_btn_force: '待たずに強制終了',
+    sediment_btn_stay: 'やっぱり終了しない（ウィンドウを残す）',
   });
 };

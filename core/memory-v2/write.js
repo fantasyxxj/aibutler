@@ -10,6 +10,8 @@ const { pick, pickBody, getLang } = require('./lang');
 // 只认 ISO 全日期, 与 doctor 的编年史判据同一把尺 —— 两处用不同的尺, 体检说脏、写入不提醒,
 // 或者反过来, 都会让人搞不清到底什么算编年史。非全局: .test() 带 /g 会记住 lastIndex 隔次漏判。
 const DATE_RE = /20\d\d-\d\d-\d\d/;
+// 相对时间只在说的那天有意义, 存下来以后就算不出是哪天(12-28 g3H2: 「the week before」「yesterday」原样存, 答「哪天」全错)。只提示不拦截
+const REL_TIME_RE = /\b(yesterday|tomorrow|tonight|last (?:night|week|weekend|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|next (?:week|weekend|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|this (?:week|weekend|month|year)|(?:a|one|two|three|four|five|six|\d+|a few|a couple of) (?:days?|weeks?|months?|years?) ago|the (?:day|week|month|year) before)\b|昨天|前天|明天|后天|上周|上个?星期|上个月|下周|下个?星期|下个月|去年|明年|前年|昨日|一昨日|明日|先週|先月|来週|来月|昨年|去年/i;
 
 // 🔴 工具调用的参数标签漏进了字段值 —— 这是【静默失败】的一种, 必须硬拦。
 // 形状: 调用方本想传 claim + body 两个参数, 但分隔符没写对, 于是 body 连同标签一起被
@@ -44,6 +46,8 @@ class WriteMixin {
     if (claim && DATE_RE.test(claim)) {
       notes.push(msg('note_claim_has_date'));
     }
+    const rel = claim && String(claim).match(REL_TIME_RE);
+    if (rel) notes.push(msg('note_claim_relative_time', { word: rel[0] }));
     if (body !== undefined) {
       const chars = String(body).length;
       const tokens = estTokens(body);
@@ -108,7 +112,7 @@ class WriteMixin {
   // translations / body_i18n 走出厂同步那条路进来(见 factory-sync.js 的 OWNED), 人格自己
   // 沉的记忆不填它们 —— 换语言导致自沉记忆召回失灵是作者接受的代价, 引擎不替它翻译。
   upsert({ id, slug, title, type, importance, claim, keywords, anchors, projects, translations, body, body_i18n,
-           base_hash, provisional,
+           base_hash, provisional, timeline, happened,
            links = [], edges = [], status, scope, exit_criteria, review_due, requireExitCriteria = true,
            provenance, is_factory, seed_use_count, actor = '', force = false, force_overwrite = false }) {
     const ref = id || slug;
@@ -129,6 +133,10 @@ class WriteMixin {
     const existingId = id || (nSlug ? this.store.idOf(nSlug) : null);
     const isNew = !existingId;
     if (isNew && !claim) throw new Error(msg('new_needs_claim'));
+    // fact 日期: 这件事发生或开始成立的那天, 跟写入日期 created 是两回事。只收绝对写法, 空串 = 清掉
+    if (happened !== undefined && happened !== '' && !require('./timeline').WHEN_RE.test(String(happened))) {
+      throw new Error(msg('happened_bad', { got: happened }));
+    }
 
     // 🔴 传 body 冲掉已有正文必须带 base_hash(只能从 memory_section 拿到)。
     // memory_query 只返回 claim 不返回 body, 所以"查到一条记忆"≠"知道它正文写了什么" ——
@@ -193,6 +201,7 @@ class WriteMixin {
       review_due: revDue || undefined, provenance: prov, is_factory,
       created: prev ? undefined : now, last_used: now, use_count,
       claim_provisional: provisional !== undefined ? Number(provisional) : undefined,
+      happened: happened !== undefined ? String(happened) : undefined,
     };
     // undefined 的字段由 store 的 partial 语义跳过 —— 不传就不动, 而不是被静默清空。
     for (const kk of Object.keys(payload)) if (payload[kk] === undefined) delete payload[kk];
@@ -231,8 +240,10 @@ class WriteMixin {
     // 补算挂在写入点上, 不指望调用方记得调(v1 在 upsert/append 各挂一次, v2 一直漏着)。
     // 不挂的话新沉的记忆要等下一次人格启动才被 agent.js 那次全量 kick 捡起来 —— 期间它对
     // 语义检索是隐形的, 而刚沉下去的恰恰是最可能马上被查的。
+    // 时间线只追加(memory-v2/timeline.js): 命题写现在怎样, 进展一条条挂在下面, 旧状态不被替换
+    const tl = timeline ? this.addTimeline(nid, timeline, { actor: actor || this.actor || '' }) : null;
     this.kickEmbed();
-    return { id: nid, slug: this.store.slugOf(nid), is_new: isNew, use_count,
+    return { id: nid, slug: this.store.slugOf(nid), is_new: isNew, use_count, timeline: tl,
              notes: this._writeNotes({ claim, body }) };
   }
 
@@ -328,8 +339,8 @@ class WriteMixin {
              notes: [
                ...this._writeNotes({ claim: curClaim, body: next }),
                // 恒印, 因为它的触发条件就是"发生了一次正文改动" —— 不是常亮
-               `📌 当前命题:「${curClaim}」\n   ⚠️ 这次改动之后, 这句还准吗? 不准就 memory_upsert(id, claim="…") 改掉`
-                 + '(只传 claim 不传 body, 正文一个字都不会动)。',
+               `📌 Current claim: "${curClaim}"\n   After this edit, does it still hold? If not, memory_upsert(id, claim="…") `
+                 + '(claim only, no body — the body stays exactly as it is).',
              ] };
   }
 

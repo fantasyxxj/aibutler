@@ -108,7 +108,7 @@ const mk = (sid, name, running, extra = {}) => ({
     const i18n = fs.readFileSync(path.join(__dirname, 'i18n-quit.js'), 'utf8');
     const locales = ['zh-CN', 'zh-TW', 'en', 'ja'];
     ok(locales.every(l => i18n.includes(`add('${l}'`)), '四种界面语言都给了文案');
-    const keys = ['sediment_writing', 'sediment_notice_title', 'sediment_btn_wait', 'sediment_btn_force', 'sediment_in_line', 'sediment_waited'];
+    const keys = ['sediment_writing', 'sediment_notice_title', 'sediment_btn_wait', 'sediment_btn_force', 'sediment_btn_stay', 'sediment_in_line', 'sediment_waited'];
     ok(keys.every(k => (i18n.match(new RegExp(k, 'g')) || []).length === 4), '每个键四种语言都不缺');
   }
 
@@ -129,6 +129,30 @@ const mk = (sid, name, running, extra = {}) => ({
     ok(out.length === 3 && out.every(o => o.r.forced && !o.r.ok), '三个都报 forced, 退出链不再干等');
     ok(calls.length === 1 && calls[0] === '甲', '只有排第一的那个开过头, 排队的没被拉去跑');
     ok(progress.length === 3, '每个人格的结果都报给了遮罩');
+  }
+
+  console.log('\n[10] 🔴 存档途中按先不退出: 排队的不开始, 在跑的那个交回 late 让它存完(2027-01-02)');
+  {
+    const calls = [];
+    let finish;
+    const slow = (name) => ({ sid: name, name, s: { butler: {
+      dirtySinceLastClear: true, sessionId: 'x', _q: {}, isRunning: () => true,
+      doClearWithSediment: () => { calls.push(name); return new Promise((r) => { finish = r; }); },
+    } } });
+    const p = QS.sedimentSerially([slow('甲'), slow('乙')]);
+    await tick(40);
+    answerQuitNotice('cancel');
+    const out = await p;
+    ok(out.every(o => o.r.cancelled && !o.r.forced), '两个都报 cancelled, 不是 forced');
+    ok(calls.length === 1, '排队的乙没被拉去跑');
+    ok(out[0].late && !out[1].late, '只有在跑的甲带 late');
+    finish({ sediment: { ran: true, ok: true } });
+    const lr = await out[0].late;
+    ok(lr && lr.ok, 'late 落地 = 甲在后台存完了');
+    const main = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8');
+    ok(/res\.r\.cancelled[\s\S]{0,400}cancelQuit\(dirtyItems\); endQuit\(\)[\s\S]{0,300}startWake\('clear'/.test(main), 'main.js 取消后摘标记、放开退出锁、存完叫醒');
+    const ov = fs.readFileSync(path.join(__dirname, 'renderer', 'sediment-overlay.js'), 'utf8');
+    ok(/d\.forceable[\s\S]{0,200}sediment_btn_stay/.test(ov), '遮罩一出来就给「先不退出」');
   }
 
   console.log('\n[9] 🔴 内务轮(体检 · 存档提醒 · 每天开口)不标有活要存');

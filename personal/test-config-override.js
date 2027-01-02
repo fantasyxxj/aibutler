@@ -41,7 +41,7 @@ ok(!cfg.whichFile(KEY).overridden, '删掉覆盖后回落出厂默认');
 console.log('— 挡门文案的内容契约 —');
 const gate = cfg.render(KEY, { top: 250, gate: 200, slug: 'x', candidates: 'c' });
 ok(!gate.includes('【推荐】'), '不预设推荐路径(【推荐】会把天平压向"往老节点加段")');
-ok(/truth value/.test(gate), '先要求判命题真假, 而不是直接叫人选放哪一段');
+ok(/whether it is the same thing is your call/.test(gate), '先要求判是不是同一件事, 而不是直接叫人选放哪一段');
 ok(gate.includes('confirm_new'), '保留"确是新命题就新建"这条出路');
 ok(gate.includes('{{') === false, '占位符全部填完, 没有漏网的 {{}}');
 

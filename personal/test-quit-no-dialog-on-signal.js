@@ -111,5 +111,17 @@ console.log('\n== 🔴 退出沉淀必须串行, 不许 Promise.all ==');
   endQuit();
 }
 
+// 「重启 app」进退出链后按了「先不退出」, 之后正常关不许自己重开: app.relaunch() 一登记撤不回, 只能在确认退出那一刻调
+{
+  const inWin = SRC.slice(SRC.indexOf('function createWindow')).split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');   // 注释里提到的不算
+  const relaunchCalls = (inWin.match(/app\.relaunch\(\)/g) || []).length;
+  ok(relaunchCalls === 1 && /const confirmQuit = \(\) => \{ _confirmedQuit = true; if \(_relaunchAfterQuit\) app\.relaunch\(\); \};/.test(inWin),
+     '🔴 窗口里的退出链只在 confirmQuit 里调 app.relaunch()');
+  ok(/relaunchApp = \(\) => \{[^}]*_relaunchAfterQuit = true; void runQuitFlow\(\); \}/.test(inWin), 'relaunchApp 只记一笔再走退出链');
+  const cancels = (body.match(/_relaunchAfterQuit = false; cancelQuit\(dirtyItems\)/g) || []).length;
+  ok(cancels === 2, '两条取消退出的路都把重启那一笔撤掉 (实际 ' + cancels + ')');
+  ok(!/_confirmedQuit = true/.test(body), 'runQuitFlow 里确认退出一律走 confirmQuit');
+}
+
 console.log(`\n结果: ${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);

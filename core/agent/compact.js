@@ -153,6 +153,7 @@ class CompactMixin {
       this._emit('onCompact', { phase: 'start', reason: `saving to memory · ${reason}` });   // 复用 UI 处理中指示
       // ★ v0.0.23: 步骤 0 · 关档前对话原话 snapshot 到 ctx_last.json (必须在 ①沉淀 之前, 否则 assistant "已沉淀" 会污染 convo 最后一条)。
       // 错误吞掉, 主流程不阻塞: 落盘失败 ≠ 清空失败, 只是新我下次接不上语境。
+      const since = this._pendingSince();   // 上次存档的时刻, 必须赶在本次 capture 覆盖 ctx_last 之前读
       this._captureRecentTurns(reason);
       // ① 轻沉淀: 只沉淀"还没落盘、清空后要接着干"的活跃线程。_bypassClearGate 让这轮 submit 不被 _clearing 门挡(否则自锁)。
       //
@@ -161,7 +162,13 @@ class CompactMixin {
       // **正确地更新了已有节点**(节点数不涨) 三种长得一模一样, 于是关一个标签就弹「沉淀失败」、
       // 还因此不清空上下文。退出 app 那条路 9-23 改了, 这里的判定当时漏了, 10-08 关标签又撞上。
       const sediment = { ran: false, ok: true, error: '' };
-      if (this.sessionId && this._q) {
+      // 模型用不了(接入故障挂起中, 流多半也死了): 开不了口, 问也是白等 —— 直接暂存原话, 往下照常清空(pending-sediment.js)
+      if (this._authBlocked && this.dirtySinceLastClear) {
+        sediment.ran = true;
+        const st = this._stashPendingSediment(reason, since);
+        sediment.stashed = st.stashed;
+        if (st.error) { sediment.ok = false; sediment.error = `模型用不了, 原话暂存也失败: ${st.error}`; }
+      } else if (this.sessionId && this._q) {
         sediment.ran = true;
         let reply = '';
         // ⓪ 撞上在跑的回合: 先等它收尾, 存档单独成一轮。等不到就不提交、判失败(上下文按调用方要求留着)。
@@ -173,6 +180,7 @@ class CompactMixin {
           if (w.gaveUp) { sediment.ok = false; sediment.error = `在跑的那一轮 ${Math.round(w.waitedMs / 1000)}s 没收尾, 存档没提交`; }
         }
         const steps0 = this._apiSteps || 0;
+        this._lastTurnError = null;   // 只看存档这一轮自己报没报错
         if (sediment.ok) try {
           // 沉淀是机器对自己说话, 界面不该看见 —— 尤其是约定好的 "nothing to save"
           // 那句口令, 它是给代码读的协议不是给人读的文案(所以也不该翻译成各国语言)。
@@ -204,6 +212,13 @@ class CompactMixin {
             console.log(`[clearSediment] ${this.name} 人格报告无事可沉`);
           }
         }
+      }
+      // 存档那一轮撞上模型用不了(额度满 · key 失效 · 5xx · 断网): 不算失败 —— 原话暂存, 照常清空/放行,
+      // 等之后有一轮正常跑完再补存(pending-sediment.js)。否则换接入方式被拦、退出弹「存档失败」, 人格卡死在坏模型上。
+      if (sediment.ran && !sediment.stashed && this._modelDown()) {
+        const st = this._stashPendingSediment(reason, since);
+        sediment.stashed = st.stashed;
+        if (!st.error) { sediment.ok = true; sediment.error = ''; }
       }
       // 沉淀没成 + 调用方要求保命 → 到此为止, 上下文原样留着不动。
       // 那些活还在上下文里, 用户点"取消退出"就还能再试一次; 清掉就是亲手扔了。

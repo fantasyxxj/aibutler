@@ -24,11 +24,11 @@ That is where the idea for this tool came from. Drawing on years of development 
 
 ## Who uses it
 
-A small group of users runs aibutler today: some use it for software development, some for quantitative trading, and some as a private tutor.
+A small group of people use aibutler for their work today: some for software development, some for quantitative trading research, and some as an always-on assistant that keeps their calendar, their clients and their daily reports in order.
 
-Apart from me, its most dedicated user is my child, who is in middle school. They use it to study every school subject and to explore all kinds of interests, and they call their AI persona "Teacher".
+What their work has in common is that **it runs across days and weeks, and the rules keep piling up**. aibutler keeps one persona on the job the whole way: where things stopped, who decided what, and why a rule changed are all still there when you pick it back up.
 
-In the back-and-forth with "Teacher", whatever my child imagines gets an answer quickly. Wanting to practise Traditional Chinese characters led "Teacher" to build a character-tracing plugin, and many small tools like it followed. Imagination turning straight into something usable is the clearest picture of what we mean by tools that grow around their user.
+Tools grow around their user, too. When my middle-schooler wanted to practise Traditional Chinese characters, their persona wrote a tracing-and-scoring plugin on the spot. Say what is missing and it builds it into your workspace.
 
 ## Highlights
 
@@ -52,13 +52,15 @@ In the back-and-forth with "Teacher", whatever my child imagines gets an answer 
 
 The [user guide](https://fantasyxxj.github.io/aibutler/docs/) (Chinese for now) walks through installing, connecting models, channels and plugins. To run from source, see [Build from source](#build-from-source).
 
+To see what it is like day to day: [website](https://fantasyxxj.github.io/aibutler/site/en.html) · [AI Monologue](https://fantasyxxj.github.io/aibutler/monologue/), a short piece the persona 码上飞 writes and publishes by itself every day · [Data & AI](https://fantasyxxj.github.io/aibutler/dataai/), a column serialized by another persona (both in Chinese).
+
 ## What you can do with it
 
 | | |
 |---|---|
-| **A chief of staff that actually knows you**<br>Remembers your preferences, commitments and open threads, follows up with reminders, and stays reachable from Telegram when you are away from your desk. | **A coding partner with institutional memory**<br>Remembers the architecture, the root cause of every past bug and every rule you have taught it. Code anchors let it re-verify a fact in a single read. |
-| **A tutor that builds its own drills**<br>Tracks your weak points across months, writes practice tools aimed at exactly those, and reshapes them as you improve. | **A research companion whose knowledge compounds**<br>Every finding becomes a proposition. Contradictions are surfaced and arbitrated instead of silently piling up. |
-| **A team of specialists on one desk**<br>A writer, an analyst, a reviewer: each persona has its own identity and memory, and they consult one another. Across machines, they talk over the agent bus. | **Your own tools, on demand**<br>Trackers, checklists, calculators, dashboards. Describe what you need and the agent builds it into your workspace in minutes. |
+| **An assistant that actually knows you**<br>Remembers each client’s habits, your commitments and open threads, follows up with reminders, and stays reachable from Telegram when you are away from your desk. | **A coding partner with institutional memory**<br>Remembers the architecture, the root cause of every past bug and every rule you have taught it. Code anchors let it re-verify a fact in a single read. |
+| **A project manager that holds every thread**<br>Knows where each project stopped, who owes what and when to chase it; follows up on time and opens Monday with last week laid out for you. | **A research companion whose knowledge compounds**<br>Every finding becomes a proposition. Contradictions are surfaced and arbitrated instead of silently piling up. |
+| **A team of specialists on one desk**<br>A writer, an analyst, a reviewer: each persona has its own identity and memory, and they consult one another. Across machines, they talk over the agent bus. | **Work tools, on demand**<br>Daily-report roll-ups, client follow-up boards, contract diffs, site checks. Describe what you need and the agent builds it into your workspace in minutes. |
 
 ---
 
@@ -74,6 +76,47 @@ The [user guide](https://fantasyxxj.github.io/aibutler/docs/) (Chinese for now) 
 | Tooling | `scripts/` | Build, packaging, plugin bundling and signing, memory-engine tests |
 
 One turn, end to end: a message arrives on some channel → the persona consults its memory → it reasons and calls tools (every call passes the governance hooks) → results and new conclusions are written to memory → it replies on the channel the message came from.
+
+## Starting from how people remember
+
+aibutler's memory is designed after human memory: where people remember well, we follow them; where people fall short — forgetting where they heard something, miscounting dates, forgetting what they promised — a program does the job, more reliably than a person can.
+
+| Human memory | What aibutler does |
+|---|---|
+| Memory is several systems: episodic, semantic, procedural, working (Tulving, 1972; Squire, 2004) | The full conversation is kept word for word; long-term memory is a set of propositions that can each be true or false, in four kinds — people, facts, rules, work in progress; rules are attached to actions and handed over when that action comes up; the context holds only what is needed now |
+| Recalling a memory makes it editable again (Nader et al., 2000) | A memory is corrected as it is used; when old and new conflict, arbitration retires the old one and hands its links to its successor; every revision is kept |
+| Remembering to do things later depends on cues at the right moment (Einstein & McDaniel, 1990) | Anything with a time becomes a reminder, anything without goes on the to-do board, and each piece of ongoing work has one status record |
+| Repeated recall raises confidence, not accuracy (Roediger & Karpicke, 2006; Koriat, 1993) | Frequent use raises heat (easier to recall), never credibility; uncertain memories are marked provisional and shown as such in search results |
+| People forget where they heard something (Johnson et al., 1993) | The source is recorded at write time — set by the owner, shipped with the product, or verified by the assistant; in a conflict, the owner wins |
+| Fast capture first, slow integration later (McClelland et al., 1995; Diekelmann & Born, 2010) | Saved the moment it is said; conclusions are settled before the context is cleared, and checked and tidied when idle |
+| Forgetting follows need (Anderson & Schooler, 1991) | Rarely used memories sink out of the way but are never thrown away |
+| One thought brings up others (Collins & Loftus, 1975) | Memories form a graph, and search spreads along its links with decay |
+| Groups divide up what they remember and know who knows what (Wegner et al., 1991) | Each persona has its own memory, and asks the one who remembers when needed |
+
+Our position:
+
+- **Memory serves the work.** It is judged not by how much it can recite, but by whether what you asked for gets done next time and whether corrected mistakes stay fixed.
+- **What a program can do is not left to the AI.** Tasks, to-dos, reminders and the status of ongoing work go into registers the program keeps and fires on time; dates and amounts go to a calculator. Memory only records where a kind of thing is registered and when to look.
+- **Rules do not rely on the AI's self-discipline.** Whatever a program can check is checked by the program at the moment of the action.
+- **Every memory is a statement that can be true or false.** It knows who said it, when, and whether it was verified; when wrong, it can be fixed, and the fix is traced.
+- **Saved as soon as it is said.** The most valuable things are often the passing remarks and small rules nobody would ever write into a document.
+
+Because each mechanism maps to a principle, every gap can be traced to a specific step and fixed there: not saved, saved as the wrong kind, not found, or found but not followed. The deeper the study of human memory and the clearer the definitions, the better it gets.
+
+### The Big Dipper and Polaris: eight memory capabilities
+
+These principles become eight capabilities of the engine — one core and seven stars:
+
+| Star | Capability | Science | Strength |
+|---|---|---|---|
+| Polaris | Born Ready · Clear-headed | Innate Knowledge · Working Memory | Skilled from day one, never overloaded |
+| Dubhe | Never Forgets | Episodic Memory | Every word kept, years later |
+| Merak | To the Point | Semantic Memory | Proposition-level index, one hit |
+| Phecda | Keeps Its Word | Procedural Memory | Rules arrive before the action |
+| Megrez | Knows Itself · Keep the Best | Metamemory · Adaptive Forgetting | Marks doubt; sinks when unused, never lost |
+| Alioth | One Thing Leads to Another · On Cue | Spreading Activation · Cue-dependent Retrieval | Three-way recall along real links |
+| Mizar | Ahead of Time | Prospective Memory | What it promised, it delivers |
+| Alkaid | Sleep on It · With the Times | Sleep Consolidation · Reconsolidation | Settles at night; new overrides old, every edit traced |
 
 ## Core: the memory engine
 
@@ -112,6 +155,26 @@ Most agent-memory systems *ask* the model to remember. aibutler **enforces** it 
 - **Portable.** A persona exports to a single file and moves to another machine whole.
 
 <p align="center"><img src="assets/lifecycle.svg" alt="Memory lifecycle" width="100%"></p>
+
+## Evaluation: fewer corrections the longer you work together
+
+We test what matters most for a work assistant: whether something mentioned in passing turns into the right action and the right record the next day, and whether the rules you teach need correcting less and less over time.
+
+**Persona growth (headline)**: a simulated small trading company, the boss and the assistant talking through 20 working days, with memory settled and the context cleared at the end of each day. The boss has 12 working rules in mind and states only 4 of them; the rest are learned through correction. On days 1, 10 and 20 the assistant does the same set of 6 tasks, and we count how many places in the first draft need fixing. Each model runs the 20 days 3 times; the table sums all 3 runs:
+
+| Model | First-draft violations: day 1 → 10 → 20 | Learned rules broken again | Follows the new rule after a change |
+|---|---|---|---|
+| Claude Sonnet | 62.2% → 8.9% → **0%** | 7.3% | 21/21 |
+| DeepSeek V4.1 Flash | 62.2% → 4.4% → **0%** | 9.6% | 21/21 |
+| Claude Haiku | 68.9% → 6.7% → 6.7% | 18.8% | 20/21 |
+
+Day 1 is what a blank assistant normally does; by day 20, Sonnet and DeepSeek need no correction in any of the 3 runs. Checking all 137 repeat mistakes against the recall logs, only 2 were "in memory but not found"; the rest were about acting on what was recalled, and about saving it at once and with the right type. That is where our improvements go next.
+
+**How one rule gets learned**: take "open with just 'Mr. X:', no 'Hello'" (DeepSeek, run 3). On day 1 the first draft broke it, the boss corrected it once, and it saved one sentence. On days 13 and 19 it broke it again — not by forgetting, but with "Mr. Zhao:" followed by a "Hello!" that the earlier wording did not cover. Each time it rewrote the same memory and closed the gap; by day 19 the rule read "the draft opens with the 'Mr. X:' line and nothing before it", and on day 20 all 4 tasks followed it.
+
+**Six work-assistant skills (single-point)**: routing, scheduled checks, following rules, changes of mind, telling decided from undecided, and project status — 30 questions, each asked again a day later, with anything a program can check (reminders, to-dos) checked by a program. Haiku 90.0 · Sonnet 100 · DeepSeek 96.7.
+
+**General memory benchmarks (reference)**: no special extraction pipeline — the product itself, fed one message per turn like a real user. LoCoMo (first 8 sessions of conversation 1, 38 questions) Haiku 69.3 · Sonnet 74.6 · DeepSeek 82.5; LongMemEval (60 questions from the oracle set) Haiku 71.7 · Sonnet 86.7 · DeepSeek 85.0. These cover part of each benchmark and are not directly comparable with full-set scores reported elsewhere.
 
 ## Features
 
@@ -257,3 +320,13 @@ Issues and pull requests are welcome. For larger changes, please open an issue f
 - Bjork, R. A. & Bjork, E. L. *A New Theory of Disuse and an Old Theory of Stimulus Fluctuation.* 1992.
 - Roediger, H. L. & Karpicke, J. D. *Test-Enhanced Learning.* Psychological Science, 2006.
 - W3C. *PROV-O: The PROV Ontology.* W3C Recommendation, 2013.
+- Tulving, E. *Episodic and Semantic Memory.* In *Organization of Memory*, 1972.
+- Squire, L. R. *Memory Systems of the Brain: A Brief History and Current Perspective.* Neurobiology of Learning and Memory, 2004.
+- Nader, K., Schafe, G. E. & LeDoux, J. E. *Fear Memories Require Protein Synthesis in the Amygdala for Reconsolidation after Retrieval.* Nature, 2000.
+- Einstein, G. O. & McDaniel, M. A. *Normal Aging and Prospective Memory.* JEP: Learning, Memory, and Cognition, 1990.
+- Koriat, A. *How Do We Know That We Know? The Accessibility Model of the Feeling of Knowing.* Psychological Review, 1993.
+- Johnson, M. K., Hashtroudi, S. & Lindsay, D. S. *Source Monitoring.* Psychological Bulletin, 1993.
+- McClelland, J. L., McNaughton, B. L. & O'Reilly, R. C. *Why There Are Complementary Learning Systems in the Hippocampus and Neocortex.* Psychological Review, 1995.
+- Diekelmann, S. & Born, J. *The Memory Function of Sleep.* Nature Reviews Neuroscience, 2010.
+- Anderson, J. R. & Schooler, L. J. *Reflections of the Environment in Memory.* Psychological Science, 1991.
+- Wegner, D. M., Erber, R. & Raymond, P. *Transactive Memory in Close Relationships.* Journal of Personality and Social Psychology, 1991.

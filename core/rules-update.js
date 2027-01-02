@@ -24,7 +24,7 @@ const PUBKEY = crypto.createPublicKey({
 });
 // 能热更的只有这几类: 提示语、门禁文案、出厂记忆, 加上谨慎模式认命令的写法表(main/guard_patterns.json, 12-25);
 // 代码、工具清单、模型表一律不走这条路
-const ALLOWED = /^(prompts\/[\w.-]+\.md|main\/[\w.-]+\.md|main\/guard_patterns\.json|onboarding\/knowledge\/[\w.-]+\.json)$/;
+const ALLOWED = /^(prompts\/[\w.-]+\.md|main\/[\w.-]+\.md|main\/guard_patterns\.json|main\/memory_[\w.-]+\.json|onboarding\/knowledge\/[\w.-]+\.json)$/;   // main/memory_*.json: 记忆的参数、调参默认值(memory_tuning.json)与说明文字
 const STATE = '.rules.json';
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
@@ -166,6 +166,7 @@ function start({ cfg, sessions = new Map(), root, app, base = BASE, log = consol
       const r = await check({ root, app, base, log });
       if (!r.changed) return;
       cfg._clearCache();
+      try { require('./memory-v2/tuning').reloadTuning(); } catch (_) {}   // 推下来的 main/memory_tuning.json 当场生效
       if (!r.knowledge) return;
       for (const s of sessions.values()) {
         try { if (s && s.butler && s.butler.refreshFactoryFromPacks) s.butler.refreshFactoryFromPacks(); }

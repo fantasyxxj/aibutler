@@ -91,9 +91,9 @@ const schedLine = (e, paused, now) => {
    宿主开机时设一次; 回执与用法说明跟着它写, 免得告诉模型一件这台机器上不会发生的事。 */
 let DELIVERY = 'session';
 function setDelivery(mode) { DELIVERY = mode === 'banner' ? 'banner' : 'session'; }
-const TEXT_HINT = () => 'who = owner (the person has to act: '
+const TEXT_HINT = () => 'who = owner only when the person asks to be reminded themselves ('
   + (DELIVERY === 'banner' ? 'it goes on a banner for them' : 'you are woken to tell them')
-  + ') · self (you have to act — follow up, check back, run a job: the app wakes you with the text, opening you if you are closed).\n'
+  + ') · self for anything they want you to do at that time, even if you cannot do it yet — when woken, do what you can and ask them for what is missing (the app wakes you with the text, opening you if you are closed).\n'
   + (DELIVERY === 'banner'
     ? 'text = for owner, the line the person reads on the banner, in their language (shown as-is); for self, the instruction to yourself, with enough context to act on it cold.\n'
     : 'text = for owner, what to tell the person; for self, the instruction to yourself. Write it so it still makes sense months later.\n');

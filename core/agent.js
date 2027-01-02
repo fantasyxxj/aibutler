@@ -469,6 +469,7 @@ mixin(Butler,
   require('./agent/tasks'),
   require('./agent/wake'),
   require('./agent/compact'),
+  require('./agent/pending-sediment'),
   require('./agent/widget-lesson'),
 );
 

@@ -93,10 +93,10 @@ console.log('\n[6] 体积闸卡单次写入总长');
 let fatErr = '';
 try { g.upsert({ slug: 'reference_fat', type: 'reference', claim: '命题: 肥', body: xTokens(bodyHardTokens() + 1) }); }
 catch (e) { fatErr = e.message; }
-ok(/正文超硬闸/.test(fatErr), '超一个 token 就拒');
+ok(/Body over the hard limit/.test(fatErr), '超一个 token 就拒');
 // 报错必须点名"推理链", 因为写的人不会自己想到那部分可以删 —— 泛泛说"太长了"他只会删操作细节。
-ok(/推理链/.test(fatErr), '报错点名「推理链」这个首要删除目标');
-ok(/流水台账/.test(fatErr), '报错仍分流台账型(拆了也会涨回来, 只有搬走才治本)');
+ok(/how it was proved true/.test(fatErr), '报错点名「怎么证明它为真」这个首要删除目标');
+ok(/running log/.test(fatErr), '报错仍分流台账型(拆了也会涨回来, 只有搬走才治本)');
 ok(!!g.upsert({ slug: 'reference_edge', type: 'reference', claim: '命题: 正好卡线', body: xTokens(bodyHardTokens()) }),
    '正好等于上限放行(闸是 > 不是 >=)');
 
@@ -106,8 +106,8 @@ const refuse = (slug, body) => {
   try { g.upsert({ slug, type: 'reference', claim: '命题: 肥', body }); return ''; }
   catch (e) { return e.message; }
 };
-ok(/正文超硬闸/.test(refuse('reference_cjk_fat', '中文正文验证同一把尺子'.repeat(200))), '中文正文按 token 量, 拦得住');
-ok(/正文超硬闸/.test(refuse('reference_latin_fat', 'an english body on the very same gate '.repeat(200))), '英文正文同一条闸, 一样拦得住');
+ok(/Body over the hard limit/.test(refuse('reference_cjk_fat', '中文正文验证同一把尺子'.repeat(200))), '中文正文按 token 量, 拦得住');
+ok(/Body over the hard limit/.test(refuse('reference_latin_fat', 'an english body on the very same gate '.repeat(200))), '英文正文同一条闸, 一样拦得住');
 
 console.log('\n[7] 阈值可调(从 tuning 读)');
 ok(currentTuning().body_hard_tokens === bodyHardTokens(), 'tuning 与引擎取到的是同一个值');

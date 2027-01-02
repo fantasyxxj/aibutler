@@ -55,17 +55,11 @@ function checkBodyLimit(body, { force = false, slug = '' } = {}) {
   const limit = bodyHardTokens();
   if (tokens <= limit) return;
   throw new Error(
-    `正文超硬闸(${tokens} token, 上限 ${limit})${slug ? `: ${slug}` : ''}\n` +
-    `正文只装【这条命题的说明和用法】。到这个体积, 装进去的要么不止一个命题, 要么混进了论证过程。\n` +
-    // 🔴 先点名论证: 实测正文膨胀的主体不是编年史也不是追加, 是"当初怎么说服自己这条为真"的
-    // 推理链。它在对话当下有价值(达成一致), 命题一旦确立就是死重 —— 而写的人不会自己想到删它。
-    `⚠️ 先删这两类: ① 当初怎么证明它为真的推理链、对照、权衡 —— 说服已经完成了 ` +
-    `② 变化史 —— 改动前后原文 history 全量存着, memory_revisions 捞得回来, 删了不丢。\n` +
-    // 台账与命题要分开开方子: 命题型拆完会收敛, 台账型永远单调增长, 拆完照样涨回来。
-    `⚠️ 再问一句: 这条需要你定期回来追加一行吗? 需要的话它是【流水台账】不是命题 —— ` +
-    `把数字挪进数据库/脚本现算, 记忆里只留结论。拆它没有用, 拆完还会涨回来。\n` +
-    `确属一叠命题, 三条出路: (a) 拆成几个原子节点, 用 memory_upsert 的 links 参数连起来(推荐) ` +
-    `(b) 只留结论在 claim, 过程不留 (c) 确属整批搬运(迁移/出厂包)传 force=true`);
+    `Body over the hard limit (${tokens} tokens, limit ${limit})${slug ? `: ${slug}` : ''}\n` +
+    `The body holds only the explanation and usage of this claim. At this size it holds more than one claim, or the reasoning that proved it.\n` +
+    `Delete first: (1) how it was proved true — the reasoning, comparisons and trade-offs; (2) change history — every earlier version is kept and memory_revisions recovers it.\n` +
+    `If you would come back to add a line to it again and again, it is a running log, not a claim: keep the numbers in a database or script and only the conclusion here.\n` +
+    `If it really holds several claims, split them into nodes of their own connected with the links parameter, or keep only the conclusion in the claim.`);
 }
 
 // 命题行超注入预算 = 这条知识**永远进不了自动召回**: 注入循环第一条就超预算就整个停下,
@@ -78,11 +72,9 @@ function checkClaimLimit(claim, { slug = '', lang = '' } = {}) {
   const cost = estTokens(`- #999 ${slug} ${claim}`);
   if (cost <= limit) return;
   throw new Error(
-    `命题行超注入预算(${cost} token, 上限 ${limit})${slug ? `: ${slug}` : ''}${lang ? ` [${lang}]` : ''}\n`
-    + '这么长的命题行**一个字都注入不进上下文**, 而检索日志照样记它命中 —— 写完看不出任何异常。\n'
-    + '⚠️ 命题行是索引不是说明书: 只装【一句可判真假的断言 + 照着就能写对的最小完整形状】'
-    + '(最常用的那个参数、正确的例子); 参数全表、边界、罕见分支搬进 body。\n'
-    + '⚠️ 但别把高频参数也搬走 —— 人格拿到命题行就直接动手, 不会去展开正文, 搬进正文等于删掉。');
+    `Claim line over the injection budget (${cost} tokens, limit ${limit})${slug ? `: ${slug}` : ''}${lang ? ` [${lang}]` : ''}\n`
+    + 'A claim this long is never injected into context, while the search log still records it as a hit.\n'
+    + 'Keep in the claim the statement itself and what someone needs to act on it at once; move the rest into body.');
 }
 
 function semConf(cos) {

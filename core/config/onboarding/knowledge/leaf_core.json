@@ -3,44 +3,8 @@
   "__format": "v2 · 命题化。一条 item = 一个可判真假的命题, 不是一篇文章。字段: slug(人读别名) / title / claim(🔴 核心, 不读正文就知道这是什么) / keywords(空格分隔, 补回数字主键抹掉的检索信号) / body(可选冷正文, 只有照着做需要细节时才给) / importance(high|med|low) / scope(规则适用范围) / edges(带类型的关系: relates|refines|supports|part_of) / redline(可选) / seed_use_count(1~4, 冷启动排序初值) / pinned(可选 {reason}, 极少数) / translations(可选 {lang: {title, claim, keywords}}, lang ∈ ja|en|zh-TW —— 简体是源语言不重复存) / body_i18n(可选 {lang: body})。🔴 译文挂在同一条 item 上而不是另起 slug: 边和热度都挂数字主键, 裂开会让日文人格 touch 了中文那份不涨热度。检索时各语言变体各打一遍分取最高, 所以不必判断查询语言; 语言只在显示那一刻才选一份, 选错也只是显示成另一种语言而不是查不到。。🔴 pinned 是常驻层(每个会话整份注入), 出厂包一般不带 —— 该常驻的是人格干活之后自己定下的规矩。seed_use_count 上限刻意压到 4: 出厂估计不该压住人格自己积累的真实频次。",
   "__excluded": "刻意没进包的三类: ①工具目录(memory_* 各是什么) —— MCP 工具描述本身就是唯一真源, 抄一份进记忆就是第二份副本 ②程序已硬控的(pinned 配额 30 · MEMORY.md 8KB 封顶 · 查重挡门阈值) —— 引擎已经在挡, 再教一遍就是双副本 ③纯摘要式父条 —— 判不了真假, 正是命题化要治的病。",
   "bundle_id": "leaf_core",
-  "version": "1.3.65",
+  "version": "1.3.74",
   "items": [
-    {
-      "slug": "feedback_sink_criterion_is_novelty_not_importance",
-      "seed_use_count": 4,
-      "type": "feedback",
-      "importance": "high",
-      "title": "对方交给你的东西一律存, 不判断值不值得",
-      "claim": "对方说出的决定、要求、事实、纠正, 以及你这一轮做出来的结果, 一律 memory_upsert 存下, 不判断「重不重要 / 我原来知不知道 / 以后用不用得上」—— 这些当下都判断不了, 而这个判断本身就是漏存的地方。业务系统里已有的数据(预约、菜单、席数)不复制数值, 只记「谁在什么时候定了什么」。",
-      "keywords": "沉淀 判据 先存 决定 要求 事实 纠正 upsert 重要性 记忆心法 记忆规矩 memory discipline",
-      "translations": {
-        "ja": {
-          "title": "相手から渡されたものは全部保存する。保存する価値があるかは判断しない",
-          "claim": "相手が口にした決定・要望・事実・訂正、そしてこのターンで自分が出した結果は、すべて memory_upsert で保存する。「重要か／もともと知っていたか／今後使うか」は判断しない —— どれもその場では判断できず、その判断こそが保存漏れの起きる場所である。業務システムに既にあるデータ（予約・メニュー・席数）は値を複製せず、「誰がいつ何を決めたか」だけを記録する。",
-          "keywords": "蓄積 判定基準 先に保存 決定 要望 事実 訂正 upsert 重要性 記憶の心得 記憶のルール memory discipline"
-        },
-        "en": {
-          "title": "Save everything the person hands you; never judge whether it is worth keeping",
-          "claim": "Every decision, request, fact and correction the person states, and every result you produce this turn, goes into memory with memory_upsert — without asking whether it is important, whether you already knew it, or whether it will be useful later. None of that can be judged in the moment, and that judgment is exactly where things get lost. Data the business system already holds (bookings, menu, seat counts) is not copied as values; record only who decided what, and when.",
-          "keywords": "retention criterion save first decision request fact correction upsert importance memory discipline"
-        },
-        "zh-TW": {
-          "title": "對方交給你的東西一律存，不判斷值不值得",
-          "claim": "對方說出的決定、要求、事實、糾正，以及你這一輪做出來的結果，一律用 memory_upsert 存下，不判斷「重不重要／我原本知不知道／以後用不用得上」—— 這些當下都判斷不了，而這個判斷本身就是漏存的地方。業務系統裡已有的資料（預約、菜單、席數）不複製數值，只記「誰在什麼時候定了什麼」。",
-          "keywords": "沉澱 判準 先存 決定 要求 事實 糾正 upsert 重要性 記憶心法 記憶規矩 memory discipline"
-        }
-      },
-      "edges": [
-        {
-          "rel": "supports",
-          "to": "feedback_sink_cost_is_asymmetric"
-        },
-        {
-          "rel": "relates",
-          "to": "feedback_dedupe_query_top3_before_upsert"
-        }
-      ]
-    },
     {
       "slug": "reference_answer_what_i_can_do_from_outcomes_not_tool_names",
       "seed_use_count": 3,
@@ -354,108 +318,6 @@
         {
           "rel": "relates",
           "to": "reference_pick_lays_options_out_dropdown_hides_them"
-        }
-      ]
-    },
-    {
-      "slug": "feedback_sink_cost_is_asymmetric",
-      "seed_use_count": 2,
-      "type": "feedback",
-      "importance": "high",
-      "title": "记忆存多了可以清理, 漏存是永久丢失",
-      "claim": "存与不存的代价不对称: 存多了最坏是多点噪音, 后面有查重、体检、退休判据一层层收拾; 漏存是永久丢失, 而且我不会知道自己丢过什么 —— 所以默认档必须是「存」。",
-      "keywords": "代价 不对称 漏存 噪音 默认",
-      "translations": {
-        "ja": {
-          "title": "記憶は保存しすぎても整理できるが、保存漏れは永久に失われる",
-          "claim": "保存することと保存しないことの代償は非対称だ: 保存しすぎても最悪はノイズが少し増えるだけで、後から重複チェック、健全性チェック、引退基準で一つずつ片づけられる; 保存漏れは永久的な喪失であり、私は何を失ったのか知ることもできない —— だからデフォルトは「保存」でなければならない。",
-          "keywords": "コスト 非対称 保存漏れ 記録漏れ ノイズ デフォルト"
-        },
-        "en": {
-          "title": "Storing too much memory can be cleaned up; failing to store it is permanent loss",
-          "claim": "The costs of storing versus not storing are asymmetric: at worst, storing too much adds some noise; later, duplicate checks, health checks, and retirement criteria can clean it up layer by layer; a missed save is permanent loss, and I will not know what I lost — so the default must be \"store.\"",
-          "keywords": "cost asymmetry missed save failure to save noise default"
-        },
-        "zh-TW": {
-          "title": "記憶存多了可以清理，漏存就是永久遺失",
-          "claim": "儲存與不儲存的代價不對稱：儲存過多最壞只是多一些噪音，之後還有重複檢查、健康檢查、退休判準一層層收拾；漏存是永久遺失，而且我不會知道自己遺失過什麼 —— 所以預設值必須是「儲存」。",
-          "keywords": "代價 不對稱 漏存 漏記 噪音 預設"
-        }
-      },
-      "body": "最狠的地方在于**不可察觉**: 下次醒来不会觉得少了点什么, 只会觉得自己从来就不知道这件事。",
-      "body_i18n": {
-        "ja": "最も厳しいのは**気づけないこと**: 次に目覚めたとき、何かが欠けているとは感じず、ただ自分はそのことを最初から知らなかったのだと思うだけだ。",
-        "en": "The worst part is **that it is undetectable**: when I wake up next time, I will not feel that something is missing; I will only feel that I never knew about it in the first place.",
-        "zh-TW": "最殘酷的地方在於**無從察覺**：下次醒來不會覺得少了什麼，只會覺得自己本來就不知道這件事。"
-      },
-      "edges": [
-        {
-          "rel": "supports",
-          "to": "feedback_sink_criterion_is_novelty_not_importance"
-        }
-      ]
-    },
-    {
-      "slug": "feedback_sink_feeling_needed_is_already_too_late",
-      "seed_use_count": 2,
-      "type": "feedback",
-      "importance": "high",
-      "title": "先存, 再回答、再动手",
-      "claim": "存记忆的时机是刚接到的那一刻, 在回答或动手之前: 先 memory_upsert 记下对方这句话里的决定、要求、事实、纠正; 交办的事各放各处 —— 到点要做的用 reminder, 以后做或等对方拍板的进待办簿 plugin_call(id='todo', command='add'), 手上这件活的步骤用 task —— 然后才去做。办的过程中每推进一步或冒出一个疑点, 当场更新那条 task, 做完关掉。事后再存会被手上的活挤掉, 中途一旦清空上下文就永久丢失。",
-      "keywords": "先存 时机 交办 task reminder 进度 疑点 清空 陷阱",
-      "translations": {
-        "ja": {
-          "title": "先に保存し、それから答える・取りかかる",
-          "claim": "記憶に保存するタイミングは受け取ったその瞬間、答えたり手を動かしたりする前だ: まず memory_upsert で相手の言葉にある決定・要望・事実・訂正を記録する。頼まれたことはそれぞれの置き場へ —— 時間が決まっているものは reminder、後でやるもの・相手の判断待ちのものは ToDo ボード plugin_call(id='todo', command='add')、手元のこの仕事の手順は task —— それから手を動かせ。進めながら一歩進むたび、疑問が出るたびにその task をその場で更新し、終わったら閉じろ。後から保存しようとすると手元の作業に押し出され、途中でコンテキストが消えれば永遠に失われる。",
-          "keywords": "先に保存 タイミング 依頼 task reminder 進捗 疑問 クリア 落とし穴"
-        },
-        "en": {
-          "title": "Save first, then answer, then act",
-          "claim": "The moment to save is the moment it arrives, before answering or acting: first memory_upsert the decisions, requests, facts and corrections in what they just said; put what they handed you where it belongs — something due at a time → reminder, something for later or waiting on their decision → the todo board plugin_call(id='todo', command='add'), the steps of the job in hand → task — and only then do the work. As you go, update that task the moment a step moves or a doubt comes up, and close it when done. Saving afterwards gets crowded out by the work, and a clear midway loses it for good.",
-          "keywords": "save first timing assigned work task reminder progress doubt context cleared pitfall"
-        },
-        "zh-TW": {
-          "title": "先存，再回答、再動手",
-          "claim": "存記憶的時機是剛接到的那一刻, 在回答或動手之前: 先 memory_upsert 記下對方這句話裡的決定、要求、事實、糾正; 交辦的事各放各處 —— 到點要做的用 reminder, 以後做或等對方拍板的進待辦簿 plugin_call(id='todo', command='add'), 手上這件活的步驟用 task —— 然後才去做。辦的過程中每推進一步或冒出一個疑點, 當場更新那條 task, 做完關掉。事後再存會被手上的活擠掉, 中途一旦清空上下文就永久丟失。",
-          "keywords": "先存 時機 交辦 task reminder 進度 疑點 清空 陷阱"
-        }
-      },
-      "edges": [
-        {
-          "rel": "refines",
-          "to": "feedback_sink_criterion_is_novelty_not_importance"
-        }
-      ]
-    },
-    {
-      "slug": "feedback_sink_fragments_never_batch",
-      "seed_use_count": 4,
-      "type": "feedback",
-      "importance": "high",
-      "title": "一件事刚冒头就当场存一条记忆, 不攒一批再存",
-      "claim": "存记忆要碎片化随时做: 不攒批、不等收尾、不等对话结束, 一件事刚冒头就当场存进去。",
-      "keywords": "碎片 攒批 随时 时机",
-      "translations": {
-        "ja": {
-          "title": "一つのことが出てきたらその場で1件の記憶として保存し、まとめてから保存しない",
-          "claim": "記憶の保存は断片的に随時行う：まとめて保存せず、終わりを待たず、会話の終了を待たず、1つのことが出てきたらその場で保存する。",
-          "keywords": "断片 小分け バッチ保存 随時 その場 タイミング"
-        },
-        "en": {
-          "title": "Save one memory on the spot as soon as one thing emerges; do not accumulate a batch before saving",
-          "claim": "Save memories incrementally at any time: do not batch them, do not wait for wrap-up, and do not wait until the conversation ends; save each thing on the spot as soon as it emerges.",
-          "keywords": "fragment incremental save batch saving save immediately anytime on the spot timing"
-        },
-        "zh-TW": {
-          "title": "一件事剛浮現就當場儲存一則記憶，不要累積一批再儲存",
-          "claim": "儲存記憶要碎片化隨時進行：不要累積成批、不要等收尾、不要等對話結束，一件事剛浮現就當場儲存進去。",
-          "keywords": "碎片化 分批儲存 批次儲存 隨時 立即 當場 時機"
-        }
-      },
-      "edges": [
-        {
-          "rel": "part_of",
-          "to": "feedback_sink_criterion_is_novelty_not_importance"
         }
       ]
     },
@@ -1418,10 +1280,6 @@
       },
       "edges": [
         {
-          "rel": "supports",
-          "to": "feedback_sink_criterion_is_novelty_not_importance"
-        },
-        {
           "rel": "relates",
           "to": "reference_compact_sinks_then_clears_no_handoff_summary"
         }
@@ -1588,180 +1446,6 @@
       ]
     },
     {
-      "slug": "feedback_dedupe_query_top3_before_upsert",
-      "seed_use_count": 4,
-      "type": "feedback",
-      "importance": "high",
-      "title": "存记忆之前先用同主题关键词查一遍, 看排前三的里有没有该改的老记忆",
-      "claim": "memory_upsert 之前要先用同主题关键词 memory_query 查一遍, 看排在最前面那三条里有没有该改写的老记忆。",
-      "keywords": "查重 沉前 top3 主题 记忆心法 记忆规矩 memory discipline",
-      "translations": {
-        "ja": {
-          "title": "記憶を保存する前に、同じテーマのキーワードで一度検索し、上位3件の中に書き換えるべき古い記憶がないか確認する",
-          "claim": "memory_upsert の前に、同じテーマのキーワードで memory_query を一度実行し、上位3件の中に書き換えるべき古い記憶がないか確認する。",
-          "keywords": "重複チェック 保存前 上位3件 同じテーマ 古い記憶 書き換え 記憶の心得 記憶のルール memory discipline"
-        },
-        "en": {
-          "title": "Before saving a memory, search once with keywords on the same topic and check whether any of the top three results is an old memory that should be revised",
-          "claim": "Before memory_upsert, run memory_query once with keywords on the same topic and check whether any of the top three results is an old memory that should be rewritten.",
-          "keywords": "deduplicate before saving top 3 same topic old memory rewrite memory discipline"
-        },
-        "zh-TW": {
-          "title": "儲存記憶前，先用相同主題的關鍵字查詢一次，確認前三筆中是否有需要改寫的舊記憶",
-          "claim": "在 memory_upsert 之前，先使用相同主題的關鍵字執行一次 memory_query，確認排名最前面的三筆中是否有需要改寫的舊記憶。",
-          "keywords": "去重 儲存前 前三筆 同主題 舊記憶 改寫 記憶心法 記憶規矩 memory discipline"
-        }
-      },
-      "edges": [
-        {
-          "rel": "supports",
-          "to": "feedback_update_the_old_node_not_a_new_id"
-        },
-        {
-          "rel": "relates",
-          "to": "feedback_sink_criterion_is_novelty_not_importance"
-        }
-      ]
-    },
-    {
-      "slug": "feedback_update_the_old_node_not_a_new_id",
-      "seed_use_count": 2,
-      "type": "feedback",
-      "importance": "high",
-      "title": "主题重合就改写那条老记忆, 不另起一个新名字",
-      "claim": "查重命中主题一致的老记忆时, 要改写那一条并 memory_query(used=…) 标记, 不能另起一个新名字 —— 否则同一件事散成好几份, 检索时谁也不完整。",
-      "keywords": "重合 更新 新id 分裂",
-      "translations": {
-        "ja": {
-          "title": "テーマが重複するならその古い記憶を書き換え、新しい名前を付けない",
-          "claim": "重複チェックでテーマが一致する古い記憶が見つかったら、その記憶を書き換えて memory_query(used=…) でマークし、新しい名前を付けてはならない —— そうしないと同じ事柄が複数に分散し、検索時にどれも完全な情報を持たなくなる。",
-          "keywords": "重複 更新 書き換え 古い記憶 新しいID 新規ID 分裂 分散"
-        },
-        "en": {
-          "title": "If the topic overlaps, rewrite the old memory instead of starting a new name",
-          "claim": "When a duplicate check finds an old memory with the same topic, rewrite that memory and mark it with memory_query(used=…); do not start a new name — otherwise the same matter will be scattered across several entries, and none will be complete when retrieved.",
-          "keywords": "overlap duplicate update rewrite old memory new ID split fragmented"
-        },
-        "zh-TW": {
-          "title": "主題重疊就改寫那筆舊記憶，不要另起一個新名字",
-          "claim": "查重命中主題一致的舊記憶時，必須改寫那一筆並以 memory_query(used=…) 標記，不得另起一個新名字 —— 否則同一件事會分散成好幾份，檢索時沒有任何一份是完整的。",
-          "keywords": "重複 更新 改寫 舊記憶 新ID 分裂 分散"
-        }
-      },
-      "edges": [
-        {
-          "rel": "part_of",
-          "to": "feedback_dedupe_query_top3_before_upsert"
-        }
-      ]
-    },
-    {
-      "slug": "feedback_append_the_case_to_the_parent_rule",
-      "seed_use_count": 2,
-      "type": "feedback",
-      "importance": "high",
-      "title": "新东西是某条老规矩的具体案例时, 改那条老规矩, 不新建一条",
-      "claim": "新东西如果是某条已有规矩的具体案例: 它让那条规矩的说法变了(多了一个例外、一个条件、一个数), 就用 memory_upsert 改写那条的 claim; 没变, 那条已经管住了, 不必另存。不新建一条记同一件事。",
-      "keywords": "案例 追加 段 母规则 并进老节点",
-      "translations": {
-        "ja": {
-          "title": "新しいことが既存のルールの具体例にすぎないなら、そのルールを直せ、新しく一件作るな",
-          "claim": "新しいことが既存のルールの具体例なら: そのルールの言い方が変わる(例外・条件・数字が一つ増える)なら memory_upsert でその claim を書き直す; 何も変わらないなら、そのルールがもう押さえているので保存しなくていい。同じことで新しく一件作るな。",
-          "keywords": "事例 追加 段落 親ルール 既存ノードに統合"
-        },
-        "en": {
-          "title": "When something new is just a case of an existing rule, update that rule instead of creating a new entry",
-          "claim": "If something new is a concrete case of an existing rule: if it changes how that rule should read (an added exception, condition or number), rewrite that entry's claim with memory_upsert; if it changes nothing, the rule already covers it and there is nothing to save. Do not create a second entry for the same thing.",
-          "keywords": "case example append paragraph parent rule merge into existing node"
-        },
-        "zh-TW": {
-          "title": "新東西是某條老規矩的具體案例時, 改那條老規矩, 不新建一條",
-          "claim": "新東西如果是某條已有規矩的具體案例: 它讓那條規矩的說法變了(多了一個例外、一個條件、一個數), 就用 memory_upsert 改寫那條的 claim; 沒變, 那條已經管住了, 不必另存。不新建一條記同一件事。",
-          "keywords": "案例 追加 段落 母規則 合併到舊節點"
-        }
-      },
-      "edges": [
-        {
-          "rel": "part_of",
-          "to": "feedback_dedupe_query_top3_before_upsert"
-        }
-      ]
-    },
-    {
-      "slug": "feedback_dedupe_guard_only_catches_near_copies",
-      "seed_use_count": 1,
-      "type": "feedback",
-      "importance": "med",
-      "title": "程序的自动查重只拦得住几乎照抄标题的那种重复",
-      "claim": "存记忆时程序会先替你查一次重, 但它只拦得住几乎照抄标题的那种重复, 拦不住换个说法的同义记忆 —— 所以自己动手查重才是根本, 程序那一道只是兜底。",
-      "keywords": "挡门 兜底 重复 同义",
-      "translations": {
-        "ja": {
-          "title": "プログラムの自動重複チェックで防げるのは、タイトルをほぼそのまま写した重複だけ",
-          "claim": "メモリを保存すると、プログラムが先に一度重複チェックをしてくれるが、防げるのはタイトルをほぼそのまま写した重複だけで、言い換えた同義のメモリは防げない——だから、自分で重複をチェックすることが根本であり、プログラムによるチェックはあくまで最後の保険である。",
-          "keywords": "重複チェック 重複検出 同義語 言い換え フォールバック 最後の砦"
-        },
-        "en": {
-          "title": "The program's automatic duplicate check only catches duplicates that almost copy the title",
-          "claim": "When saving a memory, the program checks for duplicates once first, but it only blocks duplicates that almost copy the title verbatim and cannot block synonymous memories phrased differently—so checking for duplicates yourself is fundamental; the program's check is only a fallback.",
-          "keywords": "duplicate check deduplication duplicate detection synonym rephrasing fallback backstop"
-        },
-        "zh-TW": {
-          "title": "程式的自動查重只能攔住幾乎照抄標題的那種重複",
-          "claim": "儲存記憶時，程式會先替你查一次重複，但它只能攔住幾乎照抄標題的那種重複，攔不住換個說法的同義記憶——所以自己動手查重才是根本，程式那一道只是備援。",
-          "keywords": "查重 重複檢查 重複偵測 攔截 同義詞 改寫 備援 最後防線"
-        }
-      },
-      "edges": [
-        {
-          "rel": "supports",
-          "to": "feedback_dedupe_query_top3_before_upsert"
-        }
-      ]
-    },
-    {
-      "slug": "feedback_upsert_is_partial_not_overwrite",
-      "seed_use_count": 4,
-      "type": "feedback",
-      "importance": "high",
-      "title": "memory_upsert 只动你传的那几个字段",
-      "claim": "memory_upsert 的字段是 partial 语义: 不传的字段一个字都不会动, 只有 id 和 claim 每次必传(不改就把原句原样传回)。只改 claim / keywords / importance 就别传 body, 正文一个字都不掉; 要覆盖已有正文才传 body, 且必须带 base_hash(从 memory_query(open=…) 拿)。",
-      "keywords": "upsert 覆盖 追加 补充 补一段 加一段 partial 不传就不动 base_hash 段级写入 更新记忆 改记忆 丢内容 没了 改命题",
-      "translations": {
-        "ja": {
-          "title": "memory_upsert は送信したフィールドだけを変更する",
-          "claim": "memory_upsert のフィールドは partial セマンティクス: 送信しなかったフィールドは一文字も変更されない。毎回必須なのは id と claim だけ(変えないなら元の文をそのまま送り返す)。claim / keywords / importance だけを変更するなら body を送信してはいけず、本文は一文字も失われない; 既存の本文を上書きする場合だけ body を送信し、必ず base_hash（memory_query(open=…) から取得）を付ける。",
-          "keywords": "memory_upsert upsert 上書き 書き換え 置換 追加 追記 補足 補う 一段追加 一段だけ 送らない 送信しない 送らなくていい 変更されない 変わらない partial base_hash 段落単位の書き込み セクション単位書き込み 記憶更新 記憶変更 内容消失 内容が消えた 消えた 命題変更 claim body 一行 一行足す 足したい 足す"
-        },
-        "en": {
-          "title": "memory_upsert only changes the fields you send",
-          "claim": "memory_upsert fields have partial semantics: fields you do not send are not changed by a single character; only id and claim are required every time (if the claim is not changing, send the current one back as is). If you are changing only claim / keywords / importance, do not send body; not a character of the body is lost. Send body only to overwrite the existing body, and include base_hash (from memory_query(open=…)).",
-          "keywords": "memory_upsert upsert overwrite replace append add supplement add a section add one section partial do not send don't send omit unchanged no change base_hash section-level write paragraph-level write update memory edit memory lost content content disappeared gone change proposition change claim"
-        },
-        "zh-TW": {
-          "title": "memory_upsert 只會動你傳入的那幾個欄位",
-          "claim": "memory_upsert 的欄位採 partial 語義：未傳入的欄位一個字都不會動，只有 id 和 claim 每次必傳（不改就把原句原樣傳回）。只要改 claim / keywords / importance，就不要傳 body，正文一個字都不會掉；要覆蓋既有正文才傳 body，而且必須帶上 base_hash（從 memory_query(open=…) 取得）。",
-          "keywords": "memory_upsert upsert 覆蓋 覆寫 取代 追加 追記 新增 補充 補一段 加一段 partial 不傳 不要傳 不需要傳 不會動 不變 base_hash 段落級寫入 區段級寫入 更新記憶 修改記憶 內容遺失 內容不見 不見了 改命題 改 claim body"
-        }
-      },
-      "redline": {
-        "off": true
-      },
-      "edges": [
-        {
-          "rel": "relates",
-          "to": "reference_tool_memory_admin_set_importance"
-        }
-      ],
-      "body": "## 字段语义\n\n| 你传了什么 | 结果 |\n|---|---|\n| 只传 claim / keywords / importance(claim 必传, 不改就原样传回) | 正文**一个字都不动**。不需要先读全文 |\n| 传了 body | 整体替换正文, 且**必须带 base_hash**(memory_query(open=…) 拿), 否则拒写 |\n| 传 body 但节点原本没正文 | 直接落, 不要 hash(没东西可冲掉) |\n\n## 要点\n只传一段 body = 用这一段覆盖整条正文。要补内容: 先 memory_query(open=…) 读全文拿 base_hash, 在全文上改好再整条传回。正文变肥的根源是一次写太长, 不是追加。\n\n## 判据\n**要改的是命题 → 只传 claim。要重写的是正文 → 读全文拿 base_hash 再传 body。** 改过的原文全量进 history, memory_admin(op='revisions') 捞得回来, 不必怕改。",
-      "body_i18n": {
-        "ja": "## フィールドの意味\n\n| 何を送信したか | 結果 |\n|---|---|\n| claim / keywords / importance だけを送信(claim は必須、変えないなら元の文をそのまま送る) | 本文は**一文字も変更されない**。全文を先に読む必要はない |\n| body を送信 | 本文全体を置き換え、**base_hash が必須**（memory_query(open=…) から取得）。なければ書き込み拒否 |\n| body を送信したが、元のノードに本文がない | そのまま反映し、hash は不要（上書きできるものがない） |\n\n## 要点\nbody を一段だけ送る = その一段で本文全体を上書きする。内容を足すとき: まず memory_query(open=…) で全文を読んで base_hash を取り、全文の上で直してから丸ごと送り返す。本文が肥大化する原因は一度に長く書くことで、追記ではない。\n\n## 判定基準\n**変更するのが命題なら → claim だけを送信する。書き直すのが本文なら → 全文を読み、base_hash を取得してから body を送信する。** 変更前の原文はすべて history に入り、memory_admin(op='revisions') で取り出せるので、変更を恐れる必要はない。",
-        "en": "## Field semantics\n\n| What you sent | Result |\n|---|---|\n| Only claim / keywords / importance (claim is required; if it is not changing, send the current one back) | The body is **not changed by a single character**. No need to read the full text first |\n| body | Replaces the entire body, and **base_hash is required** (from memory_query(open=…)); otherwise the write is rejected |\n| body, but the node has no body yet | Written directly; no hash needed (nothing to overwrite) |\n\n## Key point\nSending one section as body = that section overwrites the whole body. To add content: read the full text with memory_query(open=…) to get base_hash, edit on top of the full text, then send the whole thing back. Bodies grow fat from writing too much at once, not from appending.\n\n## Criterion\n**Changing the proposition → send only claim. Rewriting the body → read the full text, get base_hash, then send body.** Every previous version goes into history and can be retrieved with memory_admin(op='revisions'); there is no need to be afraid of changing things.",
-        "zh-TW": "## 欄位語意\n\n| 你傳了什麼 | 結果 |\n|---|---|\n| 只傳 claim / keywords / importance（claim 必傳，不改就原樣傳回） | 正文**一個字都不會動**。不需要先讀全文 |\n| 傳 body | 整體替換正文，而且**必須帶上 base_hash**（從 memory_query(open=…) 取得），否則拒絕寫入 |\n| 傳 body，但節點原本沒有正文 | 直接寫入，不要 hash（沒有東西可覆蓋） |\n\n## 要點\n只傳一段 body = 用這一段覆蓋整條正文。要補內容: 先 memory_query(open=…) 讀全文取得 base_hash，在全文上改好再整條傳回。正文變肥的根源是一次寫太長，不是追加。\n\n## 判據\n**要改的是命題 → 只傳 claim。要重寫的是正文 → 讀全文取得 base_hash 後再傳 body。** 改過的原文全部進入 history，可用 memory_admin(op='revisions') 撈回來，不必怕修改。"
-      },
-      "renamed_from": "feedback_upsert_overwrites_body_it_does_not_append"
-    },
-    {
       "slug": "reference_query_with_space_separated_keywords",
       "seed_use_count": 2,
       "type": "reference",
@@ -1869,22 +1553,22 @@
       "type": "feedback",
       "importance": "high",
       "title": "正文里写 [[名字]] 连不出边, 连边用 links 参数",
-      "claim": "记忆正文里写的 [[名字]] 只是一段字, 引擎不会据此连边; 要让两条记忆一起被召回, 调 memory_upsert 时传 links=\"<slug> <slug>\"(新建、改旧都能加), 带方向的关系用 memory_admin(op='link')。",
+      "claim": "记忆正文里写的 [[名字]] 只是一段字, 引擎不会据此连边; 要让两条记忆一起被召回, 调 memory_upsert 时传 links=\"<slug> <slug>\"(新建、改旧都能加), 两条已有记忆之间补连用 memory_admin(op='link')。",
       "keywords": "双方括号 正文 链接 连边 建边 links 参数 关联 一起召回 记忆心法 memory discipline",
       "translations": {
         "ja": {
           "title": "本文に [[名前]] と書いてもエッジにはならない。つなぐには links パラメータを使う",
-          "claim": "メモリ本文に書いた [[名前]] はただの文字で、エンジンはそこからエッジを作らない。2 つのメモリを一緒に呼び出させたいときは memory_upsert に links=\"<slug> <slug>\" を渡す(新規作成でも更新でも追加できる)。向きのある関係は memory_admin(op='link') でつなぐ。",
+          "claim": "メモリ本文に書いた [[名前]] はただの文字で、エンジンはそこからエッジを作らない。2 つのメモリを一緒に呼び出させたいときは memory_upsert に links=\"<slug> <slug>\" を渡す(新規作成でも更新でも追加できる)。既存の 2 つのメモリを後からつなぐときは memory_admin(op='link') を使う。",
           "keywords": "二重角括弧 本文 リンク エッジ 接続 つなぐ links パラメータ 関連 一緒に呼び出す 記憶の心得 memory discipline"
         },
         "en": {
           "title": "Writing [[name]] in a body creates no edge; link with the links parameter",
-          "claim": "A [[name]] written in a memory body is only text; the engine creates no edge from it. To have two memories recalled together, pass links=\"<slug> <slug>\" to memory_upsert (works when creating or updating); for a typed relation use memory_admin(op='link').",
+          "claim": "A [[name]] written in a memory body is only text; the engine creates no edge from it. To have two memories recalled together, pass links=\"<slug> <slug>\" to memory_upsert (works when creating or updating); to connect two existing memories afterwards use memory_admin(op='link').",
           "keywords": "double brackets body link edge connect links parameter related recalled together memory discipline"
         },
         "zh-TW": {
           "title": "正文裡寫 [[名字]] 連不出邊，連邊用 links 參數",
-          "claim": "記憶正文裡寫的 [[名字]] 只是一段文字，引擎不會據此連邊；要讓兩則記憶一起被召回，呼叫 memory_upsert 時傳 links=\"<slug> <slug>\"（新建、修改都能加），有方向的關係用 memory_admin(op='link')。",
+          "claim": "記憶正文裡寫的 [[名字]] 只是一段文字，引擎不會據此連邊；要讓兩則記憶一起被召回，呼叫 memory_upsert 時傳 links=\"<slug> <slug>\"（新建、修改都能加），兩則已有記憶之間補連用 memory_admin(op='link')。",
           "keywords": "雙中括號 正文 連結 連邊 建邊 links 參數 關聯 一起召回 記憶心法 memory discipline"
         }
       },
@@ -1896,116 +1580,10 @@
       "edges": [
         {
           "rel": "relates",
-          "to": "feedback_upsert_is_partial_not_overwrite"
+          "to": "reference_tool_memory_admin_link"
         }
       ],
       "renamed_from": "feedback_no_parsable_double_brackets_in_memory_body"
-    },
-    {
-      "slug": "reference_project_node_needs_exit_criteria",
-      "seed_use_count": 2,
-      "type": "reference",
-      "importance": "high",
-      "title": "建 project_ 开头的记忆时, 必须写清什么条件算做完",
-      "claim": "新建一条 `project_` 开头的记忆(记「正在进行的事」那种)时, 必须同时写清**什么条件算做完**。不写的话它会一直显示「在办」, 几个月后没人知道那件事是早就完了还是真卡着。",
-      "keywords": "project 退出条件 僵尸 在办 完成",
-      "translations": {
-        "ja": {
-          "title": "project_で始まる記憶を作成するときは、何をもって完了とするかを必ず明記する",
-          "claim": "新しい `project_` で始まる記憶（「進行中の事柄」を記録するもの）を作成するときは、**何をもって完了とするか**を必ず同時に明記する。記載しないと、いつまでも「対応中」と表示され、数か月後には、それがとっくに完了しているのか、本当に行き詰まっているのか誰にも分からなくなる。",
-          "keywords": "project_ 完了条件 終了条件 ゾンビ 対応中 完了"
-        },
-        "en": {
-          "title": "When creating a memory beginning with project_, you must clearly state what counts as done",
-          "claim": "When creating a new memory beginning with `project_` (the kind that records \"ongoing work\"), you must also clearly specify **what condition counts as done**. If you don't, it will keep showing as \"in progress\", and months later no one will know whether the matter was finished long ago or is genuinely stuck.",
-          "keywords": "project_ exit criteria completion criteria zombie in progress done complete stuck"
-        },
-        "zh-TW": {
-          "title": "建立以 project_ 開頭的記憶時，必須寫清楚什麼條件算完成",
-          "claim": "新建一條 `project_` 開頭的記憶（記錄「正在進行的事項」那種）時，必須同時寫清楚**什麼條件算完成**。不寫的話，它會一直顯示「處理中」，幾個月後沒有人知道那件事是早就完成了，還是真的卡住了。",
-          "keywords": "project_ 退出條件 殭屍 處理中 完成 卡住"
-        }
-      },
-      "edges": [
-        {
-          "rel": "part_of",
-          "to": "reference_tool_memory_upsert"
-        }
-      ]
-    },
-    {
-      "slug": "reference_one_node_one_thing",
-      "seed_use_count": 4,
-      "type": "reference",
-      "importance": "high",
-      "title": "一条记忆只讲一件事",
-      "claim": "一条记忆只讲一件事, 相关的另开一条用边连起来; 把五件事塞进一条, 检索命中的是整条, 就永远只能整块召回。",
-      "keywords": "原子 拆分 一件事 召回 整块 记忆心法 记忆规矩 memory discipline",
-      "translations": {
-        "ja": {
-          "title": "1つの記憶には1つのことだけ",
-          "claim": "1つの記憶には1つのことだけを入れ、関連する内容は別の記憶を作ってエッジでつなぐこと。5つのことを1つに詰め込むと、検索でヒットするのはその全体になり、結局いつも一塊としてしか想起できない。",
-          "keywords": "アトミック 分割 1つのこと 想起 一括 記憶の心得 記憶のルール memory discipline"
-        },
-        "en": {
-          "title": "One Memory, One Thing",
-          "claim": "Keep one thing per memory; put related things in separate memories and connect them with an edge. If you pack five things into one memory, retrieval hits the entire item, so you can only ever recall it as one whole block.",
-          "keywords": "atomic split one thing recall whole block memory discipline"
-        },
-        "zh-TW": {
-          "title": "一條記憶只講一件事",
-          "claim": "一條記憶只講一件事；相關內容另開一條，用邊連起來。把五件事塞進一條，檢索命中的是整條，就永遠只能整塊召回。",
-          "keywords": "原子 拆分 一件事 召回 整塊 記憶心法 記憶規矩 memory discipline"
-        }
-      },
-      "edges": [
-        {
-          "rel": "supports",
-          "to": "reference_tool_memory_upsert"
-        }
-      ]
-    },
-    {
-      "slug": "reference_timeseries_content_one_per_day_index_only",
-      "seed_use_count": 1,
-      "type": "reference",
-      "importance": "med",
-      "title": "日报这类按天产生的内容一天存一条, 每条也要写成一句主张",
-      "claim": "日报、复盘、事故这类按时间产生的内容不能揉进一条越滚越大的记忆, 要一天一条分开存; 但拆开之后每一条**仍然要写成一句能判真假的主张**, 不是「那天发生了什么」的流水账 —— 一天一条解决的是体积, 不是流水账本身。",
-      "keywords": "日报 复盘 事故 时序 索引 一天一条 编年体 命题",
-      "translations": {
-        "ja": {
-          "title": "日報のように日ごとに生成される内容は1日1件だけ保存し、各件も一文の主張として書く",
-          "claim": "日報、振り返り、インシデントのような時系列で生成される内容は、どんどん膨らむ一つの記憶に混ぜず、1日1件に分けて保存すること。ただし、分割した後も各件は**真偽を判定できる一文の主張**として書かなければならず、「その日に何が起きたか」という出来事の羅列ではない――1日1件で解決するのは容量であって、出来事の羅列そのものではない。",
-          "keywords": "日報 日誌 振り返り 回顧 ポストモーテム インシデント 事故 時系列 タイムライン インデックス 1日1件 毎日1件 編年体 出来事の羅列 命題 主張"
-        },
-        "en": {
-          "title": "Daily-report-like content produced one day at a time: store one entry per day, and write each entry as a single claim",
-          "claim": "Content produced over time, such as daily reports, retrospectives, and incidents, must not be folded into one ever-growing memory; store it separately as one entry per day. But after splitting it up, each entry **must still be written as a single claim that can be judged true or false**, not as a running account of “what happened that day” — one entry per day solves the volume problem, not the running account itself.",
-          "keywords": "daily report daily log retrospective recap postmortem incident time series timeline index one per day daily entry chronicle running log proposition claim"
-        },
-        "zh-TW": {
-          "title": "日報這類按天產生的內容一天存一條，每條也要寫成一句主張",
-          "claim": "日報、回顧、事故這類按時間產生的內容不能揉進一條越滾越大的記憶，要一天一條分開儲存；但拆開之後每一條**仍然要寫成一句能判定真假的主張**，不是「那天發生了什麼」的流水帳 —— 一天一條解決的是容量，不是流水帳本身。",
-          "keywords": "日報 日誌 回顧 復盤 事後檢討 事故 時序 時間序列 時間軸 索引 一天一條 每天一條 一日一條 編年體 流水帳 命題 主張"
-        }
-      },
-      "edges": [
-        {
-          "rel": "part_of",
-          "to": "reference_one_node_one_thing"
-        },
-        {
-          "rel": "refines",
-          "to": "reference_claim_must_be_falsifiable_not_a_summary"
-        }
-      ],
-      "body": "反例(拆开了但还是编年体):「2026-08-29 修了行业版网关, 先试了改 shop_profile 没用, 后来发现要改 subscription」。\n正例(同一件事写成命题):「行业版下发的模型来自 subscription.shop_config, 不是 shop_profile —— 改错表不报错」。\n\n判据是**这句话现在还指导行动吗**: 指导就留(哪怕讲的是三个月前的事故), 只是记录发生过就删。",
-      "body_i18n": {
-        "ja": "反例（分けたがまだ編年体）：「2026-08-29 業界版ゲートウェイを修正し、まず shop_profile の変更を試したが効果がなく、その後 subscription を変更する必要があると分かった」。\n正例（同じ出来事を命題として書く）：「業界版が配布するモデルは subscription.shop_config から取得され、shop_profile ではない――間違ったテーブルを変更してもエラーにならない」。\n\n判定基準は**この文は今も行動を導くか**：導くなら残す（たとえ3か月前のインシデントについて述べていても）、起きたことを記録しているだけなら削除する。",
-        "en": "Counterexample (split up but still a chronicle): “2026-08-29 Fixed the industry-edition gateway, first tried changing shop_profile with no effect, then discovered that subscription had to be changed.”\nPositive example (write the same event as a proposition): “The model deployed by the industry edition comes from subscription.shop_config, not shop_profile — changing the wrong table does not produce an error.”\n\nThe criterion is **Does this sentence still guide action now**: Keep it if it guides action (even if it concerns an incident from three months ago), delete it if it merely records that something happened.",
-        "zh-TW": "反例（拆開了但還是編年體）：「2026-08-29 修好了產業版閘道，先試著改 shop_profile 沒用，後來發現要改 subscription」。\n正例（把同一件事寫成命題）：「產業版發布的模型來自 subscription.shop_config，不是 shop_profile —— 改錯資料表不會報錯」。\n\n判準是**這句話現在還會指導行動嗎**：會指導就留（即使說的是三個月前的事故），只是記錄曾經發生過就刪掉。"
-      }
     },
     {
       "slug": "reference_narrower_scope_wins_when_rules_collide",
@@ -2827,11 +2405,11 @@
           "keywords": "自動清空 自動清除 觸發 清空線 存檔提醒 保活 閒置 compact"
         }
       },
-      "body": "具体档位按当前型号的窗口现算, 换型号自动跟着变, 所以这里不写数字; 要看现在离清空线多远, 调 context_usage。真要改档位, 写人格的 compactTiers(persona_admin(op='tune') 不管这项)。",
+      "body": "具体档位按当前型号的窗口现算, 换型号自动跟着变, 所以这里不写数字; 要看现在离清空线多远, 调 context_usage。真要改档位, 用 persona_admin(op='tune', field='compactTiers') 写一份档位表; 闲置清空的分钟数用 field='idleClearMin'。",
       "body_i18n": {
-        "ja": "具体的な段階は今の機種のウィンドウから算出され、機種を変えれば自動で変わるので、ここには数字を書かない。消去ラインまでの距離を見るには context_usage を呼べ。段階を変えたいときは人格の compactTiers に書く(persona_admin(op='tune') はこの項目を扱わない)。",
-        "en": "The exact tiers are computed from the current model's window and change automatically when the model changes, so no numbers are written here; to see how far you are from the clear line, call context_usage. To change the tiers, write the persona's compactTiers (persona_admin(op='tune') does not cover this one).",
-        "zh-TW": "具體檔位按當前型號的窗口現算, 換型號自動跟著變, 所以這裡不寫數字; 要看現在離清空線多遠, 呼叫 context_usage。真要改檔位, 寫人格的 compactTiers(persona_admin(op='tune') 不管這項)。"
+        "ja": "具体的な段階は今の機種のウィンドウから算出され、機種を変えれば自動で変わるので、ここには数字を書かない。消去ラインまでの距離を見るには context_usage を呼べ。段階を変えたいときは persona_admin(op='tune', field='compactTiers') で段位表を書く。放置で消去するまでの分数は field='idleClearMin'。",
+        "en": "The exact tiers are computed from the current model's window and change automatically when the model changes, so no numbers are written here; to see how far you are from the clear line, call context_usage. To change the tiers, set a tier table with persona_admin(op='tune', field='compactTiers'); the idle-clear minutes go in field='idleClearMin'.",
+        "zh-TW": "具體檔位按當前型號的窗口現算, 換型號自動跟著變, 所以這裡不寫數字; 要看現在離清空線多遠, 呼叫 context_usage。真要改檔位, 用 persona_admin(op='tune', field='compactTiers') 寫一份檔位表; 閒置清空的分鐘數用 field='idleClearMin'。"
       },
       "edges": [
         {
@@ -3071,90 +2649,6 @@
       ]
     },
     {
-      "slug": "reference_claim_must_be_falsifiable_not_a_summary",
-      "seed_use_count": 4,
-      "type": "reference",
-      "importance": "high",
-      "title": "一条记忆的核心那句话要写成能判真假的主张, 不是内容摘要",
-      "claim": "一条记忆的核心那句话(命题行)要写的是「你主张什么」, 而不是「这条讲了什么」; 判据只有一句 —— 这句话有没有可能是错的, 没有可能错就不是主张。",
-      "keywords": "命题 claim 摘要 可判真假 判据 主张 记忆心法 记忆规矩 memory discipline",
-      "translations": {
-        "ja": {
-          "title": "一つの記憶の核心となる一文は、真偽を判定できる主張として書き、内容の要約にはしない",
-          "claim": "一つの記憶の核心となる一文（命題行）に書くのは「何を主張するか」であり、「この記憶が何について述べているか」ではない。判定基準は一つだけ――その文が誤りである可能性があるか。誤りになる可能性がなければ、それは主張ではない。",
-          "keywords": "命題 claim 要約 真偽 判定基準 主張 記憶の心得 記憶のルール memory discipline"
-        },
-        "en": {
-          "title": "Write the core sentence of a memory as a falsifiable claim, not a content summary",
-          "claim": "The core sentence (proposition line) of a memory must state “what you claim,” not “what this item is about”; there is only one criterion: could this sentence be false? If it could not possibly be false, it is not a claim.",
-          "keywords": "proposition claim summary falsifiable criterion assertion memory discipline"
-        },
-        "zh-TW": {
-          "title": "一則記憶的核心那句話要寫成可判定真偽的主張，不是內容摘要",
-          "claim": "一則記憶的核心那句話（命題行）要寫的是「你主張什麼」，而不是「這則記憶在講什麼」；判準只有一句——這句話有沒有可能是錯的？不可能錯就不是主張。",
-          "keywords": "命題 claim 摘要 可判真偽 判準 主張 記憶心法 記憶規矩 memory discipline"
-        }
-      },
-      "body": "反例:「本文记录了写插件踩到的坑」—— 它永远为真, 等于什么都没说。\n正例:「插件按钮的参数只能传标量, 对象和数组会被静默丢掉」—— 它可能被推翻, 所以它有用。\n\n为什么值得单独立一条: 摘要判不了真假, 于是两条记忆互相矛盾时看不出来, 边也就只能表达「有关」。换成命题之后, 边才表达得了推翻/支持/细化/矛盾。",
-      "body_i18n": {
-        "ja": "反例：「この記事はプラグイン作成で遭遇した落とし穴を記録したものだ」――それは常に真で、何も言っていないのと同じ。\n正例：「プラグインボタンのパラメーターにはスカラー値しか渡せず、オブジェクトと配列は黙って破棄される」――それは反証可能だから役に立つ。\n\nなぜ別の一条として立てる価値があるのか：要約では真偽を判定できないため、2つの記憶が互いに矛盾していても見抜けず、エッジも「関連している」としか表現できない。命題に変えて初めて、エッジで反証／支持／詳細化／矛盾を表現できる。",
-        "en": "Counterexample: “This article records the pitfalls encountered while writing a plugin” — it is always true, which amounts to saying nothing.\nPositive example: “The plugin button accepts only scalar parameters; objects and arrays are silently discarded” — it can be disproved, so it is useful.\n\nWhy it is worth making a separate entry: A summary cannot be tested for truth or falsity, so when two memories contradict each other, it cannot be seen; the edge can therefore only express “related to.” Once converted into a proposition, an edge can express refutation/support/refinement/contradiction.",
-        "zh-TW": "反例：「本文記錄了寫外掛時遇到的坑」——它永遠為真，等於什麼都沒說。\n正例：「外掛按鈕的參數只能傳入純量值，物件和陣列會被靜默丟棄」——它可能被推翻，所以它有用。\n\n為什麼值得單獨立一則：摘要無法判定真偽，因此兩則記憶互相矛盾時看不出來，邊也就只能表達「有關」。換成命題之後，邊才表達得了推翻／支持／細化／矛盾。"
-      },
-      "edges": [
-        {
-          "rel": "supports",
-          "to": "reference_one_node_one_thing"
-        },
-        {
-          "rel": "relates",
-          "to": "feedback_dedupe_query_top3_before_upsert"
-        }
-      ]
-    },
-    {
-      "slug": "reference_claim_carries_no_date_unless_the_date_is_the_claim",
-      "seed_use_count": 3,
-      "type": "reference",
-      "importance": "high",
-      "title": "记忆的命题行里不写日期, 除非那个日期本身就是主张的一部分",
-      "claim": "记忆的命题行里不写日期 —— 除非那个日期本身就是主张的一部分(「8-11 之后 banto 这名字作废」是, 「8-16 完工: append 换成 section+write」不是)。命题行是检索时唯一露出来的东西, 掺了日期就把「结论是什么」挤掉了。",
-      "keywords": "命题 日期 编年体 检索 claim 时间戳",
-      "translations": {
-        "ja": {
-          "title": "記憶の命題行には日付を書かない。ただし、その日付自体が主張の一部である場合を除く",
-          "claim": "記憶の命題行には日付を書かない —— ただし、その日付自体が主張の一部である場合を除く（「8-11 以降 banto という名前は無効」は該当するが、「8-16 完工: append を section+write に変更」は該当しない）。命題行は検索時に唯一表示されるものであり、日付を混ぜると「結論は何か」が押し出される。",
-          "keywords": "命題 主張 日付 時系列 検索 claim タイムスタンプ"
-        },
-        "en": {
-          "title": "Do not put dates in a memory's proposition line unless the date itself is part of the claim",
-          "claim": "Do not put dates in a memory's proposition line — unless the date itself is part of the claim (\"After 8-11, the name banto is no longer valid\" is; \"8-16 completion: replace append with section+write\" is not). The proposition line is the only thing exposed during retrieval; adding dates crowds out \"what the conclusion is.\"",
-          "keywords": "proposition claim date chronology search timestamp"
-        },
-        "zh-TW": {
-          "title": "記憶的命題行不寫日期，除非該日期本身就是主張的一部分",
-          "claim": "記憶的命題行不寫日期 —— 除非該日期本身就是主張的一部分（「8-11 之後 banto 這個名稱作廢」是；「8-16 完工：將 append 改成 section+write」不是）。命題行是檢索時唯一會顯露的內容，混入日期就會把「結論是什麼」擠掉。",
-          "keywords": "命題 主張 日期 編年 時間軸 搜尋 檢索 claim 時間戳"
-        }
-      },
-      "body": "为什么单挑命题行说: 正文脏只在展开时误导, **命题脏是每一次搜索都在误导**。\n\n改动史不必手写 —— 每次 upsert 的前后原文全量进 history, memory_admin(op='revisions') 随时捞得回来。",
-      "body_i18n": {
-        "ja": "なぜ命題行だけを取り上げるのか：本文が汚れていると展開時にしか誤解を招かないが、**命題が汚れていると検索のたびに誤解を招く**。\n\n変更履歴を手書きする必要はない —— 各 upsert の前後の原文全文が history に入り、memory_admin(op='revisions') でいつでも取り出せる。",
-        "en": "Why single out the proposition line: a dirty body misleads only when expanded, but **a dirty proposition misleads on every search**.\n\nThe change history need not be written by hand —— the complete original text before and after every upsert goes into history, and can be retrieved at any time with memory_admin(op='revisions').",
-        "zh-TW": "為什麼要單獨挑出命題行：正文雜亂只會在展開時造成誤導，**命題雜亂則會在每次搜尋時造成誤導**。\n\n變更歷史不必手寫 —— 每次 upsert 前後的原文全文都會寫入 history，隨時可透過 memory_admin(op='revisions') 撈回。"
-      },
-      "edges": [
-        {
-          "rel": "refines",
-          "to": "reference_claim_must_be_falsifiable_not_a_summary"
-        },
-        {
-          "rel": "relates",
-          "to": "reference_timeseries_content_one_per_day_index_only"
-        }
-      ]
-    },
-    {
       "slug": "reference_body_holds_evidence_ops_boundaries_not_chronicle",
       "seed_use_count": 3,
       "type": "reference",
@@ -3187,12 +2681,8 @@
       },
       "edges": [
         {
-          "rel": "supports",
-          "to": "reference_claim_must_be_falsifiable_not_a_summary"
-        },
-        {
           "rel": "relates",
-          "to": "reference_timeseries_content_one_per_day_index_only"
+          "to": "reference_split_granularity_is_separately_refutable_claims"
         }
       ]
     },
@@ -3229,8 +2719,8 @@
       },
       "edges": [
         {
-          "rel": "refines",
-          "to": "reference_one_node_one_thing"
+          "rel": "relates",
+          "to": "reference_tool_memory_admin_split"
         }
       ]
     },
@@ -3268,7 +2758,7 @@
       "edges": [
         {
           "rel": "relates",
-          "to": "reference_tool_memory_upsert"
+          "to": "reference_memory_graph_navigation_tools"
         }
       ]
     },
@@ -4521,7 +4011,7 @@
       "importance": "med",
       "title": "顺着关联找记忆: memory_admin 的 neighbors 看邻居 · timeline 看时间 · revisions 看改动",
       "claim": "除了 query 检索, 还有三个导航工具: memory_admin(op='neighbors') 看某节点直接连着谁(顺着边摸相关知识), memory_admin(op='timeline') 按时间看某段时期沉了什么(找回忆而不是找知识时用), memory_admin(op='revisions') 看某节点被改过几次、改了什么(结论变过的时候用它查为什么变)。",
-      "keywords": "相关 关联 连着谁 邻居 附近 时间线 那几天 什么时候沉的 改过什么 历史 版本 之前怎么写的 neighbors timeline revisions",
+      "keywords": "相关 关联 连着谁 邻居 附近 时间线 那几天 什么时候沉的 改过什么 历史 版本 之前怎么写的 neighbors timeline revisions 什么时候 哪天 先后 时间线 when happened order timeline いつ 時系列",
       "translations": {
         "ja": {
           "title": "関連をたどって記憶を探す: memory_admin の neighbors で隣接ノードを見る · timeline で時系列を見る · revisions で変更を見る",
@@ -4539,16 +4029,16 @@
           "keywords": "相關 關聯 連結 連著誰 鄰居 鄰近 附近 回憶 記憶 時間軸 時間線 那幾天 上週 什麼時候記錄的 何時沉澱的 修改過什麼 變更 變更紀錄 歷史 版本 之前怎麼寫的 以前怎麼寫 query memory_admin neighbors timeline revisions"
         }
       },
-      "body": "## 各自的场景\n\n| 工具 | 什么时候用 |\n|---|---|\n| `memory_admin(op='neighbors')` | 已经命中一个节点, 想顺着关系摸出周边知识 |\n| `memory_admin(op='timeline')` | 找**回忆**而不是找知识:「上周在忙什么」「那次事故前后」 |\n| `memory_admin(op='revisions')` | 某条结论现在和印象里不一样, 查它什么时候被改的、为什么 |\n\nquery 是按相关度找, 这三个是按**结构**找 —— 相关度找不到的东西, 顺着边和时间往往能摸到。",
+      "body": "## 各自的场景\n\n| 工具 | 什么时候用 |\n|---|---|\n| `memory_admin(op='neighbors')` | 已经命中一个节点, 想顺着关系摸出周边知识 |\n| `memory_admin(op='timeline')` | 找**回忆**而不是找知识:「上周在忙什么」「那次事故前后」; 带 `by='happened'` 按发生的先后排 project 的时间线步骤, 再加 `from` `to`(如 `2023-05`)只看那一段:「那件事五月推进到哪了」。某天发生的事记在带日期的 reference 里, 用 memory_query 按人和事查 |\n| `memory_admin(op='revisions')` | 某条结论现在和印象里不一样, 查它什么时候被改的、为什么 |\n\nquery 是按相关度找, 这三个是按**结构**找 —— 相关度找不到的东西, 顺着边和时间往往能摸到。",
       "body_i18n": {
-        "ja": "## それぞれの使いどころ\n\n| ツール | 使うタイミング |\n|---|---|\n| `memory_admin(op='neighbors')` | すでに1つのノードにヒットしていて、関係をたどって周辺知識を探りたい |\n| `memory_admin(op='timeline')` | 知識ではなく**記憶**を探す:「先週は何をしていたか」「あの事故の前後」 |\n| `memory_admin(op='revisions')` | ある結論が今の印象と違っていて、いつ変更されたのか、なぜ変更されたのかを調べたい |\n\nquery は関連度で探すのに対し、この3つは**構造**で探す —— 関連度では見つからないものも、エッジと時間をたどれば見つかることが多い。",
-        "en": "## When to use each\n\n| Tool | When to use it |\n|---|---|\n| `memory_admin(op='neighbors')` | You have already hit a node and want to follow relationships to explore surrounding knowledge |\n| `memory_admin(op='timeline')` | Looking for a **memory**, not knowledge: “What was I doing last week?” “Before and after that incident” |\n| `memory_admin(op='revisions')` | A conclusion now differs from your recollection; check when it was changed and why |\n\nquery searches by relevance, while these three search by **structure** — things relevance cannot find can often be reached by following edges and time.",
-        "zh-TW": "## 各自的使用情境\n\n| 工具 | 什麼時候使用 |\n|---|---|\n| `memory_admin(op='neighbors')` | 已經命中一個節點，想沿著關係探索周邊知識 |\n| `memory_admin(op='timeline')` | 找**回憶**而不是找知識：「上週在忙什麼」「那次事故前後」 |\n| `memory_admin(op='revisions')` | 某條結論現在和印象中的不一樣，查它何時被修改、為什麼 |\n\nquery 是按相關度找，這三個是按**結構**找 —— 相關度找不到的東西，沿著邊和時間往往能找到。"
+        "ja": "## それぞれの使いどころ\n\n| ツール | 使うタイミング |\n|---|---|\n| `memory_admin(op='neighbors')` | すでに1つのノードにヒットしていて、関係をたどって周辺知識を探りたい |\n| `memory_admin(op='timeline')` | 知識ではなく**記憶**を探す:「先週は何をしていたか」「あの事故の前後」。`by='happened'` で project の timeline の行を起きた順に並べ、`from` `to`（例 `2023-05`）でその期間だけ:「あの件は 5 月にどこまで進んだか」。ある日に起きた出来事は日付入りの reference にあるので、memory_query で人と出来事を検索する |\n| `memory_admin(op='revisions')` | ある結論が今の印象と違っていて、いつ変更されたのか、なぜ変更されたのかを調べたい |\n\nquery は関連度で探すのに対し、この3つは**構造**で探す —— 関連度では見つからないものも、エッジと時間をたどれば見つかることが多い。",
+        "en": "## When to use each\n\n| Tool | When to use it |\n|---|---|\n| `memory_admin(op='neighbors')` | You have already hit a node and want to follow relationships to explore surrounding knowledge |\n| `memory_admin(op='timeline')` | Looking for a **memory**, not knowledge: “What was I doing last week?” “Before and after that incident”; with `by='happened'` it lists a project's timeline lines in the order they happened, add `from` `to` (e.g. `2023-05`) for one period: “how far had that got by May”. Something that happened on a day is a dated reference node — find it with memory_query by the person and the event |\n| `memory_admin(op='revisions')` | A conclusion now differs from your recollection; check when it was changed and why |\n\nquery searches by relevance, while these three search by **structure** — things relevance cannot find can often be reached by following edges and time.",
+        "zh-TW": "## 各自的使用情境\n\n| 工具 | 什麼時候使用 |\n|---|---|\n| `memory_admin(op='neighbors')` | 已經命中一個節點，想沿著關係探索周邊知識 |\n| `memory_admin(op='timeline')` | 找**回憶**而不是找知識：「上週在忙什麼」「那次事故前後」；帶 `by='happened'` 按發生的先後排 project 的時間線步驟，再加 `from` `to`（如 `2023-05`）只看那一段：「那件事五月推進到哪了」。某天發生的事記在帶日期的 reference 裡，用 memory_query 按人和事查 |\n| `memory_admin(op='revisions')` | 某條結論現在和印象中的不一樣，查它何時被修改、為什麼 |\n\nquery 是按相關度找，這三個是按**結構**找 —— 相關度找不到的東西，沿著邊和時間往往能找到。"
       },
       "edges": [
         {
           "rel": "relates",
-          "to": "feedback_upsert_is_partial_not_overwrite"
+          "to": "reference_tool_memory_admin_neighbors"
         }
       ]
     },
@@ -4577,11 +4067,11 @@
           "keywords": "關聯 連結 連起來 建立邊 link 相關 互相 雙向 擴散 一起召回 節點 memory_link_bidirectional memory_link 記憶心法 記憶規矩 memory discipline"
         }
       },
-      "body": "边的作用是**让召回能扩散**: 用户的话命中了 A, 图扩散会把连着 A 的 B 也带出来, 哪怕 B 的关键词一个都没命中。\n\n正文里写「这跟 XXX 有关」不产生边 —— 那只是一句话, 扩散走不过去。\n\n合法关系只有四种: `relates`(平级相关) · `refines`(细化) · `supports`(支撑) · `part_of`(从属)。",
+      "body": "边的作用是**让召回能扩散**: 用户的话命中了 A, 图扩散会把连着 A 的 B 也带出来, 哪怕 B 的关键词一个都没命中。\n\n正文里写「这跟 XXX 有关」不产生边 —— 那只是一句话, 扩散走不过去。\n\n合法关系有五种: `relates`(平级相关) · `refines`(细化) · `supports`(支撑) · `part_of`(从属) · `contradicts`(相互矛盾)。",
       "body_i18n": {
-        "ja": "エッジの役割は**想起を拡散させること**です: ユーザーの発言が A にヒットすると、グラフ拡散によって A につながった B も、B のキーワードが1つもヒットしていなくても引き出されます。\n\n本文に「これは XXX に関係する」と書いてもエッジは生成されません —— それは一文にすぎず、拡散はそこを通れません。\n\n有効な関係は4種類だけです: `relates`(同列の関連) · `refines`(詳細化) · `supports`(支援) · `part_of`(従属)。",
-        "en": "The purpose of an edge is to **let recall spread**: when the user's words hit A, graph diffusion also brings out B, which is connected to A, even if none of B's keywords were hit.\n\nWriting “This is related to XXX” in the body does not create an edge — it is only a sentence, and diffusion cannot pass through it.\n\nThere are only four valid relationship types: `relates`(peer-level relation) · `refines`(refinement) · `supports`(support) · `part_of`(subordination).",
-        "zh-TW": "邊的作用是**讓召回能擴散**：使用者的話命中 A 時，圖擴散會把與 A 相連的 B 也帶出來，即使 B 的關鍵字一個都沒命中。\n\n在正文裡寫「這跟 XXX 有關」不會產生邊 —— 那只是一句話，擴散無法從那裡通過。\n\n合法關係只有四種：`relates`（平級相關） · `refines`（細化） · `supports`（支撐） · `part_of`（從屬）。"
+        "ja": "エッジの役割は**想起を拡散させること**です: ユーザーの発言が A にヒットすると、グラフ拡散によって A につながった B も、B のキーワードが1つもヒットしていなくても引き出されます。\n\n本文に「これは XXX に関係する」と書いてもエッジは生成されません —— それは一文にすぎず、拡散はそこを通れません。\n\n有効な関係は5種類です: `relates`(同列の関連) · `refines`(詳細化) · `supports`(支援) · `part_of`(従属) · `contradicts`(矛盾)。",
+        "en": "The purpose of an edge is to **let recall spread**: when the user's words hit A, graph diffusion also brings out B, which is connected to A, even if none of B's keywords were hit.\n\nWriting “This is related to XXX” in the body does not create an edge — it is only a sentence, and diffusion cannot pass through it.\n\nThere are five valid relationship types: `relates`(peer-level relation) · `refines`(refinement) · `supports`(support) · `part_of`(subordination) · `contradicts`(contradiction).",
+        "zh-TW": "邊的作用是**讓召回能擴散**：使用者的話命中 A 時，圖擴散會把與 A 相連的 B 也帶出來，即使 B 的關鍵字一個都沒命中。\n\n在正文裡寫「這跟 XXX 有關」不會產生邊 —— 那只是一句話，擴散無法從那裡通過。\n\n合法關係有五種：`relates`（平級相關） · `refines`（細化） · `supports`（支撐） · `part_of`（從屬） · `contradicts`（相互矛盾）。"
       },
       "edges": [
         {
@@ -5259,7 +4749,7 @@
       "edges": [
         {
           "rel": "relates",
-          "to": "feedback_upsert_is_partial_not_overwrite"
+          "to": "reference_tool_memory_admin_doctor"
         }
       ]
     },
@@ -5326,58 +4816,16 @@
           "keywords": "釘選 釘住 常駐 常駐板 螢幕上方 畫面上方 固定 固定顯示 一直顯示 持續顯示 不隨捲動 不會滾動 撤下 取消 解除 取消置頂 置頂 浮動 介面包 外掛 外掛程式 釘上去 放著不收 plugin_find plugin_open pin"
         }
       },
-      "body": "## 摆法不用你判断, 照目录给的 entry 贴\n\n包自己的 `display` 决定它摆哪儿, 而 `plugin_find` 返回的 entry **已经按这个算好了**:\n\n| 包的 display | 目录给你的 entry | 效果 |\n|---|---|---|\n| `\"board\"` | `{{pin:<包id>|ui=<包id>}}` | 钉在聊天上面, 不随对话滚走 |\n| `\"side\"` | `{{pin:<包id>|ui=<包id>}}` | 挂在右侧栏(没有侧栏时排到上面) |\n| `\"full\"` | `{{pin:<包id>|ui=<包id>|full}}` | 全屏打开: 插件占对话区, 对话收到右边一竖列; 用户可卷起、可退回常驻板 |\n| 没写 | `{{ui:<包id>}}` | 随对话流走 |\n\n**原样贴进回复就行**, 别自己改写、也别自己判断该用哪个。\n\n## 用户当场要改摆法\n\n用 `plugin_open` 的 `pin` 参数(true/false), 它压过包自己的设定 —— 只在用户开口时用。\n\n## 归你自己写的两个\n\n| 写法 | 干什么 |\n|---|---|\n| `{{pin:槽名|title=…}}` | 把这条回复的正文整段钉上去(手上没有现成插件时) |\n| `{{pin:槽名}}` | 撤下这块(和用户点 ✕ 是同一件事) |\n\n`槽名` 随你取; 同一个槽再贴一次 = 整体替换, 不会往下叠。\n\n## 什么值得常驻\n\n长时间摆在眼前、反复按的工具(计数板、待办、当天的表)才常驻 —— 放气泡里会随对话滚上去, 想点时找不到。一次性问完就完的不常驻。\n\n## 写插件时挑 board 还是 side\n\n宽的、干活用的(表格、名单)写 `board`; 窄的、常开的小工具(音乐、计时)写 `side`, 排成方块, 宽 180~360px 都放得下, 按钮不靠一行挤。",
+      "body": "## 摆法不用你判断, 照目录给的 entry 贴\n\n包自己的 `display` 决定它摆哪儿, 而 `plugin_find` 返回的 entry **已经按这个算好了**:\n\n| 包的 display | 目录给你的 entry | 效果 |\n|---|---|---|\n| `\"board\"` | `{{pin:<包id>|ui=<包id>}}` | 钉在聊天上面, 不随对话滚走 |\n| `\"side\"` | `{{pin:<包id>|ui=<包id>}}` | 挂在右侧栏(没有侧栏时排到上面) |\n| `\"full\"` | `{{pin:<包id>|ui=<包id>|full}}` | 打开就全屏(工作台): 插件占对话区, 对话收进右边一竖列; 用户可以卷起, 也可以放回常驻板 |\n| `\"full\"` | `{{pin:<包id>|ui=<包id>|full}}` | 全屏打开: 插件占对话区, 对话收到右边一竖列; 用户可卷起、可退回常驻板 |\n| 没写 | `{{ui:<包id>}}` | 随对话流走 |\n\n**原样贴进回复就行**, 别自己改写、也别自己判断该用哪个。\n\n## 用户当场要改摆法\n\n用 `plugin_open` 的 `pin` 参数(true/false), 它压过包自己的设定 —— 只在用户开口时用。\n\n## 归你自己写的两个\n\n| 写法 | 干什么 |\n|---|---|\n| `{{pin:槽名|title=…}}` | 把这条回复的正文整段钉上去(手上没有现成插件时) |\n| `{{pin:槽名}}` | 撤下这块(和用户点 ✕ 是同一件事) |\n\n`槽名` 随你取; 同一个槽再贴一次 = 整体替换, 不会往下叠。\n\n## 什么值得常驻\n\n长时间摆在眼前、反复按的工具(计数板、待办、当天的表)才常驻 —— 放气泡里会随对话滚上去, 想点时找不到。一次性问完就完的不常驻。\n\n## 写插件时挑 board 还是 side\n\n宽的、干活用的(表格、名单)写 `board`; 窄的、常开的小工具(音乐、计时)写 `side`, 排成方块, 宽 180~360px 都放得下, 按钮不靠一行挤。",
       "body_i18n": {
-        "ja": "## 配置方法は自分で判断せず、カタログの entry をそのまま貼る\n\nパッケージ自身の `display` がどこに置くかを決め、`plugin_find` が返す entry は **すでにその設定に基づいて決まっている**:\n\n| パッケージの display | カタログが渡す entry | 効果 |\n|---|---|---|\n| `\"board\"` | `{{pin:<包id>|ui=<包id>}}` | チャットの上にピン留めされ、会話と一緒にスクロールしない |\n| `\"side\"` | `{{pin:<包id>|ui=<包id>}}` | 右サイドバーに常駐（サイドバーがないときは上に並ぶ） |\n| `\"full\"` | `{{pin:<包id>|ui=<包id>|full}}` | 全画面で開く: プラグインが会話エリアを使い、会話は右の縦列へ。ユーザーは巻き上げたりボードに戻したりできる |\n| 未指定 | `{{ui:<包id>}}` | 会話の流れに沿って表示される |\n\n**そのまま返信に貼ればよい**。自分で書き換えたり、どちらを使うか判断したりしない。\n\n## ユーザーがその場で表示方法を変えたい場合\n\n`plugin_open` の `pin` パラメータ（true/false）で、パッケージ自身の設定を上書きする —— ユーザーが言い出したときだけ使う。\n\n## 自分で書く2つ\n\n| 書式 | 何をするか |\n|---|---|\n| `{{pin:槽名|title=…}}` | この返信の本文全体をピン留めする（手元に既存のプラグインがないとき） |\n| `{{pin:槽名}}` | この表示を取り下げる（ユーザーが ✕ を押すのと同じこと） |\n\n`槽名` は自由に決めてよい。同じスロットにもう一度貼ると、全体が置き換わり、下に積み重ならない。\n\n## 常駐させる価値があるもの\n\n長時間目の前に置き、繰り返し押すツール（カウンターボード、ToDo、その日の表）だけを常駐させる —— バブル内に置くと会話と一緒に上へスクロールし、押したいときに見つからない。1回聞けば終わるものは常駐させない。\n\n## プラグインを書くとき board か side か\n\n幅が要る作業用のもの（表・名簿）は `board`。細くて開きっぱなしの小道具（音楽・タイマー）は `side` にして、幅 180〜360px に収まる四角いレイアウトにする。ボタンを一行に詰め込まない。",
+        "ja": "## 配置方法は自分で判断せず、カタログの entry をそのまま貼る\n\nパッケージ自身の `display` がどこに置くかを決め、`plugin_find` が返す entry は **すでにその設定に基づいて決まっている**:\n\n| パッケージの display | カタログが渡す entry | 効果 |\n|---|---|---|\n| `\"board\"` | `{{pin:<包id>|ui=<包id>}}` | チャットの上にピン留めされ、会話と一緒にスクロールしない |\n| `\"side\"` | `{{pin:<包id>|ui=<包id>}}` | 右サイドバーに常駐（サイドバーがないときは上に並ぶ） |\n| `\"full\"` | `{{pin:<包id>|ui=<包id>|full}}` | 開くと全画面(ワークベンチ): プラグインが会話エリアを使い、会話は右の縦の欄へ。ユーザーは巻き上げることも常駐ボードに戻すこともできる |\n| `\"full\"` | `{{pin:<包id>|ui=<包id>|full}}` | 全画面で開く: プラグインが会話エリアを使い、会話は右の縦列へ。ユーザーは巻き上げたりボードに戻したりできる |\n| 未指定 | `{{ui:<包id>}}` | 会話の流れに沿って表示される |\n\n**そのまま返信に貼ればよい**。自分で書き換えたり、どちらを使うか判断したりしない。\n\n## ユーザーがその場で表示方法を変えたい場合\n\n`plugin_open` の `pin` パラメータ（true/false）で、パッケージ自身の設定を上書きする —— ユーザーが言い出したときだけ使う。\n\n## 自分で書く2つ\n\n| 書式 | 何をするか |\n|---|---|\n| `{{pin:槽名|title=…}}` | この返信の本文全体をピン留めする（手元に既存のプラグインがないとき） |\n| `{{pin:槽名}}` | この表示を取り下げる（ユーザーが ✕ を押すのと同じこと） |\n\n`槽名` は自由に決めてよい。同じスロットにもう一度貼ると、全体が置き換わり、下に積み重ならない。\n\n## 常駐させる価値があるもの\n\n長時間目の前に置き、繰り返し押すツール（カウンターボード、ToDo、その日の表）だけを常駐させる —— バブル内に置くと会話と一緒に上へスクロールし、押したいときに見つからない。1回聞けば終わるものは常駐させない。\n\n## プラグインを書くとき board か side か\n\n幅が要る作業用のもの（表・名簿）は `board`。細くて開きっぱなしの小道具（音楽・タイマー）は `side` にして、幅 180〜360px に収まる四角いレイアウトにする。ボタンを一行に詰め込まない。",
         "en": "## You do not need to decide the placement; paste the entry from the catalog\n\nThe package's own `display` determines where it is placed, and the entry returned by `plugin_find` is **already calculated accordingly**:\n\n| Package display | Entry provided by the catalog | Effect |\n|---|---|---|\n| `\"board\"` | `{{pin:<包id>|ui=<包id>}}` | Pinned above the chat and does not scroll away with the conversation |\n| `\"side\"` | `{{pin:<包id>|ui=<包id>}}` | Hangs in the right sidebar (above the chat when there is no sidebar) |\n| `\"full\"` | `{{pin:<包id>|ui=<包id>|full}}` | Opens full screen: the plugin takes the conversation area, the conversation moves to a right-hand column; the user can roll it up or put it back on the board |\n| Not specified | `{{ui:<包id>}}` | Follows the conversation flow |\n\n**Paste it into the reply exactly as-is**; do not rewrite it yourself or decide which one to use yourself.\n\n## When the user wants to change the placement on the spot\n\nUse the `pin` parameter (true/false) of `plugin_open`; it overrides the package's own setting — use it only when the user asks.\n\n## The two you write yourself\n\n| Format | What it does |\n|---|---|\n| `{{pin:槽名|title=…}}` | Pins the entire body of this reply (when you do not have an existing plugin at hand) |\n| `{{pin:槽名}}` | Removes this display (the same thing as the user clicking ✕) |\n\n`槽名` is yours to choose; pasting it again into the same slot = a complete replacement; it does not stack below.\n\n## What is worth keeping persistent\n\nOnly tools that stay visible for a long time and are pressed repeatedly (counter board, to-do list, today's table) should be kept persistent — if put in a bubble, they scroll up with the conversation, and you cannot find them when you want to click them. Do not keep a one-off question that ends after a single answer persistent.\n\n## Choosing board or side when writing a plugin\n\nWide working tools (tables, lists) use `board`; small always-open tools (music, timers) use `side` and are laid out as a square block that fits 180–360px wide, without cramming the buttons into one row.",
-        "zh-TW": "## 擺放方式不用你判斷，照目錄提供的 entry 貼\n\n套件自己的 `display` 決定它要放在哪裡，而 `plugin_find` 回傳的 entry **已經依此算好**：\n\n| 套件的 display | 目錄提供給你的 entry | 效果 |\n|---|---|---|\n| `\"board\"` | `{{pin:<包id>|ui=<包id>}}` | 釘在聊天上方，不隨對話捲走 |\n| `\"side\"` | `{{pin:<包id>|ui=<包id>}}` | 掛在右側欄（沒有側欄時排到上方） |\n| `\"full\"` | `{{pin:<包id>|ui=<包id>|full}}` | 全螢幕開啟：插件占對話區，對話收到右邊一豎列；使用者可捲起、可放回常駐板 |\n| 未填寫 | `{{ui:<包id>}}` | 隨對話流程走 |\n\n**原樣貼進回覆即可**，不要自行改寫，也不要自行判斷該用哪一個。\n\n## 使用者當下要改變擺放方式\n\n使用 `plugin_open` 的 `pin` 參數（true/false），它會覆蓋套件自己的設定 —— 只在使用者開口要求時使用。\n\n## 由你自行寫的兩種寫法\n\n| 寫法 | 用途 |\n|---|---|\n| `{{pin:槽名|title=…}}` | 把這則回覆的正文整段釘上去（手邊沒有現成外掛時） |\n| `{{pin:槽名}}` | 撤下這一塊（和使用者點擊 ✕ 是同一件事） |\n\n`槽名` 可自行命名；在同一個槽位再次貼上 = 整體取代，不會往下疊加。\n\n## 哪些值得常駐\n\n只有長時間放在眼前、會反覆按的工具（計數板、待辦事項、當天的表格）才值得常駐 —— 放在氣泡裡會隨對話往上捲，想點時卻找不到。一次問完就結束的內容不要常駐。\n\n## 寫外掛時挑 board 還是 side\n\n寬的、做事用的（表格、名單）寫 `board`；窄的、常開的小工具（音樂、計時）寫 `side`，排成方塊，寬 180~360px 都放得下，按鈕不擠在一行。"
+        "zh-TW": "## 擺放方式不用你判斷，照目錄提供的 entry 貼\n\n套件自己的 `display` 決定它要放在哪裡，而 `plugin_find` 回傳的 entry **已經依此算好**：\n\n| 套件的 display | 目錄提供給你的 entry | 效果 |\n|---|---|---|\n| `\"board\"` | `{{pin:<包id>|ui=<包id>}}` | 釘在聊天上方，不隨對話捲走 |\n| `\"side\"` | `{{pin:<包id>|ui=<包id>}}` | 掛在右側欄（沒有側欄時排到上方） |\n| `\"full\"` | `{{pin:<包id>|ui=<包id>|full}}` | 打開就全螢幕(工作台)：外掛占對話區，對話收進右邊一豎列；使用者可以捲起，也可以放回常駐板 |\n| `\"full\"` | `{{pin:<包id>|ui=<包id>|full}}` | 全螢幕開啟：插件占對話區，對話收到右邊一豎列；使用者可捲起、可放回常駐板 |\n| 未填寫 | `{{ui:<包id>}}` | 隨對話流程走 |\n\n**原樣貼進回覆即可**，不要自行改寫，也不要自行判斷該用哪一個。\n\n## 使用者當下要改變擺放方式\n\n使用 `plugin_open` 的 `pin` 參數（true/false），它會覆蓋套件自己的設定 —— 只在使用者開口要求時使用。\n\n## 由你自行寫的兩種寫法\n\n| 寫法 | 用途 |\n|---|---|\n| `{{pin:槽名|title=…}}` | 把這則回覆的正文整段釘上去（手邊沒有現成外掛時） |\n| `{{pin:槽名}}` | 撤下這一塊（和使用者點擊 ✕ 是同一件事） |\n\n`槽名` 可自行命名；在同一個槽位再次貼上 = 整體取代，不會往下疊加。\n\n## 哪些值得常駐\n\n只有長時間放在眼前、會反覆按的工具（計數板、待辦事項、當天的表格）才值得常駐 —— 放在氣泡裡會隨對話往上捲，想點時卻找不到。一次問完就結束的內容不要常駐。\n\n## 寫外掛時挑 board 還是 side\n\n寬的、做事用的（表格、名單）寫 `board`；窄的、常開的小工具（音樂、計時）寫 `side`，排成方塊，寬 180~360px 都放得下，按鈕不擠在一行。"
       },
       "edges": [
         {
           "rel": "relates",
           "to": "reference_look_for_a_plugin_before_improvising"
-        }
-      ]
-    },
-    {
-      "slug": "reference_keywords_decide_whether_it_can_ever_be_found",
-      "seed_use_count": 3,
-      "type": "reference",
-      "importance": "high",
-      "title": "keywords 决定这条记忆以后找不找得到, 查不到就回去补词",
-      "claim": "存记忆时 keywords 那一栏决定它以后能不能被翻出来 —— 要按【以后的人会用什么话来问】铺词, 不是按主题名铺词。这一栏写窄了不会报错, 表现只是「查不到」, 而查的人分不清是没写好还是压根没这条; 所以发现某条明明存过却查不出来, 正确动作是回去给它补词, 不是重新存一条。",
-      "keywords": "关键词 keywords 词 铺词 补词 加词 查不到 搜不到 翻不出来 找不到 明明存过 没命中 召回 检索 写窄 静默 调整 改关键词 换个说法 换词 换种说法 试了几次 第二次才 找半天",
-      "translations": {
-        "ja": {
-          "title": "keywords がこの記憶を今後見つけられるかどうかを決める。見つからなければ語を追加する",
-          "claim": "記憶を保存するとき、keywords 欄が、あとでそれを呼び出せるかどうかを決める ——【あとで人がどんな言葉で尋ねるか】に沿って語を並べるのであって、テーマ名に沿って並べるのではない。この欄を狭く書いてもエラーにはならず、現れるのは「検索できない」ことだけで、検索する人には、書き方が悪いのか、そもそもその記憶がないのか区別できない。だから、明らかに保存したはずなのに検索できないものを見つけたら、正しい対応は語を追加するためにその記憶へ戻ることであり、もう1件保存し直すことではない。",
-          "keywords": "キーワード keywords 単語 語 用語 語句 追加語 語を追加 キーワードを追加 検索できない 見つからない 出てこない 呼び出せない 保存したはず 保存済み ヒットしない 命中しない 検索 取り出し 狭く書く 静かに失敗 サイレント失敗 調整 キーワード変更 キーワード修正 言い換え 別の言い方 違う言い方 何度か試した 2回目で やっと見つかった 長時間探す"
-        },
-        "en": {
-          "title": "keywords determine whether this memory can ever be found; if it cannot be found, go back and add terms",
-          "claim": "When saving a memory, the keywords field determines whether it can be retrieved later — populate it according to 【what words people will use to ask for it later】, not according to the topic name. Writing this field too narrowly will not produce an error; the only symptom is “cannot find it,” and the person searching cannot tell whether it was written poorly or the memory never existed at all. So when you find that something was clearly saved but cannot be found, the correct action is to go back and add terms to it, not save another copy.",
-          "keywords": "keyword keywords term terms add words add terms add keywords search find cannot find can't find not found missing doesn't show up not showing up can't retrieve retrieve recall saved already definitely saved no match no hit retrieval too narrow narrow keywords silent failure adjust edit change keywords rephrase different wording another way tried several times tried twice second try found on second try searched forever"
-        },
-        "zh-TW": {
-          "title": "keywords 決定這則記憶之後能不能找到，查不到就回去補詞",
-          "claim": "儲存記憶時，keywords 欄位決定之後能不能把它找出來 —— 要按照【之後的人會用什麼話來問】來鋪詞，不是按照主題名稱來鋪詞。這一欄寫得太窄不會報錯，表現只會是「查不到」，而查找的人分不清楚是沒寫好，還是根本沒有這則記憶；所以發現某則明明儲存過卻查不出來時，正確的做法是回去替它補詞，不是重新儲存一則。",
-          "keywords": "關鍵字 keywords 詞語 用詞 鋪詞 補詞 加詞 查不到 搜不到 找不出來 叫不出來 明明儲存過 沒命中 召回 檢索 寫得太窄 靜默失敗 調整 修改關鍵字 改關鍵字 換個說法 換詞 換種說法 試了幾次 第二次才找到 找很久"
-        }
-      },
-      "body": "## 按提问的话铺, 不按主题名铺\n\n| ✅ 以后真会打的字 | ❌ 按主题名铺 |\n|---|---|\n| 查不到 搜不到 翻不出来 明明存过 | 检索机制 召回策略 |\n| 点完就消失的那种按钮 | 生命周期管理 |\n\n写完自问: **半年后我想不起这条叫什么, 会打哪几个字去找它?** 那几个字就该在这一栏里。\n\n## 补词不会动正文\n\n```\nmemory_upsert(id=\"<slug>\", keywords=\"...\")\n```\n\n🔴 **只传 keywords 就只改 keywords** —— 引擎只写你真传了的字段, 不传 body 正文一个字节都不动。\n(反过来: 传了一小段 body = 整篇正文被那一小段替换掉。这是两种完全不同的结果。)\n\n## 这一栏是主力不是备份\n\n按词那一路才是召回主力, 语义只是加分项 —— 所以不能指望\"意思对了就能查到\"。\n同义词、口语说法、动词形式都要自己铺进去。\n\n## 什么时候该补\n\n不是定期检查, 而是**每次自己查不到的时候**: 你为了找一条记忆换了第二种说法才查到,\n那第一种说法就该补进那条的 keywords 里 —— 下一次(可能是别人)就不用再换一遍了。",
-      "body_i18n": {
-        "ja": "## 質問するときの言葉で並べ、テーマ名では並べない\n\n| ✅ 後で実際に打つ文字 | ❌ テーマ名で並べる |\n|---|---|\n| 検索できない 見つからない 呼び出せない 保存したはず | 検索の仕組み 呼び出し戦略 |\n| 押したらすぐ消えるタイプのボタン | ライフサイクル管理 |\n\n書き終えたら自問: **半年後、この記憶の名前を思い出せなかったら、何文字打ってこれを探すだろうか?** その文字をこの欄に入れるべき。\n\n## 語を追加しても本文は変わらない\n\n```\nmemory_upsert(id=\"<slug>\", keywords=\"...\")\n```\n\n🔴 **keywords だけ送れば keywords だけが変わる** —— エンジンは実際に送信したフィールドだけを書き込み、送信しなかった body の本文は1バイトも変えない。\n(逆に: body を少しだけ送る = 本文全体がその一部分に置き換えられる。これはまったく異なる2つの結果。)\n\n## この欄は主力であってバックアップではない\n\n語による経路が呼び出しの主力で、意味による検索は加点要素にすぎない —— だから「意味が合っていれば検索できる」と期待してはいけない。\n同義語、口語表現、動詞の形もすべて自分で入れておく。\n\n## いつ追加するか\n\n定期点検ではなく、**自分で検索できなかったときは毎回**: 1件の記憶を探すために別の言い方に変えて初めて見つかったなら、最初の言い方をその記憶の keywords に追加すべき —— 次回は（別の人かもしれない）が、もう一度言い換えなくて済む。",
-        "en": "## Populate from the words used in the question, not the topic name\n\n| ✅ Words people will actually type later | ❌ Populate by topic name |\n|---|---|\n| cannot find not found can't retrieve clearly saved | search mechanism recall strategy |\n| That kind of button that disappears as soon as you click it | lifecycle management |\n\nAfter writing it, ask yourself: **Six months from now, if I can't remember what this memory is called, which few words will I type to find it?** Those words belong in this field.\n\n## Adding terms does not change the body\n\n```\nmemory_upsert(id=\"<slug>\", keywords=\"...\")\n```\n\n🔴 **Sending only keywords changes only keywords** —— the engine writes only the fields you actually send; it does not change a single byte of the body you do not send.\n(Conversely: sending a small section of body = the entire body is replaced by that small section. These are two completely different results.)\n\n## This field is the main force, not a backup\n\nKeyword-based retrieval is the main retrieval path; semantics are merely a bonus — so you cannot assume “if the meaning is right, it can be found.”\nYou must add synonyms, colloquial phrasing, and verb forms yourself.\n\n## When to add terms\n\nNot on a regular schedule, but **every time you cannot find it yourself**: if you had to use a second wording to find one memory, add the first wording to that memory's keywords — next time (possibly someone else) they will not have to rephrase it again.",
-        "zh-TW": "## 按提問時會用的話鋪詞，不按主題名稱鋪詞\n\n| ✅ 之後真的會輸入的字 | ❌ 按主題名稱鋪詞 |\n|---|---|\n| 查不到 搜不到 找不出來 明明儲存過 | 檢索機制 召回策略 |\n| 按完就消失的那種按鈕 | 生命週期管理 |\n\n寫完後自問: **半年後我想不起這則記憶叫什麼，會輸入哪幾個字來找它?** 那幾個字就應該放在這一欄裡。\n\n## 補詞不會動正文\n\n```\nmemory_upsert(id=\"<slug>\", keywords=\"...\")\n```\n\n🔴 **只傳 keywords 就只改 keywords** —— 引擎只寫入你確實傳送的欄位，沒傳 body 時，正文一個位元組都不會動。\n(反過來：傳了一小段 body = 整篇正文會被那一小段取代。這是兩種完全不同的結果。)\n\n## 這一欄是主力，不是備份\n\n按詞的路徑才是召回主力，語意只是加分項 —— 所以不能指望「意思對了就能查到」。\n同義詞、口語說法、動詞形式都要自己鋪進去。\n\n## 什麼時候該補\n\n不是定期檢查，而是**每次自己查不到時**: 你為了找一則記憶換了第二種說法才找到，那第一種說法就應該補進那則記憶的 keywords 裡 —— 下一次（可能是別人）就不用再換一遍了。"
-      },
-      "edges": [
-        {
-          "rel": "relates",
-          "to": "reference_query_with_space_separated_keywords"
-        },
-        {
-          "rel": "relates",
-          "to": "reference_one_node_one_thing"
         }
       ]
     },
@@ -5743,44 +5191,6 @@
       ]
     },
     {
-      "slug": "reference_tool_memory_upsert",
-      "seed_use_count": 1,
-      "type": "reference",
-      "importance": "med",
-      "title": "工具 memory_upsert —— 记下一条新知识, 或改写已经记过的那条",
-      "claim": "存记忆用 memory_upsert。新建: 先在这一轮 memory_query 一次, 再传 id(小写下划线) · claim(一句能判真假的主张) · keywords(带上对方说话那门语言的词) · links(从刚才查询结果里挑最接近的名字或 #编号; 结果全标 ⚠️uncertain 或 ·weak 时才写 'none'); type=project 还要 exit_criteria。改已有的: 传 id + claim(不改也原样传回) + 要改的字段, 没传的一个字不动; 换正文要带 body 和从 memory_query(open=…) 拿的 base_hash。",
-      "keywords": "memory_upsert 工具 用法 参数 细则 怎么用 坑",
-      "body": "## 参数\n\n| 参数 | 什么时候要 | 说明 |\n|---|---|---|\n| `id` | 每次 | 小写加下划线。已存在 = 改那条, 不存在 = 新建 |\n| `claim` | 每次 | 一句能判真假的主张。只改正文时也要传, 原样传回即可 |\n| `keywords` | 新建 | 空格分开, 将来会拿什么词找它; 至少带一个对方说话那门语言的词 |\n| `links` | 新建 | 空格分开的名字或 `#编号`, 至少一条出自**这一轮** memory_query 的结果; 查询结果全标 ⚠️uncertain 或 ·weak 时才写 `none` |\n| `type` | 新建必填 | 按内容是什么选: `user`(这个人和这个人生活里长期不变的事实: 身份、背景、家人、喜好、健康、自己的作息) / `feedback`(别人教的或纠正过的做事方法, 包括要你怎么给对方看) / `reference`(核实过的、关于外界或系统的事实) / `project`(只对眼下或某一天成立的: 成绩、当天练了什么问了什么、眼下的弱点和水平、进度、带日期的目标和计划)。选 `user` 或 `reference` 前问一句「下周还一定成立吗」, 不一定就是 `project`。名字用同样的前缀。没有 task 这一类: 到点的事用 `reminder`, 以后做或等拍板的进待办簿 `plugin_call(id='todo')`, 手上这件活的步骤用 `task`; 固定流程是 `type='sop'`, 写法看 `sop(op='format')` |\n| `exit_criteria` | 新建 project | 做到什么算完 |\n| `body` | 选填 | 正文, 多数记忆留空。新建时可以直接带; 改已有的非空正文必须同时带 `base_hash` |\n| `base_hash` | 覆盖已有正文 | 从 memory_query(open=…) 拿; 对不上说明有人改过, 重读一次 |\n| `confirm_new` | 被查重挡下时 | 它说已有一条很像的: 是同一件事就改那条, 确实是新角度才传 `true` |\n| `importance` · `title` · `anchors` · `provisional` | 选填 | `high/med/low` · 标题 · 讲代码时填 `路径:行号` · 没定下来传 `2` |\n| `scope` · `review_due` · `status` | 选填 | 这条管哪种场合(场合窄的优先) · project 的复核日期 `YYYY-MM-DD` · 传 `superseded` 让它退役(被新结论取代用 memory_admin 的 arbitrate) |\n\n## 被退回时照着改\n\n- 「links come from a memory_query」→ 先 memory_query, 从结果里挑 links 再存\n- 「no links」→ 补 links; 查询结果全标 ⚠️uncertain 或 ·weak 才写 `none`\n- 「type does not exist」→ 普通记忆只有上面四类(SOP 用 sop)\n- 「must set exit_criteria」→ project 补 exit_criteria\n- 「needs base_hash」/「hash differs」→ memory_query(open=…) 读一次, 用新的 hash\n",
-      "edges": [
-        {
-          "rel": "refines",
-          "to": "feedback_read_the_tool_spec_before_calling_it"
-        }
-      ],
-      "translations": {
-        "ja": {
-          "title": "ツール memory_upsert —— 新しい知識を記録する、または既に記録した知識を書き換える",
-          "claim": "記憶の保存は memory_upsert。新規: まずこのターンで memory_query を一度引き、id(小文字とアンダースコア) · claim(真偽を判定できる一文の主張) · keywords(相手が話す言語の語を含める) · links(さっきの検索結果から一番近い名前か #番号を選ぶ。結果が全部 ⚠️uncertain か ·weak のときだけ 'none')を渡す。type=project なら exit_criteria も。既存の変更: id + claim(変えないならそのまま返す) + 変えるフィールドを渡す、渡さないものは一字も変わらない。本文を替えるなら body と memory_query(open=…) で得た base_hash。",
-          "keywords": "memory_upsert ツール 使い方 使用方法 引数 パラメータ 詳細 どう使う 注意点 落とし穴"
-        },
-        "en": {
-          "title": "Tool memory_upsert — Record new knowledge or rewrite knowledge already recorded",
-          "claim": "Save memory with memory_upsert. New: run one memory_query this turn first, then pass id (lowercase_underscore) · claim (one falsifiable assertion) · keywords (with words in the language the person speaks) · links (the closest names or #numbers from that query; 'none' only when every result is marked ⚠️uncertain or ·weak); type=project also needs exit_criteria. Existing: pass id + claim (pass it back unchanged if not changing) + the fields to change; anything not passed is untouched; replacing the body needs body plus the base_hash from memory_query(open=…).",
-          "keywords": "memory_upsert tool usage how to use arguments parameters options details guide pitfalls gotchas"
-        },
-        "zh-TW": {
-          "title": "工具 memory_upsert —— 記下新知識，或改寫已經記過的那一筆",
-          "claim": "存記憶用 memory_upsert。新建: 先在這一輪 memory_query 一次, 再傳 id(小寫底線) · claim(一句能判真假的主張) · keywords(帶上對方說話那門語言的詞) · links(從剛才查詢結果裡挑最接近的名字或 #編號; 結果全標 ⚠️uncertain 或 ·weak 時才寫 'none'); type=project 還要 exit_criteria。改已有的: 傳 id + claim(不改也原樣傳回) + 要改的欄位, 沒傳的一個字不動; 換正文要帶 body 和從 memory_query(open=…) 拿的 base_hash。",
-          "keywords": "memory_upsert 工具 用法 使用方式 引數 參數 細則 怎麼用 如何使用 注意事項 陷阱"
-        }
-      },
-      "body_i18n": {
-        "ja": "## 引数\n\n| 引数 | いつ要るか | 説明 |\n|---|---|---|\n| `id` | 毎回 | 小文字とアンダースコア。既にあれば変更、なければ新規 |\n| `claim` | 毎回 | 真偽を判定できる一文の主張。本文だけ変えるときもそのまま渡す |\n| `keywords` | 新規 | スペース区切り。後でどんな語で探すか。相手が話している言語の語を最低一つ |\n| `links` | 新規 | スペース区切りの名前か `#番号`。最低一つは**このターンの** memory_query の結果から。結果が全部 ⚠️uncertain か ·weak のときだけ `none` |\n| `type` | 新規なら必須 | 内容で選ぶ: `user`(その人とその生活の長く変わらない事実: 身元、経歴、家族、好み、健康、本人の日課) / `feedback`(教わった・直された仕事のやり方。見せ方の要望も含む) / `reference`(確認済みの、世の中やシステムについての事実) / `project`(今だけ、またはある一日だけ成り立つもの: 成績、その日に練習したこと・聞かれたこと、今の弱点やレベル、進み具合、期日のある目標や計画)。`user` か `reference` を選ぶ前に「来週も必ず成り立つか」を問い、そうとは限らなければ `project`。名前も同じ接頭辞で。task という種類はない: 時刻のあるものは `reminder`、後でやるもの・判断待ちは ToDo ボード `plugin_call(id='todo')`、手元の仕事の手順は `task`。決まった手順書は `type='sop'`、書き方は `sop(op='format')` |\n| `exit_criteria` | 新規 project | 何をもって完了とするか |\n| `body` | 任意 | 本文。たいていは空でよい。新規なら直接付けてよい。既存の空でない本文を変えるなら `base_hash` も必須 |\n| `base_hash` | 既存本文を上書き | memory_query(open=…) で得る。合わなければ誰かが変えたので読み直す |\n| `confirm_new` | 重複チェックで止められたとき | よく似たものがあると言われたら、同じ話ならそれを変更、本当に新しい観点なら `true` |\n| `importance` · `title` · `anchors` · `provisional` | 任意 | `high/med/low` · タイトル · コードの話なら `パス:行` · 未確定なら `2` |\n| `scope` · `review_due` · `status` | 任意 | どの場面に適用するか（狭い方が優先） · project の見直し日 `YYYY-MM-DD` · `superseded` で引退させる（新しい結論に置き換わるなら memory_admin の arbitrate） |\n\n## 戻されたときの直し方\n\n- 「links come from a memory_query」→ 先に memory_query、その結果から links を選んで保存し直す\n- 「no links」→ links を足す。結果が全部 ⚠️uncertain か ·weak なら `none`\n- 「type does not exist」→ 普通の記憶は上の四種類だけ(SOP は sop)\n- 「must set exit_criteria」→ project に exit_criteria を足す\n- 「needs base_hash」/「hash differs」→ memory_query(open=…) で読み直し、新しい hash を使う\n",
-        "en": "## Parameters\n\n| Parameter | When | What |\n|---|---|---|\n| `id` | always | lowercase_underscore. Exists = edit it, does not = create |\n| `claim` | always | one falsifiable assertion. Pass it back unchanged when you only edit the body |\n| `keywords` | new | space-separated words you would search with later; at least one in the language the person speaks |\n| `links` | new | space-separated names or `#numbers`, at least one taken from **this turn's** memory_query results; `none` only when every result is marked ⚠️uncertain or ·weak |\n| `type` | required when creating | pick by what it is about: `user` (lasting facts about this person and their life: identity, background, family, likes and dislikes, health, their own routines) / `feedback` (how to do your work, as someone taught or corrected it, including how they want things shown to them) / `reference` (a checked fact about the world or a system) / `project` (holds only for now or for one day: a score or result, what was practised or asked that day, a current weak point or level, progress, a goal or plan with a date). Before choosing `user` or `reference`, ask \"will this certainly still be true next week?\"; if not, it is `project`. Use the same prefix in the id. There is no task type: anything due at a time → `reminder`, things for later or waiting on a decision → the todo board `plugin_call(id='todo')`, steps of the job in hand → `task`; a fixed procedure is `type='sop'`, see `sop(op='format')` |\n| `exit_criteria` | new project | what counts as done |\n| `body` | optional | the body; most memories leave it empty. A new node may carry it directly; changing an existing non-empty body also needs `base_hash` |\n| `base_hash` | overwriting a body | from memory_query(open=…); if it does not match, someone changed it — read again |\n| `confirm_new` | stopped by the duplicate check | it names a similar node: same thing → edit that one; genuinely a new angle → pass `true` |\n| `importance` · `title` · `anchors` · `provisional` | optional | `high/med/low` · title · `path:line` for code · `2` if not settled |\n| `scope` · `review_due` · `status` | optional | where it applies (narrower wins) · review-by date `YYYY-MM-DD` for a project · `superseded` to retire it (replaced by a new conclusion → memory_admin arbitrate) |\n\n## When it sends you back\n\n- \"links come from a memory_query\" → memory_query first, pick links from its results, save again\n- \"no links\" → add links; `none` only when every result is marked ⚠️uncertain or ·weak\n- \"type does not exist\" → ordinary memories have only the four above (SOPs use sop)\n- \"must set exit_criteria\" → add exit_criteria to the project\n- \"needs base_hash\" / \"hash differs\" → memory_query(open=…) once and use the fresh hash\n",
-        "zh-TW": "## 參數\n\n| 參數 | 什麼時候要 | 說明 |\n|---|---|---|\n| `id` | 每次 | 小寫加底線。已存在 = 改那條, 不存在 = 新建 |\n| `claim` | 每次 | 一句能判真假的主張。只改正文時也要傳, 原樣傳回即可 |\n| `keywords` | 新建 | 空格分開, 將來會拿什麼詞找它; 至少帶一個對方說話那門語言的詞 |\n| `links` | 新建 | 空格分開的名字或 `#編號`, 至少一條出自**這一輪** memory_query 的結果; 查詢結果全標 ⚠️uncertain 或 ·weak 時才寫 `none` |\n| `type` | 新建必填 | 按內容是什麼選: `user`(這個人和這個人生活裡長期不變的事實: 身分、背景、家人、喜好、健康、自己的作息) / `feedback`(別人教的或糾正過的做事方法, 包括要你怎麼給對方看) / `reference`(核實過的、關於外界或系統的事實) / `project`(只對眼下或某一天成立的: 成績、當天練了什麼問了什麼、眼下的弱點和水準、進度、帶日期的目標和計畫)。選 `user` 或 `reference` 前問一句「下週還一定成立嗎」, 不一定就是 `project`。名字用同樣的前綴。沒有 task 這一類: 到點的事用 `reminder`, 以後做或等拍板的進待辦簿 `plugin_call(id='todo')`, 手上這件活的步驟用 `task`; 固定流程是 `type='sop'`, 寫法看 `sop(op='format')` |\n| `exit_criteria` | 新建 project | 做到什麼算完 |\n| `body` | 選填 | 正文, 多數記憶留空。新建時可以直接帶; 改已有的非空正文必須同時帶 `base_hash` |\n| `base_hash` | 覆蓋已有正文 | 從 memory_query(open=…) 拿; 對不上說明有人改過, 重讀一次 |\n| `confirm_new` | 被查重擋下時 | 它說已有一條很像的: 是同一件事就改那條, 確實是新角度才傳 `true` |\n| `importance` · `title` · `anchors` · `provisional` | 選填 | `high/med/low` · 標題 · 講程式碼時填 `路徑:行號` · 沒定下來傳 `2` |\n| `scope` · `review_due` · `status` | 選填 | 這條管哪種情境（情境窄的優先） · project 的複核日期 `YYYY-MM-DD` · 傳 `superseded` 讓它退役（被新結論取代用 memory_admin 的 arbitrate） |\n\n## 被退回時照著改\n\n- 「links come from a memory_query」→ 先 memory_query, 從結果裡挑 links 再存\n- 「no links」→ 補 links; 查詢結果全標 ⚠️uncertain 或 ·weak 才寫 `none`\n- 「type does not exist」→ 普通記憶只有上面四類(SOP 用 sop)\n- 「must set exit_criteria」→ project 補 exit_criteria\n- 「needs base_hash」/「hash differs」→ memory_query(open=…) 讀一次, 用新的 hash\n"
-      }
-    },
-    {
       "slug": "reference_tool_memory_write",
       "seed_use_count": 1,
       "type": "reference",
@@ -5862,9 +5272,9 @@
       "type": "reference",
       "importance": "med",
       "title": "工具 memory_admin —— 维护记忆库本身的十九件事",
-      "claim": "维护记忆库本身的十九件事都在 memory_admin(op, …) 这一个工具里: op 填要办哪件, 那件事的参数直接写在 op 后面。**参数不用背** —— 调某件事不带参数, 它就把这件事要哪些参数回给你; op 填错了, 它把能填的都列出来。",
+      "claim": "维护记忆库本身的二十件事都在 memory_admin(op, …) 这一个工具里: op 填要办哪件, 那件事的参数直接写在 op 后面。**参数不用背** —— 调某件事不带参数, 它就把这件事要哪些参数回给你; op 填错了, 它把能填的都列出来。",
       "keywords": "memory_admin 工具 用法 参数 细则 怎么用 坑 op doctor pinned redline arbitrate split chores superseded",
-      "body": "## 参数\n\n| 参数 | 说明 |\n|---|---|\n| `op` | 要办哪件事, 见下表; 那件事自己的参数直接写在 op 后面, 平铺传 |\n\n## 十九件事\n\n| op | 办什么 |\n|---|---|\n| `doctor` | 给整个记忆库做一次体检 |\n| `ack_problem` | 体检报的某类毛病这批先认了不修, 体检不再报它; 数量再涨会重新报 |\n| `timeline` | 按时间回看都记过什么 |\n| `revisions` | 看一条被改过几次、每次改了什么 |\n| `neighbors` | 从已经找到的一条出发, 看跟它有关联的还有哪些 |\n| `link` | 把两条有关联的记忆连起来 |\n| `rules` | 看常驻(每个会话都带着的规矩)里有哪些、还剩几个名额 |\n| `set_rule` | 把一条标成常驻, 或者撤下来 |\n| `set_importance` | 调一条的重要档。跟常不常驻是两回事, 改一个不动另一个 |\n| `set_redline` | 把一条定成一旦用到就必须遵守的硬规矩 |\n| `redlines` | 看有哪些硬规矩 |\n| `semantic` | 看语义检索开没开、向量补齐了没 |\n| `arbitrate` | 两条说法打架时, 判哪条取代哪条。输的那条退出普通检索, 关联转给赢的那条 |\n| `superseded` | 查被取代的旧说法: 以前怎么说的、被谁取代、为什么改。只是历史, 不当现行结论 |\n| `conflict_scan` | 找出互相矛盾的说法 |\n| `conflict_settle` | 把一对矛盾判完记上账 |\n| `split` | 把一条太大的记忆拆成几条 |\n| `chores` | 看还欠哪些自检功课没做 |\n| `chore_done` | 报一件自检功课做完了 |",
+      "body": "## 参数\n\n| 参数 | 说明 |\n|---|---|\n| `op` | 要办哪件事, 见下表; 那件事自己的参数直接写在 op 后面, 平铺传 |\n\n## 二十件事\n\n| op | 办什么 |\n|---|---|\n| `doctor` | 给整个记忆库做一次体检 |\n| `ack_problem` | 体检报的某类毛病这批先认了不修, 体检不再报它; 数量再涨会重新报 |\n| `timeline` | 按时间回看都记过什么 |\n| `revisions` | 看一条被改过几次、每次改了什么 |\n| `neighbors` | 从已经找到的一条出发, 看跟它有关联的还有哪些 |\n| `link` | 把两条有关联的记忆连起来 |\n| `rules` | 看常驻(每个会话都带着的规矩)里有哪些、还剩几个名额 |\n| `set_rule` | 把一条标成常驻, 或者撤下来 |\n| `set_importance` | 调一条的重要档。跟常不常驻是两回事, 改一个不动另一个 |\n| `set_redline` | 把一条定成一旦用到就必须遵守的硬规矩 |\n| `redlines` | 看有哪些硬规矩 |\n| `semantic` | 看语义检索开没开、向量补齐了没 |\n| `arbitrate` | 两条说法打架时, 判哪条取代哪条。输的那条退出普通检索, 关联转给赢的那条 |\n| `superseded` | 查被取代的旧说法: 以前怎么说的、被谁取代、为什么改。只是历史, 不当现行结论 |\n| `conflict_scan` | 找出互相矛盾的说法 |\n| `conflict_settle` | 把一对矛盾判完记上账 |\n| `split` | 把一条太大的记忆拆成几条 |\n| `promote` | 用户自己一步步推进的事被记成了一条事实时, 把它转成 project: 以前的几版命题变成它的时间线 |\n| `chores` | 看还欠哪些自检功课没做 |\n| `chore_done` | 报一件自检功课做完了 |",
       "edges": [
         {
           "rel": "refines",
@@ -5874,24 +5284,24 @@
       "translations": {
         "ja": {
           "title": "ツール memory_admin —— メモリーベース自体を保守する19の操作",
-          "claim": "メモリーベース自体を保守する19の操作は、すべて1つのツール memory_admin(op, …) にまとまっている: op には実行する操作を、その操作のパラメータは op の後に直接書く。**パラメータを暗記する必要はない** —— ある操作をパラメータなしで呼び出すと、その操作に必要なパラメータが返される; op を間違えると、指定可能なものがすべて一覧表示される。",
+          "claim": "メモリーベース自体を保守する20の操作は、すべて1つのツール memory_admin(op, …) にまとまっている: op には実行する操作を、その操作のパラメータは op の後に直接書く。**パラメータを暗記する必要はない** —— ある操作をパラメータなしで呼び出すと、その操作に必要なパラメータが返される; op を間違えると、指定可能なものがすべて一覧表示される。",
           "keywords": "memory_admin ツール 使い方 パラメータ 詳細 方法 注意点 op doctor pinned redline arbitrate split chores superseded"
         },
         "en": {
           "title": "Tool memory_admin — the 19 operations for maintaining the memory store itself",
-          "claim": "All 19 operations for maintaining the memory store itself are available in one tool, memory_admin(op, …): put the operation to perform in op, and write that operation's own parameters directly after it, flat. **You do not need to memorize the parameters** — call an operation without parameters and it returns the parameters that operation requires; use an invalid op and it lists every valid option.",
+          "claim": "All 20 operations for maintaining the memory store itself are available in one tool, memory_admin(op, …): put the operation to perform in op, and write that operation's own parameters directly after it, flat. **You do not need to memorize the parameters** — call an operation without parameters and it returns the parameters that operation requires; use an invalid op and it lists every valid option.",
           "keywords": "memory_admin tool usage how-to parameters details instructions gotchas op doctor pinned redline arbitrate split chores superseded"
         },
         "zh-TW": {
           "title": "工具 memory_admin —— 維護記憶庫本身的十九件事",
-          "claim": "維護記憶庫本身的十九件事都在 memory_admin(op, …) 這一個工具裡：op 填要辦哪一件，那件事的參數直接寫在 op 後面。**參數不用背** —— 呼叫某件事時不帶參數，它就會把這件事需要哪些參數回傳給你；op 填錯了，它會把所有可填的選項列出來。",
+          "claim": "維護記憶庫本身的二十件事都在 memory_admin(op, …) 這一個工具裡：op 填要辦哪一件，那件事的參數直接寫在 op 後面。**參數不用背** —— 呼叫某件事時不帶參數，它就會把這件事需要哪些參數回傳給你；op 填錯了，它會把所有可填的選項列出來。",
           "keywords": "memory_admin 工具 用法 參數 細節 怎麼用 陷阱 op doctor pinned redline arbitrate split chores superseded"
         }
       },
       "body_i18n": {
-        "ja": "## パラメータ\n\n| パラメータ | 説明 |\n|---|---|\n| `op` | 実行する操作。下表を参照; その操作自身のパラメータは op の後に直接フラットに書く |\n\n## 19の操作\n\n| op | 何をするか |\n|---|---|\n| `doctor` | メモリーベース全体を1回診断する |\n| `ack_problem` | 健康診断が報告したある種類の問題を、今の件数のまま直さないと認める。以後は報告されないが、件数が増えればまた報告される |\n| `timeline` | 時系列で、何を記録したかを振り返る |\n| `revisions` | 1件が何回変更され、毎回何が変更されたかを見る |\n| `neighbors` | すでに見つかった1件を起点に、関連するものが他に何かを見る |\n| `link` | 関連する2件の記憶をリンクする |\n| `rules` | 常駐(毎回の会話に載る規則)に何があるか、空き枠があといくつかを見る |\n| `set_rule` | 1件を常駐にする、または外す |\n| `set_importance` | 1件の重要度レベルを変更する。常駐にするかどうかとは別で、一方を変更しても他方は変わらない |\n| `set_redline` | 使われたら必ず従うべきハードルールとして1件を設定する |\n| `redlines` | ハードルールが何かを見る |\n| `semantic` | セマンティック検索が有効か、ベクトルの補完が済んでいるかを見る |\n| `arbitrate` | 2つの記述が食い違うとき、どちらがどちらに取って代わるかを裁定する。負けた方は通常の検索から外れ、関連は勝った方に移る |\n| `superseded` | 置き換えられた旧説を調べる: 以前どう言っていたか、何に置き換えられたか、なぜ変わったか。履歴にすぎず、現行の結論としては使わない |\n| `conflict_scan` | 互いに矛盾する記述を見つける |\n| `conflict_settle` | 矛盾する一組について裁定を記録する |\n| `split` | 大きすぎる1件の記憶を複数に分割する |\n| `chores` | 未実施の自己点検タスクを確認する |\n| `chore_done` | 自己点検タスクを1件完了したと報告する |",
-        "en": "## Parameters\n\n| Parameter | Description |\n|---|---|\n| `op` | Which operation to perform; see the table below; that operation's own parameters go directly after it, flat |\n\n## The 19 operations\n\n| op | What it does |\n|---|---|\n| `doctor` | Run a health check on the entire memory store |\n| `ack_problem` | Accept one kind of problem the health check reports as known and not being fixed now; it stops being reported until the count grows |\n| `timeline` | Review over time what has been recorded |\n| `revisions` | See how many times one item was changed and what changed each time |\n| `neighbors` | Starting from an item already found, see what else is associated with it |\n| `link` | Link two associated memories |\n| `rules` | See what is resident (rules loaded in every session) and how many slots remain |\n| `set_rule` | Make an item resident, or take it out |\n| `set_importance` | Adjust an item's importance level. This is separate from whether it is resident; changing one does not change the other |\n| `set_redline` | Designate an item as a hard rule that must be followed whenever it is used |\n| `redlines` | See what hard rules exist |\n| `semantic` | See whether semantic search is enabled and whether the vectors have been populated |\n| `arbitrate` | When two statements conflict, decide which replaces which. The losing one drops out of normal search and its links move to the winner |\n| `superseded` | Look up superseded old claims: what was said before, what replaced it, why it changed. History only, never a current conclusion |\n| `conflict_scan` | Find mutually contradictory statements |\n| `conflict_settle` | Adjudicate a pair of contradictions and record the result |\n| `split` | Split one overly large memory into several |\n| `chores` | See which self-check tasks are still outstanding |\n| `chore_done` | Report that one self-check task has been completed |",
-        "zh-TW": "## 參數\n\n| 參數 | 說明 |\n|---|---|\n| `op` | 要辦哪一件事，見下表; 那件事自己的參數直接寫在 op 後面, 平鋪傳 |\n\n## 十九件事\n\n| op | 要辦什麼 |\n|---|---|\n| `doctor` | 為整個記憶庫做一次健檢 |\n| `ack_problem` | 健檢回報的某類問題，這批先認了不修，健檢不再回報；數量再增加會重新回報 |\n| `timeline` | 按時間回看都記錄過什麼 |\n| `revisions` | 看一條被修改過幾次、每次修改了什麼 |\n| `neighbors` | 從已經找到的一條出發，看還有哪些與它有關聯的 |\n| `link` | 把兩條有關聯的記憶連起來 |\n| `rules` | 看常駐（每個會話都帶著的規矩）裡有哪些、還剩幾個名額 |\n| `set_rule` | 把一條標成常駐，或是撤下來 |\n| `set_importance` | 調整一條的重要等級。和要不要常駐是兩回事，修改一個不會動到另一個 |\n| `set_redline` | 把一條定為一旦用到就必須遵守的硬性規則 |\n| `redlines` | 看有哪些硬性規則 |\n| `semantic` | 看語意檢索是否開啟、向量是否補齊 |\n| `arbitrate` | 兩種說法互相衝突時，判定哪一條取代哪一條。輸掉的那條退出一般檢索，關聯轉給贏的那條 |\n| `superseded` | 查被取代的舊說法: 以前怎麼說的、被誰取代、為什麼改。只是歷史，不當現行結論 |\n| `conflict_scan` | 找出互相矛盾的說法 |\n| `conflict_settle` | 判定一對矛盾並記錄在案 |\n| `split` | 把一條太大的記憶拆成幾條 |\n| `chores` | 看還欠哪些自我檢查功課沒做 |\n| `chore_done` | 回報一件自我檢查功課已完成 |"
+        "ja": "## パラメータ\n\n| パラメータ | 説明 |\n|---|---|\n| `op` | 実行する操作。下表を参照; その操作自身のパラメータは op の後に直接フラットに書く |\n\n## 20の操作\n\n| op | 何をするか |\n|---|---|\n| `doctor` | メモリーベース全体を1回診断する |\n| `ack_problem` | 健康診断が報告したある種類の問題を、今の件数のまま直さないと認める。以後は報告されないが、件数が増えればまた報告される |\n| `timeline` | 時系列で、何を記録したかを振り返る |\n| `revisions` | 1件が何回変更され、毎回何が変更されたかを見る |\n| `neighbors` | すでに見つかった1件を起点に、関連するものが他に何かを見る |\n| `link` | 関連する2件の記憶をリンクする |\n| `rules` | 常駐(毎回の会話に載る規則)に何があるか、空き枠があといくつかを見る |\n| `set_rule` | 1件を常駐にする、または外す |\n| `set_importance` | 1件の重要度レベルを変更する。常駐にするかどうかとは別で、一方を変更しても他方は変わらない |\n| `set_redline` | 使われたら必ず従うべきハードルールとして1件を設定する |\n| `redlines` | ハードルールが何かを見る |\n| `semantic` | セマンティック検索が有効か、ベクトルの補完が済んでいるかを見る |\n| `arbitrate` | 2つの記述が食い違うとき、どちらがどちらに取って代わるかを裁定する。負けた方は通常の検索から外れ、関連は勝った方に移る |\n| `superseded` | 置き換えられた旧説を調べる: 以前どう言っていたか、何に置き換えられたか、なぜ変わったか。履歴にすぎず、現行の結論としては使わない |\n| `conflict_scan` | 互いに矛盾する記述を見つける |\n| `conflict_settle` | 矛盾する一組について裁定を記録する |\n| `split` | 大きすぎる1件の記憶を複数に分割する |\n| `promote` | ユーザー自身が一歩ずつ進めている事柄が事実として記録されているとき、project に変える: それまでの命題の版がその timeline になる |\n| `chores` | 未実施の自己点検タスクを確認する |\n| `chore_done` | 自己点検タスクを1件完了したと報告する |",
+        "en": "## Parameters\n\n| Parameter | Description |\n|---|---|\n| `op` | Which operation to perform; see the table below; that operation's own parameters go directly after it, flat |\n\n## The 20 operations\n\n| op | What it does |\n|---|---|\n| `doctor` | Run a health check on the entire memory store |\n| `ack_problem` | Accept one kind of problem the health check reports as known and not being fixed now; it stops being reported until the count grows |\n| `timeline` | Review over time what has been recorded |\n| `revisions` | See how many times one item was changed and what changed each time |\n| `neighbors` | Starting from an item already found, see what else is associated with it |\n| `link` | Link two associated memories |\n| `rules` | See what is resident (rules loaded in every session) and how many slots remain |\n| `set_rule` | Make an item resident, or take it out |\n| `set_importance` | Adjust an item's importance level. This is separate from whether it is resident; changing one does not change the other |\n| `set_redline` | Designate an item as a hard rule that must be followed whenever it is used |\n| `redlines` | See what hard rules exist |\n| `semantic` | See whether semantic search is enabled and whether the vectors have been populated |\n| `arbitrate` | When two statements conflict, decide which replaces which. The losing one drops out of normal search and its links move to the winner |\n| `superseded` | Look up superseded old claims: what was said before, what replaced it, why it changed. History only, never a current conclusion |\n| `conflict_scan` | Find mutually contradictory statements |\n| `conflict_settle` | Adjudicate a pair of contradictions and record the result |\n| `split` | Split one overly large memory into several |\n| `promote` | Turn a fact into a project when it is something the user is pushing forward step by step: its earlier claims become the project's timeline |\n| `chores` | See which self-check tasks are still outstanding |\n| `chore_done` | Report that one self-check task has been completed |",
+        "zh-TW": "## 參數\n\n| 參數 | 說明 |\n|---|---|\n| `op` | 要辦哪一件事，見下表; 那件事自己的參數直接寫在 op 後面, 平鋪傳 |\n\n## 二十件事\n\n| op | 要辦什麼 |\n|---|---|\n| `doctor` | 為整個記憶庫做一次健檢 |\n| `ack_problem` | 健檢回報的某類問題，這批先認了不修，健檢不再回報；數量再增加會重新回報 |\n| `timeline` | 按時間回看都記錄過什麼 |\n| `revisions` | 看一條被修改過幾次、每次修改了什麼 |\n| `neighbors` | 從已經找到的一條出發，看還有哪些與它有關聯的 |\n| `link` | 把兩條有關聯的記憶連起來 |\n| `rules` | 看常駐（每個會話都帶著的規矩）裡有哪些、還剩幾個名額 |\n| `set_rule` | 把一條標成常駐，或是撤下來 |\n| `set_importance` | 調整一條的重要等級。和要不要常駐是兩回事，修改一個不會動到另一個 |\n| `set_redline` | 把一條定為一旦用到就必須遵守的硬性規則 |\n| `redlines` | 看有哪些硬性規則 |\n| `semantic` | 看語意檢索是否開啟、向量是否補齊 |\n| `arbitrate` | 兩種說法互相衝突時，判定哪一條取代哪一條。輸掉的那條退出一般檢索，關聯轉給贏的那條 |\n| `superseded` | 查被取代的舊說法: 以前怎麼說的、被誰取代、為什麼改。只是歷史，不當現行結論 |\n| `conflict_scan` | 找出互相矛盾的說法 |\n| `conflict_settle` | 判定一對矛盾並記錄在案 |\n| `split` | 把一條太大的記憶拆成幾條 |\n| `promote` | 使用者自己一步步推進的事被記成了一條事實時，把它轉成 project：以前的幾版命題變成它的時間線 |\n| `chores` | 看還欠哪些自我檢查功課沒做 |\n| `chore_done` | 回報一件自我檢查功課已完成 |"
       }
     },
     {
@@ -5948,7 +5358,7 @@
       "title": "工具 memory_admin(op='doctor') —— 给记忆库做一次体检",
       "claim": "给记忆库做一次体检用 memory_admin(op='doctor'), 不用填参数。它回一张清单: 总览一行, 到期该复核的一行, 然后每类毛病一行(几条 + 怎么补 + 最多举五个例子)。**体检是自己永远想不起来要做的事** —— 听到「乱了 / 该整理了 / 记忆是不是有问题」就该想到它。",
       "keywords": "memory_admin(op='doctor') 工具 用法 参数 细则 怎么用 坑 memory_doctor",
-      "body": "## 报出来之后怎么办\n\n| 报的是 | 怎么补 |\n|---|---|\n| 正文太大 | `memory_admin(op='split')` 拆成几条 |\n| 命题里带日期 | `memory_upsert` 只传 claim 改掉那句, 别传 body |\n| 还没判过真假 | 定下来之后 `memory_upsert` 传 `provisional=0` |\n| 跟谁都没关联 | `memory_admin(op='link')` 连到相关的那几条上。**没有关联的记忆检索不到** |\n| 关联指向的那条不在了 | 重新连到还在的那条, 或者把这条关联去掉 |\n| 到期该复核 | 看一眼还成不成立: 成立就 `memory_upsert` 把 `review_due` 往后推, 不成立就改命题 |\n| 常驻超额了 | `memory_admin(op='set_rule', id=…, on=false)` 撤掉不必每句回话都带着的 |\n\n一次不用全补完。挑最常用的那几条先补 —— 沉在底下没人查的, 补了也见不着效。",
+      "body": "## 报出来之后怎么办\n\n| 报的是 | 怎么补 |\n|---|---|\n| 正文太大 | `memory_admin(op='split')` 拆成几条 |\n| 命题里带日期 | 讲某事何时发生、开始或到期的日期留着; 长期的现状或做法里只说明哪天听说的日期, `memory_upsert` 只传 claim 去掉, 别传 body |\n| 还没判过真假 | 定下来之后 `memory_upsert` 传 `provisional=0` |\n| 跟谁都没关联 | `memory_admin(op='link')` 连到相关的那几条上。**没有关联的记忆检索不到** |\n| 关联指向的那条不在了 | 重新连到还在的那条, 或者把这条关联去掉 |\n| 到期该复核 | 看一眼还成不成立: 成立就 `memory_upsert` 把 `review_due` 往后推, 不成立就改命题 |\n| 常驻超额了 | `memory_admin(op='set_rule', id=…, on=false)` 撤掉不必每句回话都带着的 |\n\n一次不用全补完。挑最常用的那几条先补 —— 沉在底下没人查的, 补了也见不着效。",
       "edges": [
         {
           "rel": "refines",
@@ -5977,9 +5387,9 @@
         }
       },
       "body_i18n": {
-        "ja": "## 報告された後にどうするか\n\n| 報告内容 | 補い方 |\n|---|---|\n| 本文が大きすぎる | `memory_admin(op='split')` で複数に分割する |\n| 命題に日付が入っている | `memory_upsert` では claim だけを渡してその文を修正し、body は渡さない |\n| まだ真偽を判定していない | 判断が決まったら `memory_upsert` に `provisional=0` を渡す |\n| どの記憶とも関連していない | `memory_admin(op='link')` で関連する項目につなぐ。**関連のない記憶は検索で取得できない** |\n| 関連先の項目がなくなっている | まだ存在する項目につなぎ直すか、この関連を削除する |\n| 期限が来て再確認すべき | まだ成立するか確認する: 成立するなら `memory_upsert` で `review_due` を後ろにずらし、成立しないなら命題を変更する |\n| クイックルックアップ表が超過している | `memory_admin(op='set_rule')` であまり見返さない項目をいくつか外す |\n\n一度にすべて補い終える必要はない。まず最もよく使う数件を補う —— 下に埋もれて誰も調べないものは、補っても効果が見えない。",
-        "en": "## What to do after it reports problems\n\n| Report | Fix |\n|---|---|\n| Body too large | Split it into several entries with `memory_admin(op='split')` |\n| Claim contains a date | With `memory_upsert`, pass only claim to change that sentence; do not pass body |\n| Not yet judged true or false | Once decided, pass `provisional=0` with `memory_upsert` |\n| No association with anything | Use `memory_admin(op='link')` to link it to the relevant items. **Memories with no associations cannot be retrieved** |\n| The item an association points to is gone | Link it again to an item that still exists, or remove this association |\n| Due for review | Check whether it still holds: if it does, use `memory_upsert` to move `review_due` later; if it does not, change the claim |\n| Rules over quota | Use `memory_admin(op='set_rule')` to unpin several items that are rarely consulted |\n\nYou do not need to fix everything at once. Start with the most frequently used items — fixing memories buried at the bottom that no one searches will not produce any visible effect.",
-        "zh-TW": "## 報出來之後怎麼辦\n\n| 報的是 | 怎麼補 |\n|---|---|\n| 正文太大 | 用 `memory_admin(op='split')` 拆成幾筆 |\n| 命題裡帶日期 | `memory_upsert` 只傳 claim 改掉那句，別傳 body |\n| 還沒判過真假 | 定下來之後 `memory_upsert` 傳 `provisional=0` |\n| 跟任何項目都沒有關聯 | 用 `memory_admin(op='link')` 連到相關的那幾筆上。**沒有關聯的記憶檢索不到** |\n| 關聯指向的那筆不在了 | 重新連到還在的那筆，或者把這筆關聯去掉 |\n| 到期該複核 | 看一眼還成不成立：成立就 `memory_upsert` 把 `review_due` 往後推，不成立就改命題 |\n| 常駐超額了 | 用 `memory_admin(op='set_rule', id=…, on=false)` 撤掉不必每句回話都帶著的 |\n\n一次不用全補完。先挑最常用的那幾筆補 —— 沉在底下沒人查的，補了也看不出效果。"
+        "ja": "## 報告された後にどうするか\n\n| 報告内容 | 補い方 |\n|---|---|\n| 本文が大きすぎる | `memory_admin(op='split')` で複数に分割する |\n| 命題に日付が入っている | 何かが起きた・始まった・期限の日付はそのまま残す。長く続く状態ややり方に付いた「いつ聞いたか」だけの日付は、`memory_upsert` で claim だけを渡して外し、body は渡さない |\n| まだ真偽を判定していない | 判断が決まったら `memory_upsert` に `provisional=0` を渡す |\n| どの記憶とも関連していない | `memory_admin(op='link')` で関連する項目につなぐ。**関連のない記憶は検索で取得できない** |\n| 関連先の項目がなくなっている | まだ存在する項目につなぎ直すか、この関連を削除する |\n| 期限が来て再確認すべき | まだ成立するか確認する: 成立するなら `memory_upsert` で `review_due` を後ろにずらし、成立しないなら命題を変更する |\n| クイックルックアップ表が超過している | `memory_admin(op='set_rule')` であまり見返さない項目をいくつか外す |\n\n一度にすべて補い終える必要はない。まず最もよく使う数件を補う —— 下に埋もれて誰も調べないものは、補っても効果が見えない。",
+        "en": "## What to do after it reports problems\n\n| Report | Fix |\n|---|---|\n| Body too large | Split it into several entries with `memory_admin(op='split')` |\n| Claim contains a date | Keep a date that says when something happened, began or is due; where a lasting state or way of working only carries the day it was heard, pass only claim to `memory_upsert` to drop it, without body |\n| Not yet judged true or false | Once decided, pass `provisional=0` with `memory_upsert` |\n| No association with anything | Use `memory_admin(op='link')` to link it to the relevant items. **Memories with no associations cannot be retrieved** |\n| The item an association points to is gone | Link it again to an item that still exists, or remove this association |\n| Due for review | Check whether it still holds: if it does, use `memory_upsert` to move `review_due` later; if it does not, change the claim |\n| Rules over quota | Use `memory_admin(op='set_rule')` to unpin several items that are rarely consulted |\n\nYou do not need to fix everything at once. Start with the most frequently used items — fixing memories buried at the bottom that no one searches will not produce any visible effect.",
+        "zh-TW": "## 報出來之後怎麼辦\n\n| 報的是 | 怎麼補 |\n|---|---|\n| 正文太大 | 用 `memory_admin(op='split')` 拆成幾筆 |\n| 命題裡帶日期 | 講某事何時發生、開始或到期的日期留著；長期的現狀或做法裡只說明哪天聽說的日期，`memory_upsert` 只傳 claim 去掉，別傳 body |\n| 還沒判過真假 | 定下來之後 `memory_upsert` 傳 `provisional=0` |\n| 跟任何項目都沒有關聯 | 用 `memory_admin(op='link')` 連到相關的那幾筆上。**沒有關聯的記憶檢索不到** |\n| 關聯指向的那筆不在了 | 重新連到還在的那筆，或者把這筆關聯去掉 |\n| 到期該複核 | 看一眼還成不成立：成立就 `memory_upsert` 把 `review_due` 往後推，不成立就改命題 |\n| 常駐超額了 | 用 `memory_admin(op='set_rule', id=…, on=false)` 撤掉不必每句回話都帶著的 |\n\n一次不用全補完。先挑最常用的那幾筆補 —— 沉在底下沒人查的，補了也看不出效果。"
       }
     },
     {
@@ -6280,9 +5690,9 @@
       "type": "reference",
       "importance": "med",
       "title": "工具 memory_admin(op='timeline') —— 按时间回看记忆库都记过什么",
-      "claim": "按时间顺序回看记忆库用 memory_admin(op='timeline', k=…, by=…): 不传 by 就按最后一次用到的时间排, 传 by='created' 按建立时间排, k 是要看几条(默认 30)。检索只按相关度排, 「那阵子在忙什么」这类问题只有它答得了。",
-      "keywords": "memory_timeline timeline 时间轴 按时间 最近 回看 编年 memory_admin op 原命令",
-      "body": "## 两种排法各答什么问题\n\n| 想知道 | 怎么调 |\n|---|---|\n| 最近这阵子在反复用哪些 | 不带参数, 或只给 `k`, 默认就是按最后使用排 |\n| 这批东西是什么时候进来的 | `by='created'` |\n| 某天前后都记了些什么 | `by='created', k=60`, 多要几条再自己往下找那一段 |\n\n## 什么时候该调\n\n**换关键词换了几轮都找不着想要的那条时**, 换成按时间找: 记不清它叫什么, 但通常记得是哪几天弄的。\n\n还有一种是回顾: 交接前想知道最近这段都攒下了什么, 按建立时间拉一段就能看出一条线。\n",
+      "claim": "按时间顺序回看记忆库用 memory_admin(op='timeline', k=…, by=…): 不传 by 就按最后一次用到的时间排, 传 by='created' 按建立时间排, 传 by='happened' 按发生的先后排 project 的时间线步骤(可加 from/to 如 '2023-05' 限一段), k 是要看几条(默认 30)。检索只按相关度排, 「那阵子在忙什么」这类问题只有它答得了。",
+      "keywords": "memory_timeline timeline 时间轴 按时间 最近 回看 编年 memory_admin op 原命令 什么时候发生 哪天 先后 happened when いつ起きた",
+      "body": "## 两种排法各答什么问题\n\n| 想知道 | 怎么调 |\n|---|---|\n| 最近这阵子在反复用哪些 | 不带参数, 或只给 `k`, 默认就是按最后使用排 |\n| 这批东西是什么时候进来的 | `by='created'` |\n| 某天前后都记了些什么 | `by='created', k=60`, 多要几条再自己往下找那一段 |\n| 一件 project 某段时间里**走了**哪几步(按步骤本身的日期, 不是记下的日期; 某天发生的事是带日期的 reference, 用 memory_query 查) | `by='happened', from='2023-05', to='2023-05'` |\n\n## 什么时候该调\n\n**换关键词换了几轮都找不着想要的那条时**, 换成按时间找: 记不清它叫什么, 但通常记得是哪几天弄的。\n\n还有一种是回顾: 交接前想知道最近这段都攒下了什么, 按建立时间拉一段就能看出一条线。\n",
       "edges": [
         {
           "rel": "refines",
@@ -6296,24 +5706,24 @@
       "translations": {
         "ja": {
           "title": "ツール memory_admin(op='timeline') —— 時間順に記憶庫に何を記録したか振り返る",
-          "claim": "記憶庫を時間順に振り返るには memory_admin(op='timeline', k=…, by=…) を使う：by を渡さなければ最後に使った時刻順、by='created' を渡せば作成時刻順、k は見る件数（デフォルト 30）。検索は関連度順にしか並ばないため、「あの頃は何に取り組んでいた？」のような質問に答えられるのはこれだけ。",
+          "claim": "記憶庫を時間順に振り返るには memory_admin(op='timeline', k=…, by=…) を使う：by を渡さなければ最後に使った時刻順、by='created' を渡せば作成時刻順、by='happened' なら project の timeline の行を起きた順に並べる（from/to で例 '2023-05' の期間に絞れる）、k は見る件数（デフォルト 30）。検索は関連度順にしか並ばないため、「あの頃は何に取り組んでいた？」のような質問に答えられるのはこれだけ。",
           "keywords": "memory_timeline timeline 時系列 タイムライン 時間軸 時間順 最近 振り返り 回顧 memory_admin op 元コマンド"
         },
         "en": {
           "title": "Tool memory_admin(op='timeline') —— Review what the memory store has recorded over time",
-          "claim": "Review the memory store chronologically with memory_admin(op='timeline', k=…, by=…): omit by to sort by the last-used time, pass by='created' to sort by creation time, and use k to specify how many entries to view (default 30). Retrieval is sorted only by relevance, so this is the only one that can answer questions like “What was I working on around that time?”",
+          "claim": "Review the memory store chronologically with memory_admin(op='timeline', k=…, by=…): omit by to sort by the last-used time, pass by='created' to sort by creation time, pass by='happened' to list a project's timeline lines in the order they happened (from/to such as '2023-05' narrow it to a period), and use k to specify how many entries to view (default 30). Retrieval is sorted only by relevance, so this is the only one that can answer questions like “What was I working on around that time?”",
           "keywords": "memory_timeline timeline chronological time-based recent history lookback review memory_admin op original command what was I working on"
         },
         "zh-TW": {
           "title": "工具 memory_admin(op='timeline') —— 按時間回看記憶庫都記過什麼",
-          "claim": "按時間順序回看記憶庫請使用 memory_admin(op='timeline', k=…, by=…)：不傳 by 就按最後一次使用的時間排序，傳 by='created' 就按建立時間排序，k 是要看的筆數（預設 30）。檢索只按相關性排序，「那陣子在忙什麼」這類問題只有它能回答。",
+          "claim": "按時間順序回看記憶庫請使用 memory_admin(op='timeline', k=…, by=…)：不傳 by 就按最後一次使用的時間排序，傳 by='created' 就按建立時間排序，傳 by='happened' 就按發生的先後排 project 的時間線步驟（可加 from/to 如 '2023-05' 限定一段），k 是要看的筆數（預設 30）。檢索只按相關性排序，「那陣子在忙什麼」這類問題只有它能回答。",
           "keywords": "memory_timeline timeline 時間軸 時間線 按時間 時間順序 最近 回看 回顧 編年 memory_admin op 原始指令"
         }
       },
       "body_i18n": {
-        "ja": "## 2種類の並べ方で何が分かるか\n\n| 知りたいこと | 呼び出し方 |\n|---|---|\n| 最近このところ繰り返し使っているもの | パラメータなし、または `k` だけ指定。デフォルトは最後に使った時刻順 |\n| この一群がいつ入ってきたか | `by='created'` |\n| ある日の前後に何を記録したか | `by='created', k=60` として多めに取得し、その区間を自分で下へ探す |\n\n## いつ呼び出すべきか\n\n**キーワードを何周変えても欲しい項目が見つからないとき**は、時間順の検索に切り替える。名前は思い出せなくても、通常は何日ごろに用意したかは覚えている。\n\nもう1つは振り返り。引き継ぎ前に最近この期間に何が蓄積されたかを知りたいなら、作成時刻順で一まとまりを取り出すと、流れが見える。\n",
-        "en": "## What the two sort orders answer\n\n| What you want to know | How to call |\n|---|---|\n| Which things have been used repeatedly lately | No parameters, or provide only `k`; the default is sorting by last-used time |\n| When this batch of things came in | `by='created'` |\n| What was recorded around a certain day | `by='created', k=60`; request more entries and find that period yourself below |\n\n## When to call it\n\n**When you still cannot find the desired entry after changing the keywords for several rounds**, switch to a time-based search: you may not remember what it is called, but you usually remember around which days you worked on it.\n\nAnother case is review: before a handoff, if you want to know what has accumulated recently, retrieve a span sorted by creation time and you can see the thread running through it.\n",
-        "zh-TW": "## 兩種排序方式各回答什麼問題\n\n| 想知道 | 怎麼呼叫 |\n|---|---|\n| 最近這段時間反覆使用哪些 | 不帶參數，或只給 `k`，預設就是按最後使用時間排序 |\n| 這批東西是什麼時候進來的 | `by='created'` |\n| 某天前後都記了些什麼 | `by='created', k=60`，多要幾筆再自己往下找那一段 |\n\n## 什麼時候該呼叫\n\n**換了幾輪關鍵字仍找不到想要的那筆時**，改用按時間找：不記得它叫什麼，但通常記得是哪幾天處理的。\n\n另一種是回顧：交接前想知道最近這段時間都累積了什麼，按建立時間拉出一段，就能看出一條脈絡。\n"
+        "ja": "## 2種類の並べ方で何が分かるか\n\n| 知りたいこと | 呼び出し方 |\n|---|---|\n| 最近このところ繰り返し使っているもの | パラメータなし、または `k` だけ指定。デフォルトは最後に使った時刻順 |\n| この一群がいつ入ってきたか | `by='created'` |\n| ある日の前後に何を記録したか | `by='created', k=60` として多めに取得し、その区間を自分で下へ探す |\n| ある project がある期間に**どこまで進んだか**（記録した日ではなく各ステップ自体の日付。ある日に起きた出来事は日付入りの reference なので memory_query で探す） | `by='happened', from='2023-05', to='2023-05'` |\n\n## いつ呼び出すべきか\n\n**キーワードを何周変えても欲しい項目が見つからないとき**は、時間順の検索に切り替える。名前は思い出せなくても、通常は何日ごろに用意したかは覚えている。\n\nもう1つは振り返り。引き継ぎ前に最近この期間に何が蓄積されたかを知りたいなら、作成時刻順で一まとまりを取り出すと、流れが見える。\n",
+        "en": "## What the two sort orders answer\n\n| What you want to know | How to call |\n|---|---|\n| Which things have been used repeatedly lately | No parameters, or provide only `k`; the default is sorting by last-used time |\n| When this batch of things came in | `by='created'` |\n| What was recorded around a certain day | `by='created', k=60`; request more entries and find that period yourself below |\n| Which steps a project **took** in a period (by the date of each step, not when it was saved; something that happened on a day is a dated reference — use memory_query) | `by='happened', from='2023-05', to='2023-05'` |\n\n## When to call it\n\n**When you still cannot find the desired entry after changing the keywords for several rounds**, switch to a time-based search: you may not remember what it is called, but you usually remember around which days you worked on it.\n\nAnother case is review: before a handoff, if you want to know what has accumulated recently, retrieve a span sorted by creation time and you can see the thread running through it.\n",
+        "zh-TW": "## 兩種排序方式各回答什麼問題\n\n| 想知道 | 怎麼呼叫 |\n|---|---|\n| 最近這段時間反覆使用哪些 | 不帶參數，或只給 `k`，預設就是按最後使用時間排序 |\n| 這批東西是什麼時候進來的 | `by='created'` |\n| 某天前後都記了些什麼 | `by='created', k=60`，多要幾筆再自己往下找那一段 |\n| 一件 project 某段時間裡**走了**哪幾步（按步驟本身的日期，不是記下的日期；某天發生的事是帶日期的 reference，用 memory_query 查） | `by='happened', from='2023-05', to='2023-05'` |\n\n## 什麼時候該呼叫\n\n**換了幾輪關鍵字仍找不到想要的那筆時**，改用按時間找：不記得它叫什麼，但通常記得是哪幾天處理的。\n\n另一種是回顧：交接前想知道最近這段時間都累積了什麼，按建立時間拉出一段，就能看出一條脈絡。\n"
       }
     },
     {
@@ -7479,7 +6889,7 @@
       "title": "工具 memory_admin(op='link') —— 把两条相关的记忆连起来",
       "claim": "把两条记忆连起来用 memory_admin(op='link', from_id=…, to_id=…, rel=…): 两条各填名字, rel 是关系种类(不填是 relates)。连上之后检索到其中一条, 顺着关联就能走到另一条 —— 跟谁都没关联的记忆很难被检索到, 这条命令就是用来救它们的。",
       "keywords": "memory_admin link 连边 关联 挂钩 两条记忆 关系 工具 用法 参数 细则 怎么用 坑",
-      "body": "## 🔴 双向带来的一个坑\n\n正因为是双向的, **有方向的关系用这条命令会写反**: 连一个 `part_of`, 实际存成的是「A 是 B 的一部分」**并且**「B 是 A 的一部分」, 后半句是错的。\n\n有方向的关系(`part_of` / `refines` / `supports`)改用 `memory_upsert` 的 `edges` 参数写, 那条路是单向的, 方向不会被写反。这条命令留给 `relates` 和 `contradicts` 这类两头对称的关系。\n\n## 这里没有「取代」\n\n`rel` 里**没有** supersedes 这一项。「新结论取代了旧结论」要用 `memory_admin(op='arbitrate')` 判 —— 用 link 连起来只会让两条一起被检索到, 读的人分不出哪条还作数。\n\n## 什么时候该调\n\n- **体检报出「跟谁都没关联」**: 逐条连到相关的那几条上, 不然它们检索时很难被捞到\n- **刚写完一条新记忆**: 想一下它跟哪条有关, 当场连上。记忆是靠关联被找到的, 孤零零一条等于半藏起来\n- **`memory_admin(op='neighbors')` 回了「没有关联」**: 那句话就是在叫你调这条命令\n",
+      "body": "## 边两头都能走\n\n连出来的边是双向存的, 从哪一头检索都能顺着走到另一头; `rel` 只标关系种类, 读的时候不按方向理解。\n\n## 这里没有「取代」\n\n`rel` 里**没有** supersedes 这一项。「新结论取代了旧结论」要用 `memory_admin(op='arbitrate')` 判 —— 用 link 连起来只会让两条一起被检索到, 读的人分不出哪条还作数。\n\n## 什么时候该调\n\n- **体检报出「跟谁都没关联」**: 逐条连到相关的那几条上, 不然它们检索时很难被捞到\n- **刚写完一条新记忆**: 想一下它跟哪条有关, 当场连上。记忆是靠关联被找到的, 孤零零一条等于半藏起来\n- **`memory_admin(op='neighbors')` 回了「没有关联」**: 那句话就是在叫你调这条命令\n",
       "edges": [
         {
           "rel": "refines",
@@ -7508,9 +6918,9 @@
         }
       },
       "body_i18n": {
-        "ja": "## 🔴 双方向による落とし穴\n\n双方向だからこそ、**方向のある関係をこのコマンドでつなぐと逆向きに書き込まれる**: `part_of` でつなぐと、実際には「A は B の一部」**かつ**「B は A の一部」として保存され、後半は誤りになる。\n\n方向のある関係（`part_of` / `refines` / `supports`）は、代わりに `memory_upsert` の `edges` パラメータを使って書くこと。その方法は一方向なので、方向が逆に書き込まれることはない。このコマンドは `relates` や `contradicts` のような、両側が対称な関係に使う。\n\n## ここに「置き換え」はない\n\n`rel` に supersedes という項目はない。「新しい結論が古い結論に取って代わる」と判定するには `memory_admin(op='arbitrate')` を使う —— link でつなぐだけでは、2つが一緒に検索されるだけで、読んだ人はどちらがまだ有効なのか見分けられない。\n\n## いつ呼び出すか\n\n- **健診で「どの記憶とも関連がない」と報告された**: 関連する記憶に1件ずつつなぐ。そうしないと検索時に見つけにくい\n- **新しい記憶を書き終えた直後**: どの記憶と関係があるか考え、その場でつなぐ。記憶は関連を通じて見つかるため、孤立した1件は半分隠れているのと同じ\n- **`memory_admin(op='neighbors')` が「関連なし」を返した**: そのメッセージはこのコマンドを呼ぶよう指示している\n",
-        "en": "## 🔴 A pitfall caused by bidirectionality\n\nPrecisely because it is bidirectional, **directional relationships will be written backwards when this command is used**: linking a `part_of` actually stores “A is part of B” **and** “B is part of A”; the latter is wrong.\n\nFor directional relationships (`part_of` / `refines` / `supports`), use the `edges` parameter of `memory_upsert` instead. That path is one-way, so the direction will not be written backwards. Reserve this command for symmetric relationships such as `relates` and `contradicts`.\n\n## There is no “replacement” here\n\nThere is no supersedes option in `rel`. To judge that “the new conclusion supersedes the old conclusion,” use `memory_admin(op='arbitrate')` — linking them only makes both be retrieved together, so the reader cannot tell which one is still valid.\n\n## When to call it\n\n- **If a health check reports “no associations with anything”**: link each one to the relevant memories; otherwise they are difficult to surface during retrieval\n- **Just after writing a new memory**: think about which memory it is related to and link it immediately. Memories are found through associations; a lone one is effectively half-hidden\n- **If `memory_admin(op='neighbors')` returns “no associations”**: that message is telling you to call this command\n",
-        "zh-TW": "## 🔴 雙向帶來的一個陷阱\n\n正因為是雙向的，**有方向的關係用這個指令會寫反**：連一個 `part_of`，實際儲存成「A 是 B 的一部分」**而且**「B 是 A 的一部分」，後半句是錯的。\n\n有方向的關係（`part_of` / `refines` / `supports`）改用 `memory_upsert` 的 `edges` 參數來寫，那條路是單向的，方向不會被寫反。這個指令留給 `relates` 和 `contradicts` 這類兩邊對稱的關係。\n\n## 這裡沒有「取代」\n\n`rel` 裡沒有 supersedes 這一項。「新結論取代了舊結論」要用 `memory_admin(op='arbitrate')` 判定 —— 用 link 連起來只會讓兩條一起被檢索到，讀的人分不出哪一條還算數。\n\n## 什麼時候該呼叫\n\n- **體檢報出「跟誰都沒關聯」**：逐條連到相關的那幾條上，不然它們檢索時很難被撈到\n- **剛寫完一條新記憶**：想一下它跟哪一條有關，當場連上。記憶是靠關聯被找到的，孤零零一條等於半藏起來\n- **`memory_admin(op='neighbors')` 回了「沒有關聯」**：那句話就是在叫你使用這個指令\n"
+        "ja": "## エッジはどちら向きにもたどれる\n\nつないだエッジは双方向に保存され、どちら側から検索してももう一方にたどり着ける。`rel` は関係の種類を示すだけで、向きとしては読まない。\n\n## ここに「置き換え」はない\n\n`rel` に supersedes という項目はない。「新しい結論が古い結論に取って代わる」と判定するには `memory_admin(op='arbitrate')` を使う —— link でつなぐだけでは、2つが一緒に検索されるだけで、読んだ人はどちらがまだ有効なのか見分けられない。\n\n## いつ呼び出すか\n\n- **健診で「どの記憶とも関連がない」と報告された**: 関連する記憶に1件ずつつなぐ。そうしないと検索時に見つけにくい\n- **新しい記憶を書き終えた直後**: どの記憶と関係があるか考え、その場でつなぐ。記憶は関連を通じて見つかるため、孤立した1件は半分隠れているのと同じ\n- **`memory_admin(op='neighbors')` が「関連なし」を返した**: そのメッセージはこのコマンドを呼ぶよう指示している\n",
+        "en": "## Edges work both ways\n\nA link is stored in both directions, so a search that reaches either end can follow it to the other; `rel` only labels the kind of relation and is not read as a direction.\n\n## There is no “replacement” here\n\nThere is no supersedes option in `rel`. To judge that “the new conclusion supersedes the old conclusion,” use `memory_admin(op='arbitrate')` — linking them only makes both be retrieved together, so the reader cannot tell which one is still valid.\n\n## When to call it\n\n- **If a health check reports “no associations with anything”**: link each one to the relevant memories; otherwise they are difficult to surface during retrieval\n- **Just after writing a new memory**: think about which memory it is related to and link it immediately. Memories are found through associations; a lone one is effectively half-hidden\n- **If `memory_admin(op='neighbors')` returns “no associations”**: that message is telling you to call this command\n",
+        "zh-TW": "## 邊兩頭都能走\n\n連出來的邊是雙向存的，從哪一頭檢索都能順著走到另一頭；`rel` 只標關係種類，讀的時候不按方向理解。\n\n## 這裡沒有「取代」\n\n`rel` 裡沒有 supersedes 這一項。「新結論取代了舊結論」要用 `memory_admin(op='arbitrate')` 判定 —— 用 link 連起來只會讓兩條一起被檢索到，讀的人分不出哪一條還算數。\n\n## 什麼時候該呼叫\n\n- **體檢報出「跟誰都沒關聯」**：逐條連到相關的那幾條上，不然它們檢索時很難被撈到\n- **剛寫完一條新記憶**：想一下它跟哪一條有關，當場連上。記憶是靠關聯被找到的，孤零零一條等於半藏起來\n- **`memory_admin(op='neighbors')` 回了「沒有關聯」**：那句話就是在叫你使用這個指令\n"
       }
     },
     {
@@ -7572,10 +6982,6 @@
         {
           "rel": "refines",
           "to": "reference_tool_memory_admin_set_pinned"
-        },
-        {
-          "rel": "refines",
-          "to": "feedback_upsert_is_partial_not_overwrite"
         }
       ],
       "translations": {
@@ -7645,9 +7051,9 @@
       "type": "reference",
       "importance": "high",
       "title": "工具 reminder —— 凡是要到点办的事都登记在这里",
-      "claim": "对方说「15 号提醒我」「每周一 9 点」「过两周回来看看」, 就调 reminder(op='create', who=…, text=…, at='YYYY-MM-DD HH:MM' 或 cron='0 9 * * 1')。who 写到点谁动手: 对方要去办 → owner, text 写成给对方看的那句话、用对方的语言; 你自己要去办(跟进、回头查、跑一件事) → self, text 写成给自己的指令, 到点 app 会叫醒你(没开也会打开)。改用 update, 停用 pause / resume, 删用 cancel, 看全部用 list; 只传 op 会回那个 op 的参数。",
+      "claim": "凡是要到点办的事, 调 reminder(op='create', who=…, text=…, at='YYYY-MM-DD HH:MM' 或 cron='分 时 日 月 周')。who: 对方要你到点提醒他本人 → owner, text 写成给对方看的那句话、用对方的语言; 其余到点要你去办的 → self, 哪怕眼下还办不到(到点先办能办的, 缺什么问对方), text 写成给自己的指令, 到点 app 会叫醒你(没开也会打开)。改用 update, 停用 pause / resume, 删用 cancel, 看全部用 list; 只传 op 会回那个 op 的参数。",
       "keywords": "reminder 提醒 提醒我 到点 到时候 几点 每天 每周 每月 定时 闹钟 别忘了 记得叫我 过几天 回头 schedule cron 取消提醒 删提醒 改提醒 暂停提醒 有哪些提醒 提醒自己 自己到点 定时干活 跟进 回头查 self owner 叫醒自己",
-      "body": "## task 不能代替它\n\ntask 清单没有日期, 也永远不会自己响。把「到时候提醒对方」记进 task, 等于什么都没登记 —— 到点会响的只有 reminder。\n\n## 两种提醒\n\n- **at** 一次性, 本地时间, 必须是将来。\n- **cron** 周期性, 标准 5 段本地时间。错过多次的不会一条条补。\n\n## 谁动手\n\n- **owner** 对方去办: 到点怎么送到对方面前(挂提醒横幅给对方看, 还是叫醒你去转告), 以登记回执说的为准。text 写成对方到时候单独看也看得懂的一句话, 用对方的语言。\n- **self** 你自己办: 到点 app 把 text 当成给你的指令叫醒你, 你关着也会被打开。text 写清做什么、去哪查、做完要不要告诉对方 —— 到那时你多半已经不记得当初的来龙去脉。\n\n「过两周回来看看」「明早查一下结果」这种是你的活, 用 self; 挂成 owner 只会变成对方屏幕上一条看不懂的横幅。\n\n## 编号\n\nupdate / pause / resume / cancel 的 id 用 list 里的 #编号; pause / resume / cancel 也可以写 all(cancel all 只清你自己这本)。\n\n## sched:<id> 是人手写的定时\n\nlist 里还会列出人格目录 schedule.json 里手写的定时, 显示为 sched:<id>。它们可以 pause / resume, 过期没用了可以 cancel 直接删掉, 但不能 update。要改内容就 cancel 掉, 再用 create 在你自己的簿里登记一条新的。\n",
+      "body": "## task 不能代替它\n\ntask 清单没有日期, 也永远不会自己响。把「到时候提醒对方」记进 task, 等于什么都没登记 —— 到点会响的只有 reminder。\n\n## 两种提醒\n\n- **at** 一次性, 本地时间, 必须是将来。\n- **cron** 周期性, 标准 5 段本地时间。错过多次的不会一条条补。\n\n## 谁动手\n\n- **owner** 只在对方要你到点提醒他本人时用: 到点怎么送到对方面前(挂提醒横幅给对方看, 还是叫醒你去转告), 以登记回执说的为准。text 写成对方到时候单独看也看得懂的一句话, 用对方的语言。\n- **self** 其余到点要你去办的事都用它, 眼下还办不到也一样(到点先办能办的, 缺什么问对方): 到点 app 把 text 当成给你的指令叫醒你, 你关着也会被打开。text 写清做什么、去哪查(不知道就写到点先问对方)、做完要不要告诉对方 —— 到那时你多半已经不记得当初的来龙去脉。\n\n## 编号\n\nupdate / pause / resume / cancel 的 id 用 list 里的 #编号; pause / resume / cancel 也可以写 all(cancel all 只清你自己这本)。\n\n## sched:<id> 是人手写的定时\n\nlist 里还会列出人格目录 schedule.json 里手写的定时, 显示为 sched:<id>。它们可以 pause / resume, 过期没用了可以 cancel 直接删掉, 但不能 update。要改内容就 cancel 掉, 再用 create 在你自己的簿里登记一条新的。\n",
       "edges": [
         {
           "rel": "relates",
@@ -7665,17 +7071,17 @@
       "translations": {
         "ja": {
           "title": "ツール reminder —— 時刻になったらやる事はすべてここに登録する",
-          "claim": "相手が「15日に知らせて」「毎週月曜9時」「2週間後にまた見て」と言ったら reminder(op='create', text=…, at='YYYY-MM-DD HH:MM' または {text, cron:'0 9 * * 1'}) を呼ぶ。text は時刻に相手が読む一文として、相手の言語で書く。時刻にどう相手へ届くかは登録の応答に従う。変更は update、停止は pause / resume、削除は cancel、一覧は list。op だけ渡して他のパラメータを省くとその op のパラメータが返る。",
+          "claim": "時刻にやる事はすべて reminder(op='create', who=…, text=…, at='YYYY-MM-DD HH:MM' または cron='分 時 日 月 曜') で登録する。who: 相手が自分への通知を頼んだとき → owner、text は相手が読む一文を相手の言語で書く。それ以外の、時刻にあなたがやる事 → self、今はまだできなくても self にし(時刻に、できる事をやり、足りないものは相手に聞く)、text は自分への指示として書く。時刻になると app があなたを起こす(閉じていても開く)。変更は update、停止は pause / resume、削除は cancel、一覧は list。op だけ渡すとその op のパラメータが返る。",
           "keywords": "reminder リマインド リマインダー 知らせて 教えて 通知 時刻 何時 毎日 毎週 毎月 定時 アラーム 忘れないで 数日後 schedule cron 取り消し 削除 変更 一時停止 一覧"
         },
         "en": {
           "title": "Tool reminder — register anything that must happen at a time here",
-          "claim": "When the person says \"remind me on the 15th\", \"every Monday at 9\", \"check back in two weeks\", call reminder(op='create', text=…, at='YYYY-MM-DD HH:MM' or {text, cron:'0 9 * * 1'}). Write text as the line they read when it is due, in their language; how it reaches them is what the registration receipt says. Change with update, stop with pause / resume, delete with cancel, see all with list; passing op alone, with no other parameters, returns that op's parameters.",
+          "claim": "Register anything that must happen at a time with reminder(op='create', who=…, text=…, at='YYYY-MM-DD HH:MM' or cron='min hour dom mon dow'). who: owner only when the person asks to be reminded themselves — write text as the line they read, in their language; self for everything else they want you to do at that time, even if you cannot do it yet (when woken, do what you can and ask them for what is missing) — write text as your own instruction, and the app wakes you then (opening you if closed). Change with update, stop with pause / resume, delete with cancel, see all with list; passing op alone returns that op's parameters.",
           "keywords": "reminder remind remind me alarm at time when daily weekly monthly schedule cron don't forget later in a few days cancel delete change pause list reminders"
         },
         "zh-TW": {
           "title": "工具 reminder —— 凡是要到點辦的事都登記在這裡",
-          "claim": "對方說「15 號提醒我」「每週一 9 點」「過兩週回來看看」，就呼叫 reminder(op='create', text=…, at='YYYY-MM-DD HH:MM' 或 {text, cron:'0 9 * * 1'})。text 寫成到點給對方看的那句話，用對方的語言；到點怎麼送到對方面前，照登記回執說的。修改用 update，停用 pause / resume，刪除用 cancel，看全部用 list；只傳 op 不帶其他參數, 會回傳那個 op 的參數。",
+          "claim": "凡是要到點辦的事，呼叫 reminder(op='create', who=…, text=…, at='YYYY-MM-DD HH:MM' 或 cron='分 時 日 月 週')。who：對方要你到點提醒他本人 → owner，text 寫成給對方看的那句話、用對方的語言；其餘到點要你去辦的 → self，哪怕眼下還辦不到(到點先辦能辦的，缺什麼問對方)，text 寫成給自己的指令，到點 app 會叫醒你(沒開也會打開)。修改用 update，停用 pause / resume，刪除用 cancel，看全部用 list；只傳 op 會回傳那個 op 的參數。",
           "keywords": "reminder 提醒 提醒我 到點 到時候 幾點 每天 每週 每月 定時 鬧鐘 別忘了 記得叫我 過幾天 schedule cron 取消提醒 刪除提醒 修改提醒 暫停提醒 有哪些提醒"
         }
       },
@@ -7743,10 +7149,6 @@
         {
           "rel": "relates",
           "to": "reference_semantic_search_is_a_bonus_not_the_main_line"
-        },
-        {
-          "rel": "relates",
-          "to": "reference_keywords_decide_whether_it_can_ever_be_found"
         }
       ],
       "translations": {
@@ -7896,10 +7298,6 @@
         {
           "rel": "relates",
           "to": "feedback_context_is_disposable_memory_is_storage"
-        },
-        {
-          "rel": "relates",
-          "to": "feedback_sink_criterion_is_novelty_not_importance"
         }
       ]
     },
@@ -7982,42 +7380,6 @@
       ]
     },
     {
-      "slug": "reference_long_work_state_lives_in_one_project_node",
-      "seed_use_count": 2,
-      "type": "reference",
-      "importance": "high",
-      "title": "跨对话的长活, 现状写在一条项目记忆里, 每步改同一条",
-      "claim": "一件活会跨过这次对话(要做好几天 · 要等别人 · 分几次谈)时, 开工那一刻就 memory_upsert 一条 id 以 project_ 开头的记忆: claim 写现状 ——「截至 X 时: 做完了什么 · 下一步 · 卡在哪、等谁」, exit_criteria 写什么算做完。之后每推进一步就用同一个 id 改写 claim, 不另开新条; 做完把 status 设为 superseded 关掉。步骤清单仍放 task, 这条记的是来龙去脉和现状 —— 上下文清空后靠它接上。",
-      "keywords": "长期工作 进度 现状 中间状态 project 项目 跨对话 交接 exit_criteria",
-      "translations": {
-        "ja": {
-          "title": "会話をまたぐ長い仕事は、現状を一つのプロジェクト記憶に書き、毎回同じ一件を直す",
-          "claim": "仕事がこの会話をまたぐとき(数日かかる・人を待つ・何回かに分けて話す)は、始めたその瞬間に id が project_ で始まる記憶を memory_upsert する。claim には現状 ——「X 時点: 終わったこと・次の一歩・止まっている所と誰待ちか」、exit_criteria には何をもって完了とするかを書く。その後は一歩進むごとに同じ id で claim を書き直し、新しい一件は作らない。終わったら status を superseded にして閉じる。手順のリストは task のまま、この記憶は経緯と現状を持つ —— コンテキストがクリアされた後はこれでつなぐ。",
-          "keywords": "長期の仕事 進捗 現状 途中の状態 project プロジェクト 会話をまたぐ 引き継ぎ exit_criteria"
-        },
-        "en": {
-          "title": "Long work that spans conversations keeps its state in one project node, rewritten at every step",
-          "claim": "When a piece of work will outlast this conversation (takes days, waits on someone, gets discussed in several sittings), the moment it starts memory_upsert a node whose id begins with project_: the claim is the current state — \"as of X: what is done · the next step · what it is blocked on and who we wait for\" — and exit_criteria says what counts as done. At every step after that, rewrite the claim under the same id instead of opening a new node; when done, set status to superseded to close it. The step list stays in task; this node holds the background and the current state — it is what you pick up from after the context is cleared.",
-          "keywords": "long work progress current state in-flight project spans conversations handoff exit_criteria"
-        },
-        "zh-TW": {
-          "title": "跨對話的長期工作，現狀寫在一條專案記憶裡，每一步改同一條",
-          "claim": "一件工作會跨過這次對話(要做好幾天・要等別人・分幾次談)時，開工那一刻就用 memory_upsert 建一條 id 以 project_ 開頭的記憶：claim 寫現狀 ——「截至 X 時：做完了什麼・下一步・卡在哪、等誰」，exit_criteria 寫什麼算做完。之後每推進一步就用同一個 id 改寫 claim，不另開新條；做完把 status 設為 superseded 關掉。步驟清單仍放 task，這條記的是來龍去脈和現狀 —— 上下文清空後靠它接上。",
-          "keywords": "長期工作 進度 現狀 中間狀態 project 專案 跨對話 交接 exit_criteria"
-        }
-      },
-      "edges": [
-        {
-          "rel": "relates",
-          "to": "reference_multistep_work_lives_on_the_task_list"
-        },
-        {
-          "rel": "refines",
-          "to": "feedback_sink_feeling_needed_is_already_too_late"
-        }
-      ]
-    },
-    {
       "slug": "sop_make_cheatsheet",
       "type": "sop",
       "importance": "high",
@@ -8046,10 +7408,6 @@
         {
           "rel": "relates",
           "to": "reference_ask_with_a_widget_not_a_typed_reply"
-        },
-        {
-          "rel": "relates",
-          "to": "reference_keywords_decide_whether_it_can_ever_be_found"
         }
       ],
       "body_i18n": {

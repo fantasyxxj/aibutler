@@ -44,12 +44,13 @@ CREATE TABLE IF NOT EXISTS nodes (
   body_i18n    TEXT DEFAULT '',             -- {lang: body}                       冷 · 只在展开正文时读
   type        TEXT,                         -- feedback / reference / project / user
   importance  TEXT DEFAULT 'med',           -- 🔴 只剩 high/med/low。pinned 已挪进扩展表
-  status      TEXT DEFAULT 'active',        -- active / superseded / archived
+  status      TEXT DEFAULT 'active',        -- active / done(办完了, 照常召回) / superseded / archived
   scope       TEXT DEFAULT '',              -- 规则适用范围。两条规则打架时窄者胜
   provenance  TEXT DEFAULT 'local',         -- platform / local / override  (行业版语义: 这条知识是谁的)
   is_factory  INTEGER DEFAULT 0,            -- 1 = 出生教育灌的出厂原样  (butler 旧 origin='birth')
   exit_criteria TEXT DEFAULT '',            -- 仅 project_*
   review_due  TEXT DEFAULT '',              -- 仅 project_*
+  happened    TEXT DEFAULT '',              -- 时间线条目: 这件事发生在哪天(YYYY-MM-DD / YYYY-MM / YYYY / A..B), 见 memory-v2/timeline.js
   created     TEXT,
   last_used   TEXT,
   use_count   INTEGER DEFAULT 1

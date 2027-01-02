@@ -20,7 +20,7 @@ const g = b.memory;
 
 // 造一类必定被报的告警: 命题行里带 ISO 日期
 // ⚠️ 必须带 tag: 同名 slug 走的是更新不是新增, 数量不会涨, 那样第二批根本测不到"涨了要重报"
-const dated = (n, tag) => { for (let i = 0; i < n; i++) g.upsert({ slug: `reference_dated_${tag}_${i}`, claim: `这条命题里带了 2026-09-12 这个日期 ${tag}${i}` }); };
+const dated = (n, tag) => { for (let i = 0; i < n; i++) g.upsert({ slug: `user_dated_${tag}_${i}`, type: 'user', claim: `这条命题里带了 2026-09-12 这个日期 ${tag}${i}` }); };
 
 console.log('=== T1: 先确认这类告警真的会报 ===');
 dated(3, "a");

@@ -19,7 +19,8 @@
   const actions = document.getElementById('sedimentActions');
   const titleEl = overlay.querySelector('.sediment-title');
   const subEl = overlay.querySelector('.sediment-sub');
-  const ICON = { pending: '⏳', done: '✅', error: '⚠️' };
+  const waitBtn = document.getElementById('sedimentWait');   // 存档中写「先不退出」, 通知阶段写「先别关，让它写完」, 按下都是取消退出
+  const ICON = { pending: '⏳', done: '✅', stashed: '📦', error: '⚠️' };
 
   const row = (sid, name) => {
     const li = document.createElement('li');
@@ -56,8 +57,10 @@
         if (i > 0) setNote(p.sid, t('sediment_in_line'));
       });
       // 关闭这条路一开始就给出口: 等不等是用户的事, 不该非要等到有人失败才让按
+      // 两个都给: 等不及了就强制关, 或者先不退出、窗口留着接着用(2027-01-02 作者定)
       if (d.forceable) {
-        document.getElementById('sedimentWait').classList.add('hidden');
+        waitBtn.textContent = t('sediment_btn_stay');
+        waitBtn.classList.remove('hidden');
         actions.classList.remove('hidden');
       }
       overlay.classList.remove('hidden');
@@ -66,6 +69,7 @@
       if (!li) return;
       li.querySelector('.sediment-icon').textContent = ICON[d.status] || '？';
       if (d.status === 'done') setNote(d.sid, '');
+      if (d.status === 'stashed') setNote(d.sid, t('sediment_stashed'));   // 模型用不了: 对话先暂存, 模型能用时补存
     } else if (d.phase === 'alive') {
       // 秒数一直在跳, 才看得出它在等而不是死了; 排队的那几行自己写着「排队中」
       const waited = d.waited > 0 ? ` · ${t('sediment_waited', { n: Math.round(d.waited / 1000) })}` : '';
@@ -81,7 +85,8 @@
         li.querySelector('.sediment-note').textContent = f.error || '';
         list.appendChild(li);
       }
-      document.getElementById('sedimentWait').classList.remove('hidden');
+      waitBtn.textContent = t('sediment_btn_wait');
+      waitBtn.classList.remove('hidden');
       actions.classList.remove('hidden');
       overlay.classList.remove('hidden');
     } else if (d.phase === 'notice-alive') {
@@ -92,6 +97,6 @@
     }
   });
 
-  document.getElementById('sedimentWait').onclick = () => window.butler.quitNotice('cancel');
+  waitBtn.onclick = () => window.butler.quitNotice('cancel');
   document.getElementById('sedimentForce').onclick = () => window.butler.quitNotice('force');
 })();

@@ -484,6 +484,8 @@ function openPersona(homeDir, { newborn = false } = {}) {
   } else if (!newborn) {
     // 没有唤醒轮可等 → 出生体验环节没做完的, 打开就补跑; 有唤醒轮的, 它正常回完时 onTurnEnd 会补
     setTimeout(() => resumeBirth(s), 1200);
+    // 上次存档时模型用不了、原话还暂存着 → 打开(含换接入方式后重开)就补存; 有唤醒轮的, 它正常回完时 consume 会补
+    setTimeout(() => butler._pendingSedimentKick(), 1500);
   }
 
   sessions.set(sid, s);
@@ -1477,6 +1479,9 @@ function createWindow(st = require('./window-state').open(paths.controlDir(), 12
   // 关窗会连带停 idle-watch / TG 长轮询 / bothub / 各人格 MCP 子进程. 会话已落盘, 重启后可续.
   // v0.0.22 (2026-07-20): 退出前让所有 dirty 人格逐个沉淀+clear (skipWake), 起来是全新会话跟"清空后重启"同构.
   let _confirmedQuit = false, _quitFlowRunning = false;   // 后者防信号重入: 第二个 SIGTERM 会开第二条退出链, 两条并发跑等于串行沉淀白做
+  // 「重启 app」只记一笔, 真退那一刻才 app.relaunch(): 它一登记就撤不回, 早登记的话按了「先不退出」, 之后随便哪次正常关都会自己重开
+  let _relaunchAfterQuit = false;
+  const confirmQuit = () => { _confirmedQuit = true; if (_relaunchAfterQuit) app.relaunch(); };
   mainWin.on('close', (e) => {
     if (_confirmedQuit) return;
     e.preventDefault();
@@ -1492,11 +1497,11 @@ function createWindow(st = require('./window-state').open(paths.controlDir(), 12
     const items = [...sessions.entries()].map(([sid, s]) => ({
       sid, s,
       name: (s.butler && s.butler.name) || '人格',
-      dirty: !!(s.butler && s.butler.dirtySinceLastClear && s.butler.sessionId && s.butler._q),
+      dirty: needsSediment(s.butler),
     }));
     if (!beginQuit()) return; const dirtyItems = items.filter(x => x.dirty);   // beginQuit 防信号重入: 第二条退出链会让串行沉淀白做
     appendButlerEvent(null, 'quit_start', { interactive, dirty: dirtyItems.map(x => x.name), running: items.filter(x => x.s.butler && x.s.butler.isRunning && x.s.butler.isRunning()).map(x => x.name) });
-    if (dirtyItems.length === 0) { _confirmedQuit = true; mainWin && mainWin.close(); return; }
+    if (dirtyItems.length === 0) { confirmQuit(); mainWin && mainWin.close(); return; }
     const sendSed = (d) => { if (mainWin) mainWin.webContents.send('sediment', d); };
     sendSed({ phase: 'show', forceable: interactive, personas: dirtyItems.map(x => ({ sid: x.sid, name: x.name })) });
     const results = await sedimentSerially(dirtyItems, {
@@ -1504,10 +1509,17 @@ function createWindow(st = require('./window-state').open(paths.controlDir(), 12
       onProgress: (x, r) => {
         // 退出存档的成败必须查得到: 老黄管家 12-01 丢草稿时日志里一个字都没有
         appendButlerEvent(x.name, 'quit_sediment', { ok: !!r.ok, error: r.error || undefined, waited_ms: r.waitedMs || 0, wait_gave_up: !!r.waitGaveUp, api_steps: r.apiSteps });
-        sendSed({ phase: 'progress', sid: x.sid, status: r.ok ? 'done' : 'error' });
+        sendSed({ phase: 'progress', sid: x.sid, status: sedStatus(r) });
       },
       onAlive: (x, info) => sendSed({ phase: 'alive', sid: x.sid, ...info }),
     });
+    // 存档途中按了「先不退出」: 当没发生过。还在后台存的那个让它存完, 存完把它叫醒(存档轮带 skipWake, 不叫就哑着)
+    if (results.some(res => res.r.cancelled)) {
+      appendButlerEvent(null, 'quit_cancelled', { early: true, pending: results.filter(res => res.late).map(res => res.x.name) });
+      _relaunchAfterQuit = false; cancelQuit(dirtyItems); endQuit(); sendSed({ phase: 'hide' });
+      for (const res of results) if (res.late) void res.late.then((r) => { const b = res.x.s.butler; if (r && r.ok && !r.skipped && b && !b.shuttingDown) b.startWake('clear', { mute: true }); }).catch(() => {});
+      return;
+    }
     const failed = results.filter(res => !res.r.ok);
     const forced = results.some(res => res.r.forced);   // 存档途中就按了直接关闭: 用户已经答过, 不再弹通知问第二遍
     if (forced) appendButlerEvent(null, 'quit_notice_exit', { choice: 'force_early', failed: failed.map(f => f.x.name) });
@@ -1522,14 +1534,14 @@ function createWindow(st = require('./window-state').open(paths.controlDir(), 12
         // 实测被判死之后它照样把记忆写完。改成通知: 不阻塞, 后台写完自己收掉, 用户想插手随时能按。
         const choice = await noticeAndWait(failed, sendSed);
         // 取消退出: 进程没死下次还能再退; cancelQuit 摘 shuttingDown, 人格要完整恢复不能只退一半
-        if (choice === 'cancel') { appendButlerEvent(null, 'quit_cancelled', { failed: failed.map(f => f.x.name) }); cancelQuit(dirtyItems); endQuit(); sendSed({ phase: 'hide' }); return; }
+        if (choice === 'cancel') { appendButlerEvent(null, 'quit_cancelled', { failed: failed.map(f => f.x.name) }); _relaunchAfterQuit = false; cancelQuit(dirtyItems); endQuit(); sendSed({ phase: 'hide' }); return; }
         console.log(`[quit] 通知出口: ${choice === 'settled' ? '它们自己把活写完了' : '用户按了强制关闭'}`);
         appendButlerEvent(null, 'quit_notice_exit', { choice, failed: failed.map(f => f.x.name) });
       }
     }
     appendButlerEvent(null, 'quit_done', { failed: failed.map(f => f.x.name) });
     sendSed({ phase: 'hide' });
-    _confirmedQuit = true;
+    confirmQuit();
     if (mainWin) mainWin.close();
   }
   // 🔴 收到信号直接走退出链, **不弹确认框**。确认框是给"人点了关窗按钮"防误关用的; 信号本身
@@ -1545,7 +1557,7 @@ function createWindow(st = require('./window-state').open(paths.controlDir(), 12
       void runQuitFlow({ interactive: false });
     });
   }
-  quitConfirmed = () => _confirmedQuit; relaunchApp = () => { if (_confirmedQuit) return; console.log('[quit] 重启 app'); app.relaunch(); void runQuitFlow(); }; quitApp = () => { if (_confirmedQuit) return; console.log('[quit] 托盘「退出」→ 退出链'); void runQuitFlow(); };
+  quitConfirmed = () => _confirmedQuit; relaunchApp = () => { if (_confirmedQuit) return; console.log('[quit] 重启 app'); _relaunchAfterQuit = true; void runQuitFlow(); }; quitApp = () => { if (_confirmedQuit) return; console.log('[quit] 托盘「退出」→ 退出链'); void runQuitFlow(); };
   // v3: 关窗口 = 彻底退主进程. butler 是重量级后台(SDK 子进程 + idle-watch + TG polling), 后台常驻反直觉且耗额度.
   // 反 macOS 常规 (通常关窗口保后台), 但作者钦定简化派. 顺带清理: dock icon 消失 = 明确"没在跑".
   mainWin.on('closed', () => { mainWin = null; app.quit(); });
@@ -2475,11 +2487,11 @@ ipcMain.handle('restart-persona', async (_e, { id, patch } = {}) => {
   const name = (s.butler && s.butler.name) || '人格';
   // 沉淀必须赶在拆流之前: 它要用大脑, 而且此刻跑的还是**旧**接入方式 —— 那套刚才还是通的。
   // 拆完再沉就没大脑可用了; 沉不下来就别拆也别写盘, 宁可不重启, 不吞掉没沉的活。
-  if (s.butler.dirtySinceLastClear && s.butler.sessionId && s.butler._q) {
+  if (needsSediment(s.butler)) {
     if (mainWin) mainWin.webContents.send('sediment', { phase: 'show', personas: [{ sid, name }] });
     const r = await sedimentOne(s, '切换接入方式', SEDIMENT_DEADLINE_MS);
     if (mainWin) {
-      mainWin.webContents.send('sediment', { phase: 'progress', sid, status: r.ok ? 'done' : 'error' });
+      mainWin.webContents.send('sediment', { phase: 'progress', sid, status: sedStatus(r) });
       mainWin.webContents.send('sediment', { phase: 'hide' });
     }
     if (!r.ok) return { ok: false, error: r.error || '沉淀失败' };
@@ -2487,10 +2499,12 @@ ipcMain.handle('restart-persona', async (_e, { id, patch } = {}) => {
   if (s.tgPlugin)     { try { await s.tgPlugin.stop();     } catch (_) {} }
   if (s.bothubPlugin) { try { await s.bothubPlugin.stop(); } catch (_) {} }  if (s.channels) { try { await s.channels.stopAll(); } catch (_) {} }
   if (s.linePlugin)   { try { await s.linePlugin.stop();   } catch (_) {} }
+  const unanswered = s.butler._unansweredAfterFault();   // 撞上额度/key 故障没答上的那条, 换好后重发
   try { await s.butler.dispose(); } catch (_) {}
   sessions.delete(sid);
   commit();                                // 旧会话已经没了, 这才轮到新配置落盘
   const s2 = openPersona(entry.homeDir);   // ensureEntry 重读 registry → 新 accessMode 进 env
+  if (unanswered) s2.butler._replayUnanswered(unanswered).catch((e) => console.error(`[pendingSediment] ${name} 重发失败: ${e && e.message}`));
   sendUI('persona-opened', { meta: metaOf(s2) });
   // 挂起的是旧会话; 新会话没挂起, 不会再发「解除」—— 横幅得在这里摘, 否则修好了还挂着等下一句。
   // 只摘这个人格那条(别的人格的故障还在); 没挂起也摘: 故障有时没走到挂起那一步
@@ -2586,7 +2600,7 @@ ipcMain.handle('open-settings-window', async (_e, { group } = {}) => {
 });
 
 // 沉淀的上限 · sedimentOne · 串行批量: 全在 personal/quit-sediment.js(main.js 已过 500 行上限, 不许再长)
-const { SEDIMENT_DEADLINE_MS, sedimentOne, sedimentSerially, noticeAndWait, beginQuit, endQuit, cancelQuit } = require('./quit-sediment');
+const { SEDIMENT_DEADLINE_MS, sedimentOne, needsSediment, sedStatus, sedimentSerially, noticeAndWait, beginQuit, endQuit, cancelQuit } = require('./quit-sediment');
 
 // 关闭标签: v0.0.22 先沉淀 dirty 手头活 → 再停插件/大脑 (会话文件留盘, 下次可续)。不许关到一个不剩。
 async function closeSession(sid, { allowLast = false } = {}) {   // allowLast: a persona going offline for memory-edit mode is allowed to be the last one
@@ -2594,12 +2608,12 @@ async function closeSession(sid, { allowLast = false } = {}) {   // allowLast: a
   if (!s) return { ok: false, error: '无此标签' };
   if (!allowLast && sessions.size <= 1) return { ok: false, error: '至少保留一个标签' };
   const name = (s.butler && s.butler.name) || '人格';
-  const isDirty = !!(s.butler && s.butler.dirtySinceLastClear && s.butler.sessionId && s.butler._q);
+  const isDirty = needsSediment(s.butler);
   if (isDirty) {
     if (mainWin) mainWin.webContents.send('sediment', { phase: 'show', personas: [{ sid, name }] });
     const send = (d) => { if (mainWin) mainWin.webContents.send('sediment', d); };
     const r = await sedimentOne(s, '关闭人格', SEDIMENT_DEADLINE_MS);
-    send({ phase: 'progress', sid, status: r.ok ? 'done' : 'error' });
+    send({ phase: 'progress', sid, status: sedStatus(r) });
     // 只有这一轮真没跑完(超时/抛错)才走到这里 —— 「存没存下东西」已不判(9-23 定)。
     // 跟退出 app 同一个通知, 不用阻塞框: 它后台写完会自己收掉, 用户也能先别关 / 强制关。
     if (!r.ok) {

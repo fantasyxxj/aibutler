@@ -77,7 +77,7 @@ console.log('\n[4.5] 编年史检测: 圈得出流水账, 且不误伤只提一�
     body: '2026-08-01 改了 A\n2026-08-11 又改回 B\n2026-08-20 最终定成 C' });
   g.upsert({ slug: 'reference_probe_one_date', claim: '命题: 探针单日期', type: 'reference',
     body: '2026-08-01 实测: 端口 8788 打不通是因为 dev 没起, 不是配置错' });
-  g.upsert({ slug: 'reference_probe_dated_claim', type: 'reference',
+  g.upsert({ slug: 'user_probe_dated_claim', type: 'user',
     claim: '命题: 2026-08-26 这条命题行带了日期' });
 
   const r = g.doctor();
@@ -92,7 +92,7 @@ console.log('\n[4.5] 编年史检测: 圈得出流水账, 且不误伤只提一�
 
   const dirtyClaim = (r.problems || []).find((p) => /claim line contains a date/.test(p.kind));
   ok(!!dirtyClaim, 'doctor 单独报出「命题行带日期」(命题脏比正文脏更要紧)');
-  ok(dirtyClaim && dirtyClaim.sample.includes('reference_probe_dated_claim'), '带日期的命题被圈出来');
+  ok(dirtyClaim && dirtyClaim.sample.includes('user_probe_dated_claim'), '带日期的命题被圈出来');
   ok(dirtyClaim && /do NOT pass body/.test(dirtyClaim.hint || ''),
     '🔴 hint 提醒只改 claim 别传 body (否则照着改会顺手把正文冲了)');
 }

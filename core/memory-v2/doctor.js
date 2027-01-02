@@ -225,13 +225,15 @@ class DoctorMixin {
     }
     // claim 带日期: 与上面同源但更要紧 —— 命题行是检索唯一露出来的东西, 正文脏只在展开时误导,
     // 命题脏是每一次搜索都在误导。实测 747 条(52%)。
-    const claimDated = nodes.filter((n) => n.claim && DATE_ONE_RE.test(n.claim))
+    // 12-31 新记法: reference(某天发生的事)和 project(到期日)的命题本该带日期(见 memory_upsert 的 claim 说明),
+    // 只查 user / feedback —— 这两类讲的是现状和做法, 日期多半是「哪天听说的」。判据与写入回执 note_claim_has_date 同一句。
+    const claimDated = nodes.filter((n) => (n.type === 'user' || n.type === 'feedback') && n.claim
+      && !(n.happened && String(n.claim).startsWith(`${n.happened} · `)) && DATE_ONE_RE.test(n.claim))   // 时间线条目「日期 · 内容」的日期就是命题本身
       .sort((a, b) => this._hot(b) - this._hot(a));
     if (claimDated.length) {
       problems.push({ kind: 'claim line contains a date', count: claimDated.length,
         sample: claimDated.slice(0, CHRONICLE_BATCH).map((n) => n.slug),
-        hint: 'A falsifiable claim needs no date qualifier — unless the date is itself part of the claim ("after 8-11 the name banto is retired").'
-          + ' e.g. "8-16 done: append replaced by section+write" → "Section-level writes use section to read hash + write to replace the whole section; optimistic lock prevents accidental overwrites".'
+        hint: 'Keep a date that says when something happened, began or is due; drop it where the claim is a lasting trait or way of working and the date only says when it was heard.'
           + ' Fix: memory_upsert(id="<slug>", claim="...") — 🔴 do NOT pass body; omitting it leaves every character of the body untouched.' });
     }
     // 🔴 没向量要当面报: 模型是运行时从 huggingface 下的, 下不来就一个向量都没有, 检索退化成

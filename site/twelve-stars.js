@@ -1,4 +1,4 @@
-// 官网「星云十二宫」: 星盘(核心引擎 + 十二宫 + 真实记忆网) · 十二星卡片 · 引擎五层剖面。
+// 官网「北辰七星」: 星盘(北极星 + 北斗七星 + 真实记忆网) · 八星卡片 · 引擎五层剖面。
 // 页面只需放 #astro / #stars / #stack 三个容器, 再引入 net-data.js(由 docs/pitch/gen_net_data.js 生成) 与本文件。
 (function () {
   const EN = document.documentElement.lang.startsWith('en');
@@ -13,33 +13,25 @@
     stat: (n, e) => `星云取自一个真实运行的人格 · ${n} 个记忆节点 · ${e} 条关联`,
     up: '↑ 行为发生',
   };
-  // 成语 · 学名 · 英文 · 优势 · 说明 · 宫徽(以 0,0 为心, ±10 内的线稿)
+  // 一核七星: [星名, 能力名, 学名, 优势, 宫徽序号(沿用原十二宫的色与徽)] · 两项能力用「 · 」并列
   const STARS = EN ? [
-    ['Born Ready', 'Innate Knowledge', 'Ships with a full set of instincts', 'Comes with built-in memory of how to use its tools, how to remember and how to look things up — skilled from day one.', 0],
-    ['Never Forgets', 'Episodic Memory', 'Every word kept, years later', 'Every turn of every conversation is kept verbatim. Go back to any day and the original words are still there.', 1],
-    ['To the Point', 'Semantic Memory', 'Proposition-level index, one hit', 'Each memory is a single statement that can be true or false, usable without its context — reached directly by index, not through layers of summaries.', 2],
-    ['Keeps Its Word', 'Procedural Memory', 'Rules arrive before the action', 'Rules hang on actions: the moment it reaches for a tool, the relevant rule shows up; red lines are blocked by the program itself.', 3],
-    ['On Cue', 'Cue-dependent Retrieval', 'Three-way recall, any language', 'Keywords, meaning and links are fused on every lookup; before it speaks, a one-line hint is already in front of it.', 4],
-    ['One Thing Leads to Another', 'Spreading Activation', 'Associates by real links', 'Memories are joined by real links. Find one, and the related ones come along — by relationship, not by looking alike.', 5],
-    ['Clear-headed', 'Working Memory', 'Holds only what matters now', 'The context carries only what this moment needs, the most-used rules stay at hand, everything else is fetched on demand.', 6],
-    ['Ahead of Time', 'Prospective Memory', 'What it promised, it delivers', 'Things with a time become reminders; things without go on the to-do list and are crossed off when done.', 7],
-    ['Sleep on It', 'Sleep Consolidation', 'Settles at night, resumes at dawn', 'At the end of a session the day’s conclusions are distilled into memory; on waking, a handoff note picks up where it left off.', 8],
-    ['With the Times', 'Reconsolidation', 'New overrides old, every edit traced', 'A new conclusion replaces an old one only through arbitration, and every revision keeps its history — traceable and reversible.', 9],
-    ['Keep the Best', 'Adaptive Forgetting', 'Sinks when unused, never lost', 'Memories that go unused sink out of the way and stop interrupting — but they are never thrown away.', 10],
-    ['Knows Itself', 'Metamemory', 'Marks doubt, never passes a guess as fact', 'Unverified memories are marked provisional; regular check-ups find what is stale, contradictory or unconnected.', 11],
+    ['Polaris', 'Born Ready · Clear-headed', 'Innate Knowledge · Working Memory', 'Skilled from day one, never overloaded', 0],
+    ['Dubhe', 'Never Forgets', 'Episodic Memory', 'Every word kept, years later', 1],
+    ['Merak', 'To the Point', 'Semantic Memory', 'Proposition-level index, one hit', 2],
+    ['Phecda', 'Keeps Its Word', 'Procedural Memory', 'Rules arrive before the action', 3],
+    ['Megrez', 'Knows Itself · Keep the Best', 'Metamemory · Adaptive Forgetting', 'Marks doubt; sinks when unused, never lost', 11],
+    ['Alioth', 'One Thing Leads to Another · On Cue', 'Spreading Activation · Cue-dependent Retrieval', 'Three-way recall along real links', 5],
+    ['Mizar', 'Ahead of Time', 'Prospective Memory', 'What it promised, it delivers', 7],
+    ['Alkaid', 'Sleep on It · With the Times', 'Sleep Consolidation · Reconsolidation', 'Settles at night; new overrides old, every edit traced', 8],
   ] : [
-    ['与生俱来', '先天知识', '出厂即熟手，零起步', '出厂即带一整套关于工具、记录与检索的本能记忆，第一天就是熟手。', 0],
-    ['过目不忘', '情景记忆', '原话全量留存，经年可溯', '每一轮对话原文完整留存，按时间回溯任意一天，原话不走样。', 1],
-    ['提纲挈领', '语义记忆', '命题级索引，一击即中', '每条记忆是一句可判真伪的命题，脱离上下文亦可执行；索引直达，不经层层摘要。', 2],
-    ['言出必行', '程序性记忆', '规约在动手前一刻到场', '规约挂在动作之前：伸手调用工具的那一刻，相关规矩自动到场；红线由程序直接拦截。', 3],
-    ['一触即发', '线索提取', '三路融合召回，跨语言不失准', '字面、语义、关联三路融合召回；开口之前，一行轻量提示已递到眼前。', 4],
-    ['触类旁通', '扩散激活', '循真实关联联想，而非字面相似', '记忆之间以真实关联相连，命中一条，顺着关联带出相关的一串。', 5],
-    ['了然于胸', '工作记忆', '只载当下所需，从不过载', '上下文只放此刻需要的，最常用的规约常驻手边，其余随取随用。', 6],
-    ['未雨绸缪', '前瞻记忆', '应允之事，到点必达', '有时间的到点提醒，没有时间的进入待办，完成即销账。', 7],
-    ['温故知新', '睡眠巩固', '收工沉淀，醒来续接', '收工时把当天结论沉淀为命题，醒来凭一张交接清单接续昨天的工作。', 8],
-    ['与时俱进', '再巩固', '新知覆盖旧见，修订全程留痕', '新结论取代旧结论须经仲裁，每一次修订都留有历史，可追溯、可撤销。', 9],
-    ['去芜存菁', '适应性遗忘', '少用即沉，不扰亦不丢', '少用的记忆沉入底层、不再打扰，但从不丢弃。', 10],
-    ['自知之明', '元记忆', '存疑必标，不以猜测充事实', '未经核实的记忆标为暂定；定期体检，找出过期、矛盾与孤立的条目。', 11],
+    ['北极星', '与生俱来 · 了然于胸', '先天知识 · 工作记忆', '出厂即熟手，只载当下所需', 0],
+    ['天枢', '过目不忘', '情景记忆', '原话全量留存，经年可溯', 1],
+    ['天璇', '提纲挈领', '语义记忆', '命题级索引，一击即中', 2],
+    ['天玑', '言出必行', '程序性记忆', '规约在动手前一刻到场', 3],
+    ['天权', '自知之明 · 去芜存菁', '元记忆 · 适应性遗忘', '存疑必标，少用即沉而不丢', 11],
+    ['玉衡', '触类旁通 · 一触即发', '扩散激活 · 线索提取', '三路召回，循真实关联联想', 5],
+    ['开阳', '未雨绸缪', '前瞻记忆', '应允之事，到点必达', 7],
+    ['摇光', '温故知新 · 与时俱进', '睡眠巩固 · 再巩固', '收工沉淀，新知覆盖旧见', 8],
   ];
   const EN_SCI = ['Innate Knowledge', 'Episodic Memory', 'Semantic Memory', 'Procedural Memory', 'Cue-dependent Retrieval', 'Spreading Activation', 'Working Memory', 'Prospective Memory', 'Sleep Consolidation', 'Reconsolidation', 'Adaptive Forgetting', 'Metamemory'];
   const GLYPH = [
@@ -75,7 +67,7 @@
   #stars .st{background:var(--card);border:1px solid var(--line);border-top:2px solid var(--h);border-radius:16px;padding:20px 18px}
   #stars .st svg{width:40px;height:40px}
   #stars .st h3{font-size:19px;color:var(--h);margin:10px 0 2px;letter-spacing:1px}
-  #stars .st .sci{font-size:12px;color:var(--mute)}
+  #stars .st .sci{font-size:12px;color:var(--mute)} #stars .st .star{font-size:11.5px;color:var(--mute);letter-spacing:2px;margin-top:10px} #stars .st .star+h3{margin-top:2px} #stars .st .sub{font-size:12px;color:var(--ink2);margin-top:4px}
   #stars .st .adv{font-size:14.5px;color:var(--ink);font-weight:600;margin-top:10px}
   #stars .st p{font-size:13.5px;color:var(--ink2);margin-top:6px;line-height:1.65}
   #stack{display:block;width:100%;max-width:1000px;margin:40px auto 0}
@@ -83,11 +75,11 @@
   @media (max-width:520px){#stars{grid-template-columns:1fr}}`;
   document.head.appendChild(css);
 
-  // 十二星卡片
+  // 八星卡片: 北极星在前
   const cards = document.getElementById('stars');
-  if (cards) cards.innerHTML = STARS.map(([name, sci, adv, desc, n]) =>
-    `<div class="st" style="--h:${HUE(n)}"><svg viewBox="-16 -16 32 32"><circle r="14" fill="none" stroke="${HUE(n)}" stroke-opacity=".55"/>${glyph(GLYPH[n], 0, 0, .95, HUE(n))}</svg>
-     <h3>${name}</h3><div class="sci">${EN ? sci : sci + ' · ' + EN_SCI[n]}</div><div class="adv">${adv}</div><p>${desc}</p></div>`).join('');
+  if (cards) cards.innerHTML = STARS.map(([star, name, sci, adv, n], k) =>
+    `<div class="st${k ? '' : ' st-core'}" style="--h:${HUE(n)}"><svg viewBox="-16 -16 32 32"><circle r="14" fill="none" stroke="${HUE(n)}" stroke-opacity=".55"/>${glyph(GLYPH[n], 0, 0, .95, HUE(n))}</svg>
+     <div class="star">${star}</div><h3>${name}</h3><div class="sci">${sci}</div><div class="adv">${adv}</div></div>`).join('');
 
   // 星盘
   const astro = document.getElementById('astro');
@@ -97,23 +89,24 @@
     let s = `<defs>${STARS.map((_, n) => `<radialGradient id="tsg${n}"><stop offset="0" stop-color="${HUE(n, 85)}" stop-opacity=".85"/><stop offset=".45" stop-color="${HUE(n)}" stop-opacity=".3"/><stop offset="1" stop-color="${HUE(n)}" stop-opacity="0"/></radialGradient>`).join('')}
       <radialGradient id="tscore"><stop offset="0" stop-color="#fff4d6"/><stop offset=".25" stop-color="#f5b84b"/><stop offset=".6" stop-color="#7a5a2a" stop-opacity=".5"/><stop offset="1" stop-color="${BG}" stop-opacity="0"/></radialGradient>
       <radialGradient id="tshole"><stop offset="0" stop-color="#16204a"/><stop offset=".8" stop-color="#0e1430"/><stop offset="1" stop-color="${BG}"/></radialGradient></defs>`;
-    s += `<circle cx="${C}" cy="${C}" r="${RS}" fill="none" stroke="#cfd6f0" stroke-opacity=".22"/>`;
-    s += `<circle cx="${C}" cy="${C}" r="${RS + 70}" fill="none" stroke="#cfd6f0" stroke-opacity=".1" stroke-dasharray="2 6"/>`;
-    for (let n = 0; n < 12; n++) { const a = -Math.PI / 2 + (n + .5) * Math.PI / 6; s += `<line x1="${C + (RS - 34) * Math.cos(a)}" y1="${C + (RS - 34) * Math.sin(a)}" x2="${C + (RS + 34) * Math.cos(a)}" y2="${C + (RS + 34) * Math.sin(a)}" stroke="#cfd6f0" stroke-opacity=".14"/>`; }
-    s += `<circle cx="${C}" cy="${C}" r="132" fill="url(#tshole)"/>`;
-    let ticks = ''; for (let n = 0; n < 72; n++) { const a = n * Math.PI / 36, l = n % 6 ? 6 : 14; ticks += `<line x1="${C + 124 * Math.cos(a)}" y1="${C + 124 * Math.sin(a)}" x2="${C + (124 - l) * Math.cos(a)}" y2="${C + (124 - l) * Math.sin(a)}" stroke="#f5b84b" stroke-opacity="${n % 6 ? .35 : .8}"/>`; }
-    s += `<g class="ts-spin"><circle cx="${C}" cy="${C}" r="126" fill="none" stroke="#f5b84b" stroke-opacity=".6"/>${ticks}<circle cx="${C}" cy="${C}" r="100" fill="none" stroke="#f5b84b" stroke-opacity=".25" stroke-dasharray="40 8 4 8"/></g>`;
-    const hex = r => Array.from({ length: 6 }, (_, n) => { const a = Math.PI / 6 + n * Math.PI / 3; return `${C + r * Math.cos(a)},${C + r * Math.sin(a)}`; }).join(' ');
-    s += `<g class="ts-spinr"><polygon points="${hex(78)}" fill="none" stroke="#f5b84b" stroke-opacity=".7" stroke-width="1.5"/><polygon points="${hex(60)}" fill="none" stroke="#f5b84b" stroke-opacity=".3"/>`;
-    for (let n = 0; n < 6; n++) { const a = Math.PI / 6 + n * Math.PI / 3; s += `<line x1="${C + 60 * Math.cos(a)}" y1="${C + 60 * Math.sin(a)}" x2="${C + 78 * Math.cos(a)}" y2="${C + 78 * Math.sin(a)}" stroke="#f5b84b" stroke-opacity=".5"/><circle cx="${C + 78 * Math.cos(a)}" cy="${C + 78 * Math.sin(a)}" r="3" fill="#f5b84b"/>`; }
-    s += `</g><circle class="ts-br" cx="${C}" cy="${C - 6}" r="46" fill="url(#tscore)"/><circle cx="${C}" cy="${C - 6}" r="9" fill="#fff4d6"/>`;
-    s += `<text x="${C}" y="${C + 48}" text-anchor="middle" fill="#f5b84b" font-size="${EN ? 13 : 18}" font-weight="700" letter-spacing="${EN ? 3 : 6}">${T.core}</text>`;
-    s += `<text x="${C}" y="${C + 66}" text-anchor="middle" fill="#8c97c2" font-size="9" letter-spacing="3">${T.coreSub}</text>`;
-    STARS.forEach(([name, sci, , , n]) => {
-      const a = -Math.PI / 2 + n * Math.PI / 6, ca = Math.cos(a), sa = Math.sin(a), x = C + RS * ca, y = C + RS * sa;
-      s += `<circle cx="${x}" cy="${y}" r="46" fill="url(#tsg${n})"/><circle cx="${x}" cy="${y}" r="24" fill="${BG}" stroke="${HUE(n)}" stroke-opacity=".85"/>${glyph(GLYPH[n], x, y, 1.35, HUE(n, 82))}`;
-      const an = ca > .3 ? 'start' : ca < -.3 ? 'end' : 'middle', lx = x + (an == 'middle' ? 0 : ca > 0 ? 36 : -36), ly = y + (an == 'middle' ? (sa < 0 ? -42 : 50) : 0);
-      s += `<g class="ts-lb" text-anchor="${an}" paint-order="stroke" stroke="${BG}" stroke-width="6" stroke-linejoin="round"><text x="${lx}" y="${ly}" fill="${HUE(n, 80)}" font-size="${EN ? 17 : 20}" font-weight="700">${name}</text><text x="${lx}" y="${ly + 19}" fill="#8c97c2" font-size="12">${sci}</text></g>`;
+    // 北斗七星与北极星按真实星位投影(与白皮书图 2 同一套坐标, 画布 1000×1000, 星云圆盘在底层)
+    const G = { 北极星: [802.5, 433.4, 2.0, 'b'], 天枢: [715.8, 643.3, 1.8, 'r'], 天璇: [667.7, 760.0, 2.4, 'b'], 天玑: [484.3, 724.0, 2.4, 'b'],
+      天权: [478.1, 617.3, 3.3, 'l'], 玉衡: [373.2, 544.7, 1.8, 'l'], 开阳: [294.5, 478.3, 2.2, EN ? 'r' : 't'], 摇光: [135.1, 471.1, 1.9, 't'] };
+    const ZH = ['北极星', '天枢', '天璇', '天玑', '天权', '玉衡', '开阳', '摇光'], xy = k => G[ZH[k]].slice(0, 2);
+    s += `<radialGradient id="tshalo"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".3" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
+    s += `<line x1="${xy(2)[0]}" y1="${xy(2)[1]}" x2="${xy(0)[0]}" y2="${xy(0)[1]}" stroke="#e6ecff" stroke-opacity=".45" stroke-width="1.3" stroke-dasharray="5 7"/>`;
+    s += `<polyline points="${[1, 2, 3, 4, 1].map(k => xy(k).join(',')).join(' ')}" fill="none" stroke="#a9bbff" stroke-width="2.2" stroke-opacity=".85"/>`;
+    s += `<polyline points="${[4, 5, 6, 7].map(k => xy(k).join(',')).join(' ')}" fill="none" stroke="#ffd58f" stroke-width="2.2" stroke-opacity=".85"/>`;
+    STARS.forEach(([star, name, sci, , n], k) => {
+      const [x, y, m, at] = G[ZH[k]], P = !k, r = +(8.5 - 1.6 * (m - 1.8)).toFixed(1);
+      if (P) s += `<circle class="ts-br" cx="${x}" cy="${y}" r="70" fill="url(#tscore)"/><path d="M${x} ${y - 46}L${x + 3} ${y - 3}L${x + 46} ${y}L${x + 3} ${y + 3}L${x} ${y + 46}L${x - 3} ${y + 3}L${x - 46} ${y}L${x - 3} ${y - 3}Z" fill="#fff6d8" opacity=".9"/><path d="M${x - 20} ${y - 20}L${x + 1.5} ${y - 1.5}L${x + 20} ${y - 20}L${x + 1.5} ${y + 1.5}L${x + 20} ${y + 20}L${x - 1.5} ${y + 1.5}L${x - 20} ${y + 20}L${x - 1.5} ${y - 1.5}Z" fill="#fff6d8" opacity=".45"/>`;
+      else s += `<circle cx="${x}" cy="${y}" r="${r * 4}" fill="url(#tshalo)" opacity=".8"/>`;
+      s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${P ? '#ffe7a8' : HUE(n, 84)}"/>`;
+      const lines = [[star, '#8c97c2', 14], [name, P ? '#ffd66b' : HUE(n, 82), EN ? 18 : 22, 700], [sci, '#b8c6ea', 14]];
+      const an = at == 'r' ? 'start' : at == 'l' ? 'end' : 'middle', R2 = P ? 30 : r + 12, lx = x + (at == 'r' ? R2 : at == 'l' ? -R2 : 0);
+      const ly = at == 'b' ? y + R2 + 16 : at == 't' ? y - R2 - 4 - (lines.length - 1) * 20 : y - 22;
+      s += `<g class="ts-lb" text-anchor="${an}" paint-order="stroke" stroke="${BG}" stroke-width="6" stroke-linejoin="round">` +
+        lines.map(([t, col, fs, fw], j) => `<text x="${lx}" y="${ly + j * 20}" fill="${col}" font-size="${fs}"${fw ? ` font-weight="${fw}"` : ''}>${t}</text>`).join('') + '</g>';
     });
     ring.innerHTML = s;
 

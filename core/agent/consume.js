@@ -426,6 +426,7 @@ class ConsumeMixin {
             const resolve = this._askPending.shift();
             try { resolve(finalText || ''); } catch (_) {}
           }
+          this._pendingSedimentKick();   // 这一轮正常跑完 = 模型能用了: 有暂存的存档就趁闲补上(pending-sediment.js)
           // 收尾放在 onResult 之后: 静音轮那句独白的气泡要先被掐住。onTurnEnd 不在 UI_EVENTS 里、
           // 一轮结束必发 —— busy 灯、心跳标记、压缩这些"必须做的事"都挂它。
           const _wasMuted = turnMute.endTurn(this);

@@ -121,6 +121,7 @@ module.exports = {
   ui_unsupported: '這個版本還畫不了介面包',
   ui_no_start: '這個介面沒能起來',
   ui_frozen: '這個介面卡住了, 已經把它停掉',
+  ui_float_close: '✕ 退出全螢幕 (Esc)',
   board_close: '撤下這塊',
   board_reports_back: '做完會告訴助手',
   plugin_closed_unreported: '撤下了「{title}」, 沒有交結果',

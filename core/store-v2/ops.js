@@ -4,6 +4,11 @@ const fs = require('fs');
 const { nowLocalISO } = require('../memory');
 const { contentHash, floatsToBlob, blobToFloats } = require('./consts');
 
+// 「命题带日期该改」的 SQL 判据。12-31 新记法: reference(某天发生的事)和 project(到期日)的命题本该带日期,
+// 时间线条目(happened 有值)的日期就是命题本身 —— 只数 user / feedback 主记忆。
+// 跟 doctor「claim line contains a date」、browse.js 标用过时的点名、wake.js 派的命题卫生功课同一个判据。
+const DATED = "type IN ('user','feedback') AND happened = '' AND claim GLOB '*20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'";
+
 class OpsMixin {
   // —— 兜底命题标记 ————————————————————————————————————————
   // 机械迁只搬得动形式, 命题得拿旧摘要先兜着。兜底的命题非空且看着正常, 光读内容判不出来,
@@ -96,7 +101,6 @@ class OpsMixin {
   // 那个交给 doctor 报, 本计数只管命题行。GLOB 而不是 LIKE: LIKE 没有字符类, 判不出日期形状。
   claimHygiene() {
     const q = (sql) => { const r = this.db.get(sql); return r ? r.c : 0; };
-    const DATED = "claim GLOB '*20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'";
     return {
       dated: q(`SELECT COUNT(*) AS c FROM nodes WHERE status='active' AND ${DATED}`),
       // 🔴 派活只按热的那批算: 冷门节点的烂命题不影响任何检索, 催人去还只是制造噪音,
@@ -119,3 +123,4 @@ class OpsMixin {
 }
 
 module.exports = OpsMixin;
+module.exports.DATED = DATED;

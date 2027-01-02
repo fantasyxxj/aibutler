@@ -45,7 +45,10 @@ function clean(raw) {
     else if (efforts && efforts.length) models[name.toLowerCase()] = { efforts };
   }
   const trusted = Array.isArray(raw.guard_trusted) ? raw.guard_trusted.filter((x) => typeof x === 'string' && x).map((x) => x.toLowerCase()) : null;
-  return Object.keys(models).length ? { updated: String(raw.updated || ''), models, ...(trusted ? { trusted } : {}) } : null;
+  const c = raw.compact && typeof raw.compact === 'object' ? raw.compact : null;
+  const compact = c ? { default: c.default && typeof c.default === 'object' ? c.default : null,
+    vendors: Array.isArray(c.vendors) ? c.vendors.filter((v) => v && typeof v.match === 'string' && v.match) : [] } : null;
+  return Object.keys(models).length ? { updated: String(raw.updated || ''), models, ...(trusted ? { trusted } : {}), ...(compact ? { compact } : {}) } : null;
 }
 
 function init(opts = {}) {
@@ -141,4 +144,14 @@ function guardTrusted(name) {
   return ((table && table.trusted) || TRUSTED_DEFAULT).some((pre) => n.startsWith(pre));
 }
 
-module.exports = { init, start, stop, refresh, lookup, reasoning, guardTrusted, clean, URLS };
+// 清空策略的服务器三层(core/compact-templates.js 按 默认 → 厂家 → 型号 叠): 顶层 compact.default、
+// compact.vendors 里第一条 match 命中的、models.<型号>.compact。表没拉到 → null, 用安装包那份。
+function compactLayers(name) {
+  if (!table || !table.compact) return null;
+  const { matchRow } = require('./compact-templates');
+  const e = entry(name);
+  return { default: table.compact.default, vendor: matchRow(table.compact.vendors, name),
+    model: e && e.compact && typeof e.compact === 'object' ? e.compact : null };
+}
+
+module.exports = { init, start, stop, refresh, lookup, reasoning, guardTrusted, compactLayers, clean, URLS };

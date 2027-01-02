@@ -425,6 +425,12 @@ console.log('\n[闲置清空 · 只对 grok/gpt 默认生效(25 分钟), 其它�
          [{ type: 'IDLE_CLEAR', reason: 'idle_clear' }], 'grok 闲 25 分钟 → 清空');
   assert(byModel('gpt-6.2', 25),
          [{ type: 'IDLE_CLEAR', reason: 'idle_clear' }], 'gpt 同样 25 分钟清空');
+  assert(byModel('chatgpt/gpt-6.1-sol', 25),
+         [{ type: 'IDLE_CLEAR', reason: 'idle_clear' }], 'ChatGPT 订阅型号名带 chatgpt/ 前缀也认作 gpt(1.3.9 漏认, Jane 两天 90 次过 27.2 万)');
+  {
+    const t = require('../core/compact-templates.js').computeTiers('chatgpt/gpt-6.1-sol', 922000);
+    assert([{ type: String(t.find((r) => r.level === 'clear').tok) }], [{ type: '260000' }], 'chatgpt/gpt-6.1-sol 窗口 92.2 万 → 清空线压到 26 万, 不是 80% 的 73.76 万');
+  }
   assert(byModel('claude-opus-5', 25),
          [{ type: 'KEEPALIVE' }], 'claude 没有厂家价格线 → idleClearMin 默认 0(关), 闲 25 分钟不清, 走保活续 cache');
   assert(byModel('compat/grok-4.7', 25, { running: true }), [], '到点但回合进行中 → 不清');

@@ -140,14 +140,14 @@ mark.search-hit.current { background: #f59e0b; color: #1a1a1a; }
 #chat { flex: 1; overflow-y: auto; padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; }
 .msg { max-width: 78%; padding: 9px 13px; border-radius: var(--radius); white-space: pre-wrap; word-break: break-word; }
 .msg.user { align-self: flex-end; background: var(--user); color: #fff; border-bottom-right-radius: 4px; }
-.msg.assistant { align-self: flex-start; background: var(--panel-2); border-bottom-left-radius: 4px; }
+.msg.assistant { align-self: flex-start; background: var(--panel-2); border-bottom-left-radius: 4px; max-width: 89%; }   /* 右侧空白留一半(12-31 作者); 自己发的保持 78% */
 /* 装了界面包(插件)的气泡占满整宽 —— 气泡是"按内容收缩"的 flex 项, 而 iframe 有 300px 固有宽度,
    百分比宽度在 auto 宽的父级上解不开, 于是卡在 300px 左右、窗口拉大也不变。占满才有地方摆得下一个界面。 */
 .msg:has(.ui-sandbox) { width: 100%; max-width: 100%; }
 .msg.system { align-self: center; background: transparent; color: var(--muted); font-size: 12px; max-width: 90%; text-align: center; }
 .msg.system.compact { color: var(--accent); }
 /* 升级说明是一张要读的卡片, 不是分隔线 —— 撤掉 system 那套居中/灰/12px, 换回正常正文。 */
-.msg.system.update-note { align-self: flex-start; max-width: 78%; text-align: left; font-size: 13.5px;
+.msg.system.update-note { align-self: flex-start; max-width: 89%; text-align: left; font-size: 13.5px;
   color: var(--text); background: var(--panel-2); padding: 12px 15px; border-left: 3px solid var(--brand-hi); }
 
 /* ===== 消息正文 + 时间戳(需求2) ===== */

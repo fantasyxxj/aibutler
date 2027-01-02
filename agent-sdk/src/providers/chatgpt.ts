@@ -40,7 +40,9 @@ export function rewriteChatgptBody(src: any): any {
   for (const k of DROP) delete b[k];
   b.store = false;
   b.stream = true;
-  // input: 字符串包成一条用户消息; system / developer 角色的消息挪进顶层 instructions(按原顺序接在原有 instructions 后面)
+  // input: 字符串包成一条用户消息; system / developer 角色的消息(连同原有 instructions)按原顺序合成 input 开头的一条 developer 消息。
+  // 不放顶层 instructions: OpenAI 文档(developers.openai.com/api/docs/guides/prompt-caching, 12-30 核)写明顶层 instructions
+  // 每次都按未缓存价计费、GPT-6.2 起还被追加到 input 之后; 可复用的指令要放第一条 developer 消息才进得了提示缓存。
   let input: any[] = Array.isArray(b.input) ? b.input : (typeof b.input === 'string' ? [{ role: 'user', content: b.input }] : []);
   const sys: string[] = [];
   if (typeof b.instructions === 'string' && b.instructions.trim()) sys.push(b.instructions);
@@ -61,7 +63,8 @@ export function rewriteChatgptBody(src: any): any {
   input = input.map((it: any) => (it && it.type === 'function_call' && !it.namespace && (ours.has(it.name) || !local.length)
     ? { ...it, namespace: TOOL_NAMESPACE } : it));
   b.input = input;
-  if (sys.length) b.instructions = sys.join('\n\n'); else delete b.instructions;
+  delete b.instructions;
+  if (sys.length) input.unshift({ role: 'developer', content: [{ type: 'input_text', text: sys.join('\n\n') }] });
   // 工具: 本地函数装进 namespace, 已经是 namespace 的原样留, 托管工具全部摘掉(这条路不收)
   if (Array.isArray(b.tools)) {
     const out: any[] = [...nested];

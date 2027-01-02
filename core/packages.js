@@ -194,9 +194,10 @@ function lintPluginDeclaration(payload) {
 const TOKEN_HEX = /^#(1e1e28|262633|2c2c3c|15151d|34344a|e6e6ef|8a8aa5|3b5bdb|4a6bff|f0b000|4ade80|f87171)$/i;
 function lintPluginCss(css) {
   const out = [];
-  const s = String(css || '');
-  if (!s) return out;
-  const hard = (s.match(/#[0-9a-fA-F]{3,8}\b/g) || []).filter((c) => !TOKEN_HEX.test(c));
+  // 先抹掉注释再查: 注释里写的「#1601」这类编号不是颜色(12-31 钱安安的插件被误报, 只好改注释躲开)
+  const s = String(css || '').replace(/\/\*[\s\S]*?\*\//g, ' ');
+  if (!s.trim()) return out;
+  const hard =(s.match(/#[0-9a-fA-F]{3,8}\b/g) || []).filter((c) => !TOKEN_HEX.test(c));
   if (hard.length) {
     out.push(`自己编了颜色(${[...new Set(hard)].join(' ')}) —— 沙箱是深色底且已注入整套 token,`
       + ` 改成 var(--text) / var(--panel) / var(--line) / var(--brand) / var(--muted) / var(--danger)。`);

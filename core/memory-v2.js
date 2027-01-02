@@ -88,6 +88,7 @@ mixin(MemoryGraphV2,
   require('./memory-v2/cheatsheets'),
   require('./memory-v2/aspect-recall'),
   require('./memory-v2/supersede-recall'),
+  require('./memory-v2/timeline'),
 );
 
 // 🔴 这几个档位值是【模块加载时的快照】, 与拆包前一致 —— 拆包前它们是 let, reloadTuning()

@@ -220,8 +220,8 @@
      不用隔着真 iframe 猜。
      顺序是硬要求: CSP 在最前(晚一步就有一段内容不受它管), 桥在包的脚本之前
      (否则包一开跑就找不到 butlerUI)。 */
-  // Copy the host's UI font (--font-ui) into the sandbox. Strip characters that could break out of the CSS value: this string gets spliced verbatim into <style>.
-  const safeFont = (f) => String(f || '').replace(/[<>{};\\]/g, '').trim() || 'system-ui,sans-serif';
+  const FLOAT = () => (typeof window !== 'undefined' && window.UiFloat) || require('./sandbox-float');   // 插件里的全屏 → 窗口内浮层
+  const safeFont = (f) => String(f || '').replace(/[<>{};\\]/g, '').trim() || 'system-ui,sans-serif';   // host UI font into the sandbox; strip chars that could break out of the CSS value
   function buildDoc(pkg, font) {
     const p = pkg || {};
     // 包写坏了自己的界面是它自己的事(在沙箱里看得见), 但不能让它拆掉 CSP ——
@@ -251,7 +251,7 @@
       p.css ? `<style>${p.css}</style>` : '',
       '</head><body>',
       p.html || '',
-      `<script>${BRIDGE}<\/script>`,
+      `<script>${BRIDGE}<\/script><script>${FLOAT().FLOAT_BRIDGE}<\/script>`,
       p.js ? `<script>${p.js}<\/script>` : '',
       '</body></html>',
     ].join('');
@@ -287,11 +287,11 @@
       case 'ready': return { act: 'ready', push: msg.push === true };
       case 'beat': return { act: 'beat' };
       case 'resize': {
-        const h = Number(msg.h);
+        const h = Number(msg.h);   // 一个包把自己撑到十万像素高就等于霸占整个窗口。留个上限。
         if (!isFinite(h) || h <= 0) return null;
-        // 一个包把自己撑到十万像素高就等于霸占整个窗口。留个上限。
         return { act: 'resize', h: Math.min(4000, Math.max(40, Math.round(h))) };
       }
+      case 'float': return { act: 'float', on: msg.on === true };
       case 'call': {
         const id = Number(msg.id);
         const name = String(msg.name || '');
@@ -362,9 +362,11 @@
       wrap.dataset.pkg = pkg.id;   // record-host.js 认「这个包的面板还在不在屏幕上」, 不在就关麦
 
       const frame = d.createElement('iframe');
-      // 🔴 allow-scripts 只此一项。**allow-same-origin 绝不能加** —— 加上以后
+      // 🔴 **allow-same-origin 绝不能加** —— 加上以后
       //    里面的代码和宿主同源, 能直接摸到 parent 的 DOM 和 localStorage, 这层就白做了。
-      frame.setAttribute('sandbox', 'allow-scripts');
+      //    allow-forms 要给: 没有它 <form> 的 submit 事件根本不派发, 包里按「添加」、输入框回车都静默没反应;
+      //    真要提交出去的那一步由 CSP 的 form-action 'none' 挡住, 框不会跳走、数据也出不去。
+      frame.setAttribute('sandbox', 'allow-scripts allow-forms');
       frame.setAttribute('referrerpolicy', 'no-referrer');
       frame.className = 'ui-frame';
       frame.style.width = '100%';
@@ -389,17 +391,16 @@
         const ch = b ? b.clientHeight : 0;
         return ch || h;
       };
-      const applyHeight = (h) => { h = fitFull(h); frame.style.height = `${h}px`; send({ t: 'sized', h }); };
-
+      const applyHeight = (h) => { if (fl.on()) { send({ t: 'sized', h: frame.clientHeight }); return; } h = fitFull(h); frame.style.height = `${h}px`; send({ t: 'sized', h }); };
       const send = (m) => {
-        // targetOrigin 只能是 '*': 没有 same-origin 的 iframe 其 origin 是不透明的 "null",
-        // 写死任何具体值都发不进去。收的那侧靠比对 window 本身把关, 不靠这个。
+        // targetOrigin 只能是 '*': 不透明 origin "null" 写死任何具体值都发不进去。收的那侧靠比对 window 本身把关。
         try { if (frame.contentWindow) frame.contentWindow.postMessage(m, '*'); } catch (_) {}
       };
+      const fl = FLOAT().attach(wrap, { doc: d, frame, send, label: () => S().ui_float_close });   // 浮着时框铺满, 不跟报高走
 
       function destroy(reason) {
         if (!alive) return;
-        alive = false;
+        fl.set(false); alive = false;
         clearTimeout(readyTimer);
         clearInterval(beatTimer);
         clearTimeout(shrinkTimer);
@@ -447,7 +448,7 @@
           }, BEAT_INTERVAL_MS);
           return;
         }
-        if (r.act === 'beat') { missed = 0; return; }
+        if (r.act === 'beat') { missed = 0; return; } if (r.act === 'float') { fl.set(r.on); return; }
         if (r.act === 'resize') {
           clearTimeout(shrinkTimer);
           if (r.h >= (parseFloat(frame.style.height) || 0)) applyHeight(r.h);

@@ -91,7 +91,8 @@ class BrowseMixin {
       // 交给体检隔一段时间摆一小批。**不能靠"一打开就把全库摆到眼前"** —— 那种清单没人做得动,
       // 而且做不动的清单会把整条轨道训成噪音, 连该做的那几条也一起被跳过。
       const dirty = [];
-      if (/20\d\d-\d\d-\d\d/.test(m.claim || '')) dirty.push('claim line still contains a date');
+      // 只点 user / feedback 主记忆的日期: reference / project / 时间线条目的日期就是命题本身(判据同 store-v2/ops.js DATED)
+      if ((m.type === 'user' || m.type === 'feedback') && !m.happened && /20\d\d-\d\d-\d\d/.test(m.claim || '')) dirty.push('claim line still contains a date');
       if (Number(m.claim_provisional) === 1) dirty.push('this claim was machine-padded with an old summary during migration; no one has judged it true or false');
       if (Number(m.claim_provisional) === 2) dirty.push('this claim is still marked "under discussion" and has never been settled');
       done.push({ id, slug: m.slug, use_count: (m.use_count || 0) + 1, claim: m.claim || '', dirty, sup: m.status === 'superseded' });
@@ -127,7 +128,8 @@ class BrowseMixin {
       .map((m) => ({ id: m.id, slug: m.slug, title: m.title, claim: m.claim, last_used: m.last_used }));
   }
 
-  timeline(k = 30, by = 'last_used') {
+  timeline(k = 30, by = 'last_used', range = {}) {
+    if (by === 'happened') return this.happenedBetween({ k, ...range });   // 按事情发生的先后(timeline.js)
     const idx = this._fresh();
     const key = by === 'created' ? 'created' : 'last_used';
     return Object.values(idx.nodes)

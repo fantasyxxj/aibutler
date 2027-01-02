@@ -6,8 +6,8 @@
 //                               permissionMode=bypassPermissions 时整份不起作用 —— CC 实测如此: butler 白名单里
 //                               没有 Agent / plugin_open, 人格在 CC 下照样调得动
 //   options.disallowedTools  —— 一律摘掉
-// 延迟加载: 开了 ToolSearch 时, MCP 工具里没标 alwaysLoad 的只报名字, 模型用 ToolSearch 取 schema 后
-// 下一步才带上完整定义。内置工具始终带全。顺序固定(内置按注册序, MCP 按全名排序), 前缀缓存才稳。
+// 延迟加载: 开了 ToolSearch 时, MCP 工具里没标 alwaysLoad 的只发占位(名字 + 首句), 模型用 ToolSearch 取 schema 后
+// 照完整说明调用。工具清单整场不变, 顺序固定(内置按注册序, MCP 按全名排序), 前缀缓存才稳。
 
 import { jsonSchema } from 'ai';
 import type { McpConnection } from '../mcp/connect.js';
@@ -130,23 +130,24 @@ export class ToolRegistry {
 
   deferredNames(): string[] { return this.entries.filter((e) => e.deferred).map((e) => e.name); }
 
-  // 本步发给模型的工具定义(AI SDK ToolSet, 不带 execute —— 执行由 loop 自己做)
+  // 本步发给模型的工具定义(AI SDK ToolSet, 不带 execute —— 执行由 loop 自己做)。
+  // 延迟工具从头到尾只发占位(名字 + 首句 + 去掉说明文字的参数骨架), 加载与否都不变: 完整 schema 只经 ToolSearch 的结果进历史。
+  // 清单整场不变, 前缀缓存才不断 —— Chat Completions 家(Grok/DeepSeek)工具排在历史前面, 中途改清单整段历史重算(12-31 实测)。
   toolSet(): Record<string, any> {
     const out: Record<string, any> = {};
     for (const e of this.entries) {
-      if (!this.isLoaded(e)) continue;
-      out[e.name] = { description: e.description, inputSchema: jsonSchema(normalizeSchema(e.inputSchema)) };
+      out[e.name] = e.deferred
+        ? { description: `[deferred] ${firstSentence(e.description)}`, inputSchema: jsonSchema(bareSchema(normalizeSchema(e.inputSchema))) }
+        : { description: e.description, inputSchema: jsonSchema(normalizeSchema(e.inputSchema)) };
     }
     return out;
   }
 
-  // 延迟工具清单: 接在系统提示词末尾。整场会话不变, 不破坏前缀缓存。
+  // 延迟工具说明: 接在系统提示词末尾。整场会话不变, 不破坏前缀缓存。
   deferredNotice(): string {
-    const names = this.deferredNames();
-    if (!names.length) return '';
-    return `\n\n# Deferred tools\nThe following tools are available but their schemas are not loaded. `
-      + `Call ${TOOL_SEARCH} with query "select:<name>[,<name>...]" (or keywords) to load them before use:\n`
-      + names.join('\n');
+    if (!this.deferredNames().length) return '';
+    return `\n\n# Deferred tools\nTools whose description starts with [deferred] show no parameters. `
+      + `Call ${TOOL_SEARCH} with query "select:<name>[,<name>...]" (or keywords) to load their full parameters before calling them.`;
   }
 
   private toolSearchEntry(): ToolEntry {
@@ -195,6 +196,32 @@ export class ToolRegistry {
     const lines = hits.map((h) => `<function>${JSON.stringify({ description: h.description, name: h.name, parameters: h.inputSchema })}</function>`);
     return { content: [{ type: 'text', text: `<functions>\n${lines.join('\n')}\n</functions>` }] };
   }
+}
+
+// 延迟工具的占位参数: 留参数名、类型、必填与枚举, 摘掉说明文字(大头在这)。不能整个放宽成空对象 ——
+// 12-31 实测 grok-4.7 拿到 {properties:{}} 时, 读过完整说明照样把 topic:"rain" 填成 topic:1, 连错 5 次。
+const PROSE = new Set(['description', 'title', 'examples', '$comment']);
+function bareSchema(s: any): any {
+  if (Array.isArray(s)) return s.map(bareSchema);
+  if (!s || typeof s !== 'object') return s;
+  const out: any = {};
+  for (const [k, v] of Object.entries(s)) {
+    if (PROSE.has(k) && typeof v !== 'object') continue;
+    if (k === 'examples') continue;
+    // properties / $defs 底下的键是参数名(可能就叫 description), 只往值里递归
+    out[k] = (k === 'properties' || k === '$defs' || k === 'definitions') && v && typeof v === 'object'
+      ? Object.fromEntries(Object.entries(v).map(([n, x]) => [n, bareSchema(x)]))
+      : bareSchema(v);
+  }
+  return out;
+}
+
+// 占位描述只留第一句(工具说明本来就以「什么时候用」开头), 最长 160 字
+function firstSentence(s: string): string {
+  const line = String(s || '').trim().split('\n')[0];
+  const m = /^(.+?[.。!?！？])(\s|$)/.exec(line);
+  const out = (m ? m[1] : line).trim();
+  return out.length > 160 ? `${out.slice(0, 159)}…` : out;
 }
 
 // MCP 列出来的 schema 偶尔缺 type / properties, 有的家会直接 400。补齐成一个合法的 object schema。

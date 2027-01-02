@@ -95,21 +95,21 @@ console.log('\n=== [4.4] 引擎自检: 拦不住的红线交人格归类; 没有
 console.log('\n=== [4.5] 引擎自检: 命题行带日期就派活(存量清洗必须跟着版本走, 不能只有作者自己清) ===');
 {
   // 冷门的带日期命题: 用过 1 次。它不该把活派出来 —— 冷门节点的烂命题不影响任何检索。
-  st.upsertNode({ slug: 'reference_cold_dated', title: '冷门', type: 'reference',
+  st.upsertNode({ slug: 'user_cold_dated', title: '冷门', type: 'user',
     claim: '命题: 2026-08-01 那天改了个东西', use_count: 1 });
   const n3 = b._enqueueUpgradeChores({ pinnedBlocked: [] }, '0.0.60');
   assert(!byKey('dirty_claims@0.0.60'), true,
     '🔴 只有冷门脏命题时不派活 —— 长尾算进来会让人一看分母就放弃, 整条轨道空转');
 
   // 热的带日期命题: 用过 9 次, 这种每次检索都在误导人
-  st.upsertNode({ slug: 'reference_hot_dated', title: '热门', type: 'reference',
+  st.upsertNode({ slug: 'user_hot_dated', title: '热门', type: 'user',
     claim: '命题: 2026-08-16 完工: append 换成 section+write', use_count: 9 });
   b._enqueueUpgradeChores({ pinnedBlocked: [] }, '0.0.61');
   const dc = byKey('dirty_claims@0.0.61');
   assert(!!dc, true, '有热的脏命题 → 派活');
   assert(/\d/.test(dc.title), true, '标题带实数(每个人格库里脏多少条不一样, 写死当场就错)');
-  assert(/reference_hot_dated/.test(dc.detail), true, '点名最热的那几条, 不是让人自己去找');
-  assert(!/reference_cold_dated/.test(dc.detail), true, '冷门那条没混进清单');
+  assert(/user_hot_dated/.test(dc.detail), true, '点名最热的那几条, 不是让人自己去找');
+  assert(!/user_cold_dated/.test(dc.detail), true, '冷门那条没混进清单');
   // 🔴 存量清洗的正路是"用到了顺手改 + 没用到的隔段时间来一批"(v1→v2 迁移就是这么还的)。
   // 这条 chore 只教判据 + 带做第一小批, 不许把整个欠账摆到眼前 —— 摆出来就是没人做得动的清单,
   // 而做不动的清单会把整条轨道训成噪音, 连该做的那几条也一起被跳过。
@@ -119,7 +119,7 @@ console.log('\n=== [4.5] 引擎自检: 命题行带日期就派活(存量清洗�
   assert(/Fix on touch/.test(dc.detail) && /batches over time/.test(dc.detail), true,
     '🔴 交代了剩下那些走哪两条腿(用到了改 / 体检一批批来), 否则人格会以为欠账没人管');
   assert(/Don't try to fix the whole store at once/.test(dc.detail), true, '明确劝阻一次做完');
-  assert(/guide action right now/.test(dc.detail), true,
+  assert(/began or is due/.test(dc.detail) && /drop it/.test(dc.detail), true,
     '🔴 给的是判据不是"你有 N 条脏的" —— 光报数没人知道该删哪句');
   assert(/Pass only claim, never body/.test(dc.detail), true,
     '🔴 写明只传 claim 别传 body(照着改会顺手把正文冲了)');

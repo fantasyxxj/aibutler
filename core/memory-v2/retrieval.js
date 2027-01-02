@@ -421,6 +421,7 @@ class RetrievalMixin {
     ranked = this._deferSaturatedFamily(ranked, all, k, lifted, familySat);
     ranked = ranked.slice(0, k);
     ranked = this._reserveLinkedSlot(ranked, idx, act, conf, via, k, flat);
+    if (!flat) ranked = this._bundleTimeline(ranked, idx, conf, via, tune('tier_mid'));   // 时间线父子带齐, 见 timeline.js
     // 注入预算: 条数管不住体积 —— 8 条命题可能是 200 token 也可能是 2000。
     // 按序累加着切, 不重排: 结果本来就是按分数下来的, 高档天然在前, 预算自然先喂给最有把握的。
     // 🔴 至少留一条: 预算再紧也不能把"最有把握的那条"整条砍掉 —— 那就从"少给点"变成了"什么都没给",
@@ -460,6 +461,8 @@ class RetrievalMixin {
         // 🔴 同上: 算在引擎里不带出去, 渲染层就无从提醒「这条是别的项目验的」。
         projects: m.projects || '',
         importance: m.importance, last_used: m.last_used,
+        // fact 日期(happened): 这件事发生或开始成立的那天, 带出去给渲染层标上
+        happened: m.happened || '', type: m.type || '', is_factory: m.is_factory,
         hot: this._hot(m), pinned: idx.pinned.has(id),
         status: m.status || 'active',
         overturned_by: sup.map((s) => ({ id: s.id, slug: s.slug, claim: s.claim })),

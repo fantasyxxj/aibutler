@@ -70,6 +70,19 @@ test('grok-4.7: 不传思考开关也发 reasoning_effort=low，开关改不成�
   p.close();
 });
 
+test('compat: 请求头带会话 id(x-grok-conv-id 让 xAI 路由到同一台机器, 缓存才命中), 整场不变', async () => {
+  const f = fakeFetch([chatStep('一'), chatStep('二')]);
+  const p = queue();
+  const q = query({ prompt: p, options: { model: 'compat/grok-4.7', env: { OPENAI_BASE_URL: 'http://gw.test/v1', OPENAI_API_KEY: 'k' }, fetch: f, systemPrompt: 'SYS' } });
+  p.push(userMsg('a')); await untilResult(q);
+  p.push(userMsg('b')); await untilResult(q);
+  const h = (i) => new Headers(f.calls[i].headers);
+  assert.ok(h(0).get('x-grok-conv-id'));
+  assert.equal(h(0).get('x-grok-conv-id'), h(0).get('x-session-id'));
+  assert.equal(h(1).get('x-grok-conv-id'), h(0).get('x-grok-conv-id'));
+  p.close();
+});
+
 test('推理档被点名拒绝时升一档再发', async () => {
   const denied = { status: 400, body: { error: { message: "The following tools cannot be used with reasoning.effort 'minimal': web_search.", type: 'invalid_request_error', param: 'tools' } } };
   const f = fakeFetch([denied, chatStep('过了')]);

@@ -176,8 +176,8 @@ function decideActions(s, opts = {}) {
   // 走原保活续 cache。人格显式写了 idleClearMin 则用那个数, 0 表示关。开了它, 空保活整条停掉, 闲到这个
   // 分钟数直接清。
   const idleClearMin = idleClearMinFor(cfg, u.window);
-  if (gate && gate.clear) {
-    // 档位表里的 clear 是绝对 token。到了就清，不等百分比，也不等空闲。
+  if (gate && gate.clear && !(idle_min < gate.idleMin)) {
+    // 档位表里的 clear 是绝对 token。到了就清，不等百分比; 只有那一档写了 idleMin 才等空闲(默认 0 = 不等)。
     actions.push({ type: 'COMPACT', reason: 'clear_tok', ...meta });
   } else if (idleClearMin > 0 && dirty && !running && !bgBusy && idle_min >= idleClearMin
              && s.butler.hasStream && s.butler.hasStream()) {
