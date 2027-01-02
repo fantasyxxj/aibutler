@@ -107,6 +107,8 @@ Because each mechanism maps to a principle, every gap can be traced to a specifi
 
 These principles become eight capabilities of the engine — one core and seven stars:
 
+<p align="center"><img src="assets/dipper.png" alt="The Big Dipper and Polaris over the memory nebula" width="70%"></p>
+
 | Star | Capability | Science | Strength |
 |---|---|---|---|
 | Polaris | Born Ready · Clear-headed | Innate Knowledge · Working Memory | Skilled from day one, never overloaded |
